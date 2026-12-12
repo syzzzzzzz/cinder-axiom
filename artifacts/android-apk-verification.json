@@ -1,0 +1,13 @@
+{
+  "apkBytes": 362231,
+  "sha256": "ae4e8aca887c85f1b4fa9f680587c83fea7f66179dcf4a5928a92d866fd4340c",
+  "matchedAssets": 16,
+  "packageName": "com.mininoita.demo",
+  "version": "2.3.1",
+  "minSdk": 26,
+  "targetSdk": 35,
+  "apkSignatureV2": true,
+  "apkSignatureV3": true,
+  "internetPermission": false,
+  "installedOnAndroidDevice": false
+}

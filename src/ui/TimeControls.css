@@ -1,0 +1,6 @@
+.camera-clock{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+.camera-clock select{min-width:4.5rem;font:inherit}
+@media(max-width:620px){
+  .playhead,.playhead-tools{flex-wrap:wrap}
+  .playhead-tools{justify-content:flex-end}
+}

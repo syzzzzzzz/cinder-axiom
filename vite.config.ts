@@ -1,0 +1,21 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(file) {
+          const id = file.replace(/\\/g, '/');
+          if (id.includes('/src/audio/scores/') || id.endsWith('/MusicTheory.ts')) return 'ost-scores';
+          if (id.endsWith('/MaterialAudioFrame.ts') || id.endsWith('/ThermalWitness.ts')) return 'simulation';
+          if (id.includes('/src/audio/')) return 'audio-engine';
+          if (id.includes('/src/render/')) return 'render-engine';
+          if (/\/src\/(core|physics)\//.test(id)) return 'simulation';
+          if (id.includes('/src/gameplay/')) return 'dungeon';
+          return undefined;
+        },
+      },
+    },
+  },
+});

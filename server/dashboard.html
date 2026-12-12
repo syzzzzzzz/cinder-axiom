@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>MiniNoita · 匿名试玩观测台</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui;background:#101622;color:#dae9f4}
+body{max-width:65rem;margin:auto;padding:2rem}h1,h2{color:#ffd297}small{color:#aabac7}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+article{background:#1d2939;border-radius:8px;padding:1rem}h2{font-size:1rem;margin-top:0}
+li{font-variant-numeric:tabular-nums}button{padding:.5rem 1rem}
+</style>
+<h1>MiniNoita · 试玩观测台</h1>
+<p>仅展示本机接收的匿名事件。空样本显示「暂无」；客户端上报不是独立硬件认证。</p>
+<button id="refresh">刷新</button> <small id="status" role="status"></small><main></main>
+<script>
+const num=n=>n==null?'暂无':Number(n.toFixed(2)).toLocaleString('zh-CN');
+const pct=n=>n==null?'暂无':num(100*n)+'%';
+function card(name, lines){
+  const a=document.createElement('article'),h=document.createElement('h2'),u=document.createElement('ul');
+  h.textContent=name;a.append(h,u);
+  for(const line of lines.length?lines:['暂无']){const li=document.createElement('li');li.textContent=line;u.append(li)}
+  document.querySelector('main').append(a);
+}
+async function load(){
+  const status=document.querySelector('#status');
+  try{
+    const r=await fetch('/api/stats',{cache:'no-store'});if(!r.ok)throw Error();
+    const s=await r.json(), t=s.restartedWithin30s, k=s.kills, b=s.activeDurationBins;
+    document.querySelector('main').replaceChildren();
+    card('30 秒内重开',[pct(t.rate),t.matched+' 次匹配 / '+t.eligible+' 次可判定死亡',t.pending+' 次尚在观察窗内']);
+    card('有效局长（不含暂停）',['中位数：'+(s.medianActiveMs==null?'暂无':num(s.medianActiveMs/60000)+' 分钟'),
+      ...['<10 分钟','10–<20 分钟','20–<30 分钟','≥30 分钟'].map((x,i)=>x+'：'+Object.values(b)[i])]);
+    card('起始双杖',Object.entries(s.startingKits).map(([k,n])=>(k==='oil'?'油火':'雷暴')+'：'+n));
+    card('奖励选择（圣山及密室）',['选择熵：'+num(s.shrinePicks.entropyBits)+' bits',
+      ...s.shrinePicks.choices.map(x=>x.join('：'))]);
+    card('奖励来源',Object.entries(s.picksBySource).map(([src,p])=>(src==='cache'?'密室':'圣山')+'：'+
+      Object.entries(p).sort((a,b)=>b[1]-a[1]).map(v=>v.join(' × ')).join('、')));
+    card('死亡热点 · 生态:深度',Object.entries(s.deathsByBiomeAndDepth).sort((a,b)=>b[1]-a[1]).map(x=>x.join(' → ')));
+    card('击杀归因',['总击杀：'+k.total,'环境：'+pct(k.environmentRate),'破顶：'+pct(k.breachRate),
+      '回燃：'+pct(k.backdraftRate),'破顶和回燃为环境杀的子集，不叠加。']);
+    card('跑分 · 每类中位数',Object.entries(s.clientReportedGpu).map(([key,g])=>
+      key+'：'+g.reports+' 份；GPU '+num(g.medianGpuMs)+' ms ('+g.validGpuSamples+' 份)，CPU '+
+      num(g.medianCpuSubmitMs)+' ms'));
+    status.textContent='已刷新 · '+new Date().toLocaleTimeString();
+  }catch{status.textContent='未能读取统计，请检查认证或服务状态。'}
+}
+document.querySelector('#refresh').onclick=load;load();
+</script></html>

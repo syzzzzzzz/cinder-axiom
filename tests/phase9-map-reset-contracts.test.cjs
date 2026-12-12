@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
+const { DungeonLab } = require('../.test-build/gameplay/DungeonLab');
+const { WizardLab } = require('../.test-build/gameplay/WizardLab');
+const { generateMacroTower } = require('../.test-build/gameplay/MacroTower');
+const { validateDungeonMap } = require('../.test-build/gameplay/MapValidator');
+const { METAL } = require('../.test-build/core/materials');
+test('map reset: play entry keeps a cursed chest, a real breach cage, and the sealed secret on one layer', () => {
+  const sim = new SimulationEngine(32,32);
+  const d = new DungeonLab(sim,new WizardLab(),generateMacroTower);
+  d.start('MAP-RESET-SIDE-QUESTS',{large:true,biomeId:'MINES'});
+  const t = d.tower, p = d.wizard.player;
+  assert.ok(t.grammar.challengeRoom && t.grammar.secretRoom);
+  assert.ok(validateDungeonMap(sim.world,t).valid);
+  const [cursed,breach] = t.chests;
+  assert.ok(Math.hypot(cursed.x-breach.x,cursed.y-breach.y)>=100);
+  function moveTo(q) { p.x=q.x-3; p.y=q.y-6; assert.ok(d.nearContract); }
+  moveTo(cursed);
+  assert.equal(d.contract.variant,'cursed');
+  assert.ok(d.enter());
+  assert.equal(p.cursedVulnerable,1500);
+  moveTo(breach);
+  assert.equal(d.contract.variant,'breach');
+  const i=(breach.y-10)*sim.world.width+breach.x;
+  assert.equal(sim.world.mat[i],METAL);
+  assert.equal(d.enter(),false);
+  for(const e of d.enemies.targets.slice(0,2)) e.hurt(10000,'环境坠落');
+  d.step();d.step();
+  assert.equal(d.contract.state,'ready');
+  assert.notEqual(sim.world.mat[i],METAL);
+  assert.ok(d.enter());
+  assert.equal(d.nearContract,false);
+});

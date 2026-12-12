@@ -1,0 +1,110 @@
+import { StainComponent } from './Stains';
+import type { EnemyKind as Kind } from './WorldGen';
+export const enemyStats: Record<Kind, [number, number, number]> = {
+  ARC_DRONE: [10,7,42], GAS_STALKER: [9,8,52], ICE_CHARGER: [12,8,74],
+  PRISM_TURRET: [11,12,72], CRYSTAL_SPIRIT: [8,9,36],
+  MASON_GOLEM: [12, 13, 135],
+  FROST_MOTH: [11, 7, 75],
+  ACID_CARRIER: [11, 8, 90],
+  MIST_DAMPENER: [8, 8, 32],
+  OIL_SLIME: [8, 7, 25],
+  FIRE_WISP: [7, 7, 18],
+  STONE_TURRET: [10, 12, 48],
+  POWDER_BEETLE: [8, 6, 15],
+};
+
+/** Mutable per-enemy state. Position and extents are in world pixels, velocity in pixels per tick. */
+export class Enemy {
+  readonly combatant = true;
+  readonly width: number;
+  readonly height: number;
+  hp: number;
+  readonly stains = new StainComponent();
+  vx = 0;
+  vy = 0;
+  timer = 0;
+  fuse = -1;
+  tick = 0;
+  air = 0;
+  leak = 0;
+  burst = false;
+  env = false;
+  charge = 0;
+  lastSide = 1;
+  flash = 0;
+  aimX = 0;
+  aimY = 0;
+  lastPlayerHitTick = -1;
+  lastFireballTick = -1;
+  fizz = 0;
+  sacBurst = false;
+  gustTicks = 0;
+  enrage = false;
+  turn = 0;
+  fatalSource = '';
+  brittleExecution = false;
+  constructor(
+    readonly kind: Kind,
+    public x: number,
+    public y: number,
+    readonly elite = false,
+    depth = 1,
+  ) {
+    const [w, h, hp] = enemyStats[kind];
+    this.width = w + (elite ? 2 : 0);
+    this.height = h + (elite ? 2 : 0);
+    this.hp = Math.round(hp * (1 + 0.12 * (depth - 1)) * (elite ? 1.75 : 1));
+  }
+  get wet() {
+    return this.stains.wet;
+  }
+  get dead() {
+    return this.hp <= 0;
+  }
+  hitAt(x: number, y: number, n: number, source: string, projectile?: string) {
+    if (this.dead) return;
+    const dx = x - this.x - this.width / 2, dy = y - this.y - this.height * 0.48;
+    if (this.kind === 'ACID_CARRIER' && n >= 25 && dy <= 0 && dx * dx + dy * dy <= (this.width * 0.42) ** 2) {
+      this.sacBurst = true;
+      this.hurt(this.hp + n, source, projectile);
+    } else this.hurt(n, source, projectile);
+  }
+  hurt(n: number, source: string, projectile?: string) {
+    if (this.dead || n <= 0) return;
+    const direct = !source.startsWith('环境') && !['电击', '火焰', '熔岩', '腐蚀'].includes(source);
+    const hit = direct ? (projectile ?? source) : source;
+    if (hit === 'FIREBALL' || (source === '环境爆燃' && projectile === 'FIREBALL'))
+      this.lastFireballTick = this.tick;
+    if (direct) this.lastPlayerHitTick = this.tick;
+    if (this.kind === 'FIRE_WISP' && ['FIREBALL', '火焰', '熔岩'].includes(hit)) return;
+    if (this.kind === 'MASON_GOLEM' &&
+      ['环境铝热剂', 'THERMITE_LANCE', 'THERMITE', '腐蚀', 'ACID_FLASK', '环境酸囊'].includes(hit)) n *= 1.8;
+    if (this.kind === 'FROST_MOTH' && ['FIREBALL', '火焰', '环境回燃', '熔岩'].includes(hit)) n *= 2;
+    const fracture = this.stains.physicalScale(source, projectile);
+    n *= fracture;
+    if (this.kind === 'STONE_TURRET') {
+      if (!this.enrage && hit === 'SPARK_BOLT') n *= 0.3;
+      if (source === '腐蚀' || hit === 'ACID_FLASK') {
+        this.enrage = true;
+        n *= 2;
+      }
+    }
+    if (this.kind === 'OIL_SLIME') {
+      this.leak++;
+      if (source === '火焰' || hit === 'FIREBALL') n *= 2.5;
+    }
+    if (
+      this.kind === 'POWDER_BEETLE' &&
+      (n >= 14 ||
+        ['FIREBALL', 'CHAIN_LIGHTNING', '电击', '火焰', '熔岩', '环境电弧', '环境爆燃'].includes(hit))
+    )
+      this.burst = true;
+    this.hp = Math.max(0, this.hp - n);
+    this.flash = 4;
+    if (this.dead) {
+      this.env = !direct;
+      this.fatalSource = source;
+      this.brittleExecution = fracture === 2;
+    }
+  }
+}

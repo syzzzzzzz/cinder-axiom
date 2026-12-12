@@ -1,0 +1,236 @@
+import { ALL_PROJECTILES, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
+import { WandInspector } from './WandInspector';
+import { AMPS, type Amp } from '../gameplay/WandChains';
+import type { RoguelikeRun } from '../gameplay/RoguelikeRun';
+import { WizardLab } from '../gameplay/WizardLab';
+import { MODIFIERS, MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
+import { get } from './HUD';
+
+function say(el: HTMLElement, value: string) {
+  if (el.textContent !== value) el.textContent = value;
+}
+function addOptions<K extends string>(
+  el: HTMLSelectElement,
+  choices: readonly K[],
+  labels: Record<K, string>,
+) {
+  for (const k of choices) {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = labels[k];
+    el.append(opt);
+  }
+}
+
+export class WizardHUD {
+  private readonly inspector: WandInspector;
+  private run: RoguelikeRun | null = null;
+  private readonly panel = get('wizardHUD');
+  private readonly console = get('wandConsole');
+  private readonly touch = get('touchWizard');
+  private readonly modifiers = get<HTMLSelectElement>('modSlot');
+  private readonly projectiles = get<HTMLSelectElement>('spellSlot');
+  private readonly amp = document.createElement('select');
+  private readonly ampLabel = document.createElement('label');
+  private readonly stats = get('wandStats');
+  private readonly target = get('dummyStatus');
+  private readonly message = get('wizardMessage');
+  private readonly hp = get<HTMLMeterElement>('playerHp');
+  private readonly stamina = get<HTMLMeterElement>('playerStamina');
+  private readonly mana = get<HTMLMeterElement>('playerMana');
+  private readonly death = get('death');
+  private readonly cause = get('deathCause');
+  private readonly hpText = get('hpText');
+  private readonly staminaText = get('staminaText');
+  private readonly manaText = get('manaText');
+  private readonly wet = get('wetHud');
+  private readonly oil = get('oilHud');
+  private readonly acid = get('acidHud');
+  private readonly fire = get('fireHud');
+  private readonly paint = get<HTMLButtonElement>('paintMode');
+  private readonly buttons: HTMLButtonElement[] = [];
+  constructor(
+    private readonly lab: WizardLab,
+    private readonly reset: () => void,
+    private readonly resume: () => void,
+  ) {
+    addOptions(this.modifiers, [...MODIFIERS, 'OIL_PRIMER'], MODIFIER_NAMES);
+    addOptions(this.projectiles, ALL_PROJECTILES, PROJECTILE_NAMES);
+    this.amp.id = 'ampSlot';
+    this.ampLabel.htmlFor = this.amp.id;
+    this.ampLabel.textContent = '③ 增幅';
+    this.projectiles.after(this.ampLabel, this.amp);
+    addOptions(this.amp, Object.keys(AMPS) as Amp[], AMPS);
+    const row = get('wandSlots');
+    for (let i = 0; i < 3; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.onclick = () => this.select(i);
+      row.append(b);
+      this.buttons.push(b);
+    }
+    this.inspector = new WandInspector(lab.wands,row,this.console);
+    const equip = () => {
+      const m = this.modifiers.value,
+        p = this.projectiles.value,
+        i = lab.wands.selected;
+      if (this.run) this.run.equip(lab.wands, i, m, p, this.amp.value);
+      else lab.wands.configure(i, m, p);
+      this.sync();
+    };
+    this.amp.onchange = this.modifiers.onchange = equip;
+    this.projectiles.onchange = equip;
+    this.paint.onclick = () => {
+      this.setPaint(!lab.paint);
+    };
+    get<HTMLButtonElement>('respawn').onclick = reset;
+    for (const b of this.touch.querySelectorAll<HTMLButtonElement>('button[data-move]')) {
+      const move = b.dataset.move;
+      if (move !== 'left' && move !== 'right' && move !== 'thrust') continue;
+      b.onpointerdown = (e) => {
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        this.resume();
+        lab.input[move] = true;
+      };
+      b.onpointerup =
+        b.onpointercancel =
+        b.onlostpointercapture =
+          () => {
+            lab.input[move] = false;
+          };
+    }
+    this.sync();
+  }
+  setRun(run: RoguelikeRun | null) {
+    this.run = run;
+    this.sync();
+  }
+  setPaint(on: boolean) {
+    this.lab.paint = on && !this.run;
+    this.lab.casting = this.lab.fireTap = false;
+    this.sync();
+  }
+  select(i: number) {
+    this.lab.wands.select(i);
+    this.sync();
+  }
+  visible(on: boolean) {
+    this.inspector.visible(on);
+    this.panel.hidden = this.console.hidden = this.touch.hidden = !on;
+    if (!on) this.death.hidden = true;
+  }
+  sync() {
+    const lab = this.lab,
+      w = lab.wands,
+      slot = w.slots[w.selected];
+    this.ampLabel.hidden = this.amp.hidden = !this.run;
+    const triggerLabel = this.modifiers.labels?.[0], carrierLabel = this.projectiles.labels?.[0];
+    if (triggerLabel) say(triggerLabel, this.run ? '① 触发' : '修饰符');
+    if (carrierLabel) say(carrierLabel, this.run ? '② 载体' : '投射物');
+    this.amp.value = slot.amplifier;
+    this.amp.disabled = this.run?.state !== 'rest';
+    for (const o of this.amp.options) o.disabled = !this.run?.amplifiers.includes(o.value as Amp);
+    this.modifiers.value = slot.modifier;
+    this.projectiles.value = slot.projectile;
+    const equipped = this.run === null || this.run.state === 'rest';
+    this.modifiers.disabled = this.projectiles.disabled = !equipped;
+    for (const o of this.modifiers.options)
+      o.disabled = this.run ? !this.run.modifiers.includes(o.value as typeof slot.modifier)
+        : o.value === 'OIL_PRIMER';
+    for (const o of this.projectiles.options)
+      o.disabled = this.run ? !this.run.projectiles.includes(o.value as typeof slot.projectile)
+        : o.value === 'WATER_FLASK';
+    for (let i = 0; i < this.buttons.length; i++) {
+      const b = this.buttons[i],
+        a = w.slots[i];
+      b.hidden = !a;
+      if (!a) continue;
+      b.setAttribute('aria-pressed', String(i === w.selected));
+      say(b, i + 1 + ' ' + a.name);
+      b.title =
+        MODIFIER_NAMES[a.modifier] +
+        ' ＋ ' +
+        PROJECTILE_NAMES[a.projectile] +
+        (this.run ? ' → ' + AMPS[a.amplifier] : '') +
+        '｜施放 ' +
+        castDelayTicks(a) +
+        ' 帧，充能 ' +
+        a.rechargeTime +
+        ' 帧，法力 ' +
+        a.manaMax +
+        '，回魔 ' +
+        a.manaRegen +
+        '/秒，散射 ' +
+        wandSpread(a) +
+        '°';
+    }
+    say(
+      this.stats,
+      '耗魔 ' +
+        w.manaCost() +
+        ' · 施放 ' +
+        castDelayTicks(slot) +
+        ' 帧 · 充能 ' +
+        (slot.amplifier === 'BLOOD' ? Math.ceil(slot.rechargeTime / 2) : slot.rechargeTime) +
+        ' 帧 · 回魔 ' +
+        slot.manaRegen +
+        '/秒 · 散射 ' +
+        wandSpread(slot) +
+        '°',
+    );
+    this.paint.setAttribute('aria-pressed', String(lab.paint));
+    say(this.paint, lab.paint ? '切回法杖' : '切到画笔');
+    this.update();
+  }
+  private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number) {
+    n = Math.max(0, Math.round(n));
+    if (meter.max !== max) meter.max = max;
+    if (meter.value !== n) meter.value = n;
+    say(out, String(n));
+  }
+  update() {
+    const { player, target, wands } = this.lab,
+      slot = wands.slots[wands.selected];
+    this.inspector.update(this.run?.state === 'rest');
+    this.buttons.forEach((b,i) => {
+      const count=wands.slots[i]?.infusion?.remaining;
+      const text=count ? '灌注 ×'+count : '';
+      if (b.dataset.infusion !== text) b.dataset.infusion=text;
+    });
+    this.panel.dataset.x = player.x.toFixed(1);
+    this.panel.dataset.y = player.y.toFixed(1);
+    this.panel.dataset.casts = String(wands.casts);
+    this.stat(this.hp, this.hpText, player.hp, 100);
+    this.stat(this.stamina, this.staminaText, player.stamina, player.staminaMax);
+    this.stat(this.mana, this.manaText, slot.mana, slot.manaMax);
+    say(this.wet, '湿 ' + Math.round(player.stains.wet) + '%');
+    say(this.oil, '油 ' + Math.round(player.stains.oiled) + '%');
+    say(this.acid, '酸 ' + Math.round(player.stains.corroded) + '%');
+    say(this.fire, '火 ' + Math.round(player.stains.burning) + '%');
+    say(
+      this.target,
+      target.hp > 0
+        ? '训练靶 ' +
+            Math.ceil(target.hp) +
+            ' HP · 湿 ' +
+            Math.round(target.wet) +
+            '%' +
+            (target.lastHit ? ' · ' + target.lastHit : '')
+        : '训练靶已击倒',
+    );
+    say(
+      this.message,
+      player.cursedVulnerable ? '诅咒易伤 ×2 · ' + Math.ceil(player.cursedVulnerable / 60) + 's' :
+      player.stains.stunTicks
+        ? '电击麻痹'
+        : this.lab.paint
+          ? '画笔模式'
+          : player.stains.burning > 0
+            ? '着火了，找水池！'
+            : '',
+    );
+    this.death.hidden = this.panel.hidden || !!this.run || !player.dead;
+    if (player.dead) say(this.cause, '伤害来源：' + (player.lastDamageSource || '未知'));
+  }
+}

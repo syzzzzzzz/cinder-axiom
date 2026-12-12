@@ -1,0 +1,21 @@
+node_modules/
+.test-build/
+*.log
+
+# Local Python verification artifacts
+__pycache__/
+*.pyc
+
+# Local optional telemetry data; never package visitor records.
+/data/
+
+# Build outputs and credentials
+/dist/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+!.env.example

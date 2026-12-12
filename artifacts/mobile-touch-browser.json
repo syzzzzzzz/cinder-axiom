@@ -1,0 +1,232 @@
+{
+  "passed": true,
+  "browser": "143.0.7499.4",
+  "viewports": [
+    [
+      844,
+      390
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "before": {
+    "x": 1045,
+    "y": 675.16,
+    "jetting": false,
+    "casts": 0,
+    "ticks": 1,
+    "state": "playing",
+    "axis": 0,
+    "left": false,
+    "right": false,
+    "thrust": false,
+    "casting": false
+  },
+  "active": {
+    "x": 1048.6621244748649,
+    "y": 656,
+    "jetting": true,
+    "casts": 3,
+    "ticks": 62,
+    "state": "playing",
+    "axis": 0.8632010943912449,
+    "left": false,
+    "right": false,
+    "thrust": true,
+    "casting": true
+  },
+  "released": {
+    "x": 1049.9103572809422,
+    "y": 666.5600000000002,
+    "jetting": false,
+    "casts": 4,
+    "ticks": 83,
+    "state": "playing",
+    "axis": 0,
+    "left": false,
+    "right": false,
+    "thrust": false,
+    "casting": false
+  },
+  "plaqueRead": true,
+  "sandboxPaintedCells": 113,
+  "beforeZoom": 1,
+  "afterZoom": 2.1621621621621623,
+  "pinchNoStroke": true,
+  "landscape": [
+    {
+      "id": "stick",
+      "x": 12,
+      "y": 273.59375,
+      "w": 76,
+      "h": 76,
+      "hit": true
+    },
+    {
+      "id": "cast",
+      "x": 768,
+      "y": 260,
+      "w": 64,
+      "h": 64,
+      "hit": true
+    },
+    {
+      "id": "jump",
+      "x": 774,
+      "y": 331.65625,
+      "w": 52,
+      "h": 52,
+      "hit": true
+    },
+    {
+      "id": "interact",
+      "x": 721.546875,
+      "y": 294.5,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "wand1",
+      "x": 292.734375,
+      "y": 339,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "wand2",
+      "x": 341.734375,
+      "y": 339,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "flask",
+      "x": 439.734375,
+      "y": 339,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "dash",
+      "x": 729.796875,
+      "y": 202.296875,
+      "w": 52,
+      "h": 52,
+      "hit": true
+    },
+    {
+      "id": "pause",
+      "x": 797.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "codex",
+      "x": 748.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "inspect",
+      "x": 699.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    }
+  ],
+  "portrait": [
+    {
+      "id": "stick",
+      "x": 12,
+      "y": 688.390625,
+      "w": 76,
+      "h": 76,
+      "hit": true
+    },
+    {
+      "id": "cast",
+      "x": 314,
+      "y": 714,
+      "w": 64,
+      "h": 64,
+      "hit": true
+    },
+    {
+      "id": "jump",
+      "x": 320,
+      "y": 785.65625,
+      "w": 52,
+      "h": 52,
+      "hit": true
+    },
+    {
+      "id": "wand1",
+      "x": 44.890625,
+      "y": 793,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "wand2",
+      "x": 93.890625,
+      "y": 793,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "flask",
+      "x": 191.890625,
+      "y": 793,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "dash",
+      "x": 275.796875,
+      "y": 656.296875,
+      "w": 52,
+      "h": 52,
+      "hit": true
+    },
+    {
+      "id": "pause",
+      "x": 343.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "codex",
+      "x": 294.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    },
+    {
+      "id": "inspect",
+      "x": 245.5,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "hit": true
+    }
+  ],
+  "desktopMove": true,
+  "errors": []
+}

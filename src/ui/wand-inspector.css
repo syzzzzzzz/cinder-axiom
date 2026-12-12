@@ -1,0 +1,24 @@
+.wi-pane,.wi-forge,.wi-compare {background:#151925;color:#e0e4ed;border:1px solid #53586e;border-radius:6px;padding:.6rem;font-size:12px}
+.wi-pane {flex:1 0 100%;box-sizing:border-box}
+.wi-pane[hidden],.wi-compare[hidden],.wi-forge[hidden] {display:none}
+.wi-stats,.wi-tags {margin:.3rem 0}
+.wi-chain,.wi-cols {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem}
+.wi-cols {grid-template-columns:1fr 1fr;text-align:left}
+.wi-cols>div {padding:.3rem;border-left:2px solid #697188}
+.wi-chain button[data-next=true] {border:2px solid #ffce61}
+.wi-chain button[aria-pressed=true] {background:#3c3a58}
+.wi-detail p,.wi-compare p,.wi-forge p {margin:.2rem 0}
+.wi-tags span {display:inline-block;margin-right:.3rem;color:#bcebf0;background:#28434a;border-radius:4px;padding:1px 5px}
+.wi-loss {color:#ff9a93}.wi-tip,.wi-gain {color:#83e8bc}
+.wi-compare {position:absolute;z-index:8;top:5px;left:50%;transform:translateX(-50%);width:min(420px,94%);box-shadow:0 3px 16px #0008}
+.wi-forge {margin:.3rem 0;line-height:1.4}.wi-forge button {margin:.15rem}
+.wi-track {position:relative;height:8px;background:#303744;border-radius:4px;margin:.4rem 2%}
+.wi-track i {display:block;position:absolute;width:8px;height:8px;border-radius:50%;background:#ffce61}
+#wandSlots button[data-infusion]:not([data-infusion=""])::after {content:attr(data-infusion);font-size:10px;background:#285750;color:#b0fff3;border-radius:5px;margin-left:4px;padding:1px 3px}
+#dungeonRest:not([hidden]) {align-items:start}
+.wi-compare {animation:wi-appear .14s ease-out}
+@keyframes wi-appear {from {opacity:0}to {opacity:1}}
+.wi-pane .wi-inscription,.wi-compare .wi-inscription {
+  margin:.35rem 0 0;padding-top:.25rem;border-top:1px solid #81735166;
+  color:#bca982;font:italic 11px/1.4 Georgia,serif;
+}

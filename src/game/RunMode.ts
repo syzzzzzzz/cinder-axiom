@@ -1,0 +1,237 @@
+import type { GameSession } from './GameSession';
+import type { GameHud } from './GameHud';
+import type { SceneView } from './SceneView';
+import type { SceneEvents } from './SceneEvents';
+import type { GameAudio } from './GameAudio';
+import type { RuntimeActions } from './RuntimeActions';
+import type { PublicState, StarterKitId, StartRunOptions } from './GameTypes';
+import * as ui from '../ui/HUD';
+import { DEFAULT_DUNGEON_SEED } from '../gameplay/DungeonLab';
+import { readRunRecords } from '../gameplay/RoguelikeRun';
+import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
+import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
+import { gameState } from './RuntimeSnapshot';
+import { equipArchetype, isArchetype, isArchetypeUnlocked, returnStartingKit } from '../progression/Archetypes';
+import { throwPocketBottle } from '../gameplay/PocketBottle';
+import { RunKitPicker } from '../ui/RunKitPicker';
+import type { RunTelemetry } from './RunTelemetry';
+import { ELEMENT_IDS } from '../gameplay/ElementSpells';
+import type { LandmarkId } from '../gameplay/Landmarks';
+const runHint = 'A/D 移动 · W 或空格喷气 · 左键施法 · 在传送门旁按 E / ↓';
+/** Validates run plans and owns dungeon entry, portals, ambient light and debug jumps. */
+export function createRunMode(
+  session: GameSession,
+  hud: GameHud,
+  view: SceneView,
+  audio: GameAudio,
+  events: SceneEvents,
+  actions: Pick<RuntimeActions, 'transition' | 'toggle' | 'showWorldState' | 'enterMenu' | 'stopInput'>,
+  telemetry: RunTelemetry,
+) {
+  let reselect=false;
+  const picker = new RunKitPicker(chooseStarter,()=>{
+    if (!reselect) { actions.enterMenu(); return; }
+    closeStarter(); if (session.paused) actions.toggle();
+  });
+  const hall=document.createElement('button');
+  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='出生大厅 · 换职业';
+  const bottle=document.createElement('button');
+  bottle.type='button'; bottle.id='throwPocketBottle'; bottle.textContent='投出随身瓶';
+  bottle.title='向最近的准星方向掷出元素瓶；也可保留至圣山浸染法杖。';
+  bottle.onclick=()=>{
+    if (!session.isDungeon() || session.paused || session.pendingStarter) return;
+    if (!throwPocketBottle(session.dungeon)) hud.hint.textContent='没有可投掷的元素瓶，或瓶口被地形挡住。';
+  };
+  ui.get('dungeonBar').append(hall,bottle);
+  const available = () => {
+    const d=session.dungeon,p=d.wizard.player,q=d.layout?.spawn;
+    return session.isDungeon() && !session.pendingStarter && d.run.floor===1 && d.run.state==='playing' &&
+      !d.wizard.wands.casts && !d.picked && !d.run.kills && !!q && Math.hypot(q.x-p.x,q.y-p.y)<80;
+  };
+  hall.onclick=()=>{
+    if (!available()) { hud.hint.textContent='仅可在一层出生点旁、施法与拾取前更换职业。'; return; }
+    if (!session.paused) actions.toggle(); reselect=true; session.pendingStarter=true;
+    picker.show(session.compendium.count,session.compendium.bossDefeated);
+  };
+  function closeStarter() {
+    picker.hide(); reselect=false;
+    session.pendingStarter = false;
+  }
+  function applyKit(kit: StarterKitId, payload?: string) {
+    const { run, wizard } = session.dungeon;
+    const wands = wizard.wands;
+    if (payload !== undefined && !ELEMENT_IDS.some(id => id === payload)) return false;
+    if (isArchetype(kit) || kit==='RANDOM')
+      return equipArchetype(run,wands,kit,session.compendium.count,session.compendium.bossDefeated);
+    if (!returnStartingKit(run) || !run.chooseKit(wands, kit)) return false;
+    if (!payload || !wands.configure(0, wands.slots[0].modifier, payload)) return true;
+    run.learnSpell(wands.slots[0].projectile);
+    return true;
+  }
+  function chooseStarter(kit: StarterKitId, payload?: string) {
+    if (!session.pendingStarter || !session.isDungeon()) return false;
+    if (!applyKit(kit,payload)) return false;
+    closeStarter();
+    session.runOptions = {
+      ...session.runOptions, starterKit: kit, starterPayload: payload, chooseKit: false, recordPlaytest: true,
+    };
+    telemetry.begin();
+    actions.stopInput();
+    hud.wizardHUD.sync();
+    if (session.paused) actions.toggle();
+    return true;
+  }
+  function setDungeonAmbient() {
+    const dark =
+      session.isDungeon() && session.dungeon.run.mutatorIds.includes('PERPETUAL_DARKNESS');
+    view.ambient.disabled = dark;
+    view.ambient.value = String(Math.round(session.dungeon.ambient * 100));
+    view.lightingUI();
+    audio.resetContext();
+  }
+  function updateRecords() {
+    const r = readRunRecords();
+    hud.hub.setRecords(r.bestAbyssDepth, r.cleanWins);
+  }
+  function enterDepth() {
+    hud.hub.setSandboxed(session.dungeon.run.isSandboxed);
+    hud.hub.setMutators(session.dungeon.run.mutatorIds);
+    updateRecords();
+    setDungeonAmbient();
+    view.invalidateScene();
+    actions.showWorldState();
+    hud.wizardHUD.sync();
+    hud.dungeonHUD.update();
+    hud.hint.textContent = runHint;
+    if (session.paused && !session.pendingStarter) actions.toggle();
+  }
+  function enterPortal() {
+    const before=session.dungeon.run.floor;
+    if (session.pendingStarter || !session.isDungeon() || !session.dungeon.enter()) return;
+    if(before===4 && session.dungeon.run.floor===5)session.lore.ending('abyss');
+    if(session.dungeon.run.state==='victory')session.lore.ending('core');
+    if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');
+    if (session.dungeon.run.state === 'choice' || session.dungeon.run.state === 'victory')
+      audio.sound.stinger('victory');
+    if (session.dungeon.run.state !== 'playing' && !session.paused) actions.toggle();
+    session.wizard.stop();
+    hud.wizardHUD.sync();
+    hud.dungeonHUD.update();
+    audio.flushAudio(performance.now(), false);
+  }
+  function beginRun(seed: string, repeat = false) {
+    startRoguelike(seed, repeat ? session.runOptions : hud.dungeonHUD.readMode());
+  }
+  function validatePlan(biome?: string, mutators?: readonly string[]) {
+    if (biome !== undefined && !BIOME_IDS.includes(biome as BiomeId))
+      throw new RangeError('未知生态：' + biome);
+    if (
+      mutators !== undefined &&
+      (!Array.isArray(mutators) || mutators.some((id) => !MUTATOR_IDS.includes(id as MutatorId)))
+    )
+      throw new RangeError('未知环境异变。');
+  }
+  function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): PublicState {
+    if (typeof seed !== 'string') throw new TypeError('种子须为文本。');
+    validatePlan(options.biomeId, options.mutatorIds);
+    if (options.starterKit && isArchetype(options.starterKit) &&
+      !isArchetypeUnlocked(options.starterKit,session.compendium.count,session.compendium.bossDefeated))
+      throw new RangeError('尚未解锁该职业。');
+    if (options.starterKit !== undefined && !['oil','storm','RANDOM'].includes(options.starterKit) &&
+      !isArchetype(options.starterKit))
+      throw new RangeError('未知起始配装。');
+    if (options.starterPayload !== undefined && !ELEMENT_IDS.some(id => id === options.starterPayload))
+      throw new RangeError('未知起始载体。');
+    actions.transition('ROGUELIKE');
+    session.lore.start(seed);
+    session.runOptions = { ...options };
+    session.runDiscoveries.clear();
+    hud.preset.value = '8';
+    session.dungeon.start(seed, {
+      ...options,
+      large: true,
+      direct: options.direct ?? options.abyss ?? false,
+    });
+    session.pendingStarter = !!options.chooseKit;
+    if (!session.pendingStarter && (options.starterKit || options.starterPayload))
+      applyKit(options.starterKit ?? 'oil', options.starterPayload);
+    session.lastSeed = hud.dungeonHUD.seed.value = session.dungeon.run.seed;
+    hud.wizardHUD.visible(true);
+    hud.wizardHUD.setRun(session.dungeon.run);
+    hud.dungeonHUD.visible(true);
+    ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：移动、喷气和施法');
+    hud.labRun.textContent = '开始下潜';
+    hud.extra.hidden = true;
+    events.clearTotals();
+    enterDepth();
+    if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated);
+    else telemetry.begin();
+    ui.get('controlHelp').textContent =
+      'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
+    actions.showWorldState();
+    return gameState(session);
+  }
+  function finishRun() {
+    if (!session.dungeon.finishStandard()) return;
+    session.lore.ending('core');
+    try {
+      localStorage.setItem(
+        'mininoita:last-core-run',
+        JSON.stringify(session.dungeon.run.summary(session.wizard.wands)),
+      );
+    } catch {}
+    hud.dungeonHUD.update();
+    updateRecords();
+  }
+  function jumpDepth(depth: number, biomeId?: string, ids?: string[], cathedral = false, fixture?: LandmarkId) {
+    if (!Number.isInteger(depth) || depth < 1 || depth > 10000)
+      throw new RangeError('深度必须是 1–10000 的整数。');
+    validatePlan(biomeId, ids);
+    closeStarter();
+    if (!session.isDungeon()) {
+      actions.transition('ROGUELIKE');
+      session.dungeon.large = false;
+      // Initialize the requested floor directly. Do not allocate an intermediate large world.
+      session.dungeon.run.start(session.lastSeed);
+      session.lore.start(session.lastSeed);
+      session.runOptions = { large: true };
+      hud.labRun.textContent = '开始下潜';
+      hud.extra.hidden = true;
+      events.clearTotals();
+      hud.dungeonHUD.seed.value = session.lastSeed;
+      ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：移动、喷气和施法');
+      ui.get('controlHelp').textContent =
+        'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
+    }
+    hud.preset.value = '8';
+    if (cathedral) session.dungeon.jumpToBoss();
+    else session.dungeon.jump(depth, biomeId, ids, fixture);
+    hud.wizardHUD.visible(true);
+    hud.wizardHUD.setRun(session.dungeon.run);
+    hud.dungeonHUD.visible(true);
+    enterDepth();
+    return gameState(session);
+  }
+  function toggleRunMutator(id: string) {
+    if (!session.isDungeon() || !session.sandboxTools.toggleMutator(id)) return;
+    hud.hub.setMutators(session.dungeon.run.mutatorIds);
+    hud.hub.setSandboxed(session.dungeon.run.isSandboxed);
+    setDungeonAmbient();
+    view.invalidateLighting();
+  }
+
+  return {
+    setDungeonAmbient,
+    closeStarter,
+    chooseStarter,
+    enterDepth,
+    enterPortal,
+    beginRun,
+    startRoguelike,
+    finishRun,
+    jumpDepth,
+    jumpToBoss: () => jumpDepth(4, undefined, undefined, true),
+    toggleRunMutator,
+  };
+}
+export type RunMode = ReturnType<typeof createRunMode>;

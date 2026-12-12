@@ -1,0 +1,24 @@
+{
+  "name": "mininoita",
+  "version": "2.3.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify:audio": "node scripts/render-phase11-sampler.mjs",
+    "verify:ost24": "node scripts/verify-ost24.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsc -p tsconfig.test.json && node tests/setup.cjs && node --test",
+    "verify:puzzles": "tsc -p tsconfig.test.json && node tests/setup.cjs && node scripts/verify-puzzles.cjs",
+    "check:hygiene": "node scripts/lint-hygiene.cjs",
+    "verify": "node scripts/verify.mjs",
+    "benchmark:gpu": "node scripts/verify-hardware.mjs",
+    "serve:telemetry": "node server/telemetry-server.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.57.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
+  }
+}

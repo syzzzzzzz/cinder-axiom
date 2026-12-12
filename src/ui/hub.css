@@ -1,0 +1,65 @@
+body [hidden]{display:none!important}
+body:not(.debug-open) :is(.experiment,.light-controls,.metrics,.abyss-dev,.debug,#puzzleDebugToggle,.deck){display:none!important}
+body[data-mode=SANDBOX]:not(.debug-open):has(
+  #preset :is([value="10"],[value="11"],[value="12"],[value="13"],[value="14"],
+  [value="15"],[value="16"],[value="17"],[value="18"],[value="19"],[value="20"]):checked
+) .experiment {
+  display:flex!important;
+}
+body[data-mode=MENU] .shell{width:100%;padding:0}
+body[data-mode=MENU] :is(.top,.deck,.statusbar,.experiment,#puzzleTop,#puzzlePanel,#dungeonBar,#wandConsole,#abyssOptions,#ui,#wizardHUD,#touchWizard,#tacticalMap,footer){display:none!important}
+body[data-mode=MENU] .lab{border:none;border-radius:0}
+body[data-mode=MENU] .stage{width:100%;height:100svh;min-height:420px;aspect-ratio:auto;touch-action:pan-y}
+body[data-mode=MENU] .stage>canvas{object-fit:cover;pointer-events:none}
+body[data-mode=MENU].debug-open .light-controls{position:absolute;z-index:10;top:0;width:100%}
+#modeHub{position:absolute;inset:0;z-index:7;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:safe center;padding:clamp(18px,4vw,66px) clamp(18px,6vw,100px);gap:clamp(18px,4vh,42px);color:#f4f0e4;background:linear-gradient(90deg,#101727dc,#10172397 42%,#11162619 78%);touch-action:pan-y}
+.hub-heading h2{font:800 clamp(3.5rem,7vw,7.2rem)/.97 Georgia,serif;letter-spacing:-.085em;margin:10px 0}.hub-heading h2 span,.archive-mark,.hub-console .hub-caption,.hub-pause small,#hubDrawer header small{color:#f1bd72}.hub-heading p{color:#e1cfab;letter-spacing:.28em;font-weight:600}.archive-mark,.hub-caption,.hub-pause small,#hubDrawer header small{font:600 .68rem/1.4 ui-monospace,monospace;letter-spacing:.12em}
+.hub-console,.hub-pause>div,#hubDrawer{background:#101a2bdd;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #7c817955;box-shadow:0 16px 60px #04061166}.hub-console{width:min(100%,560px);padding:16px 18px;border-radius:9px}
+.hub-caption,.hub-row,.playhead,#hubDrawer header{display:flex;align-items:center;justify-content:space-between;gap:9px}.hub-caption{margin-bottom:10px}.hub-caption span+span{color:#9babb9}.hub-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.hub-cards button{display:grid;grid-template-columns:1fr auto;gap:2px;text-align:left;align-content:center;padding:10px;background:#2632446e;border-color:#74869751}.hub-cards button svg{grid-column:2;grid-row:1/3;width:32px;color:#82b5c4;align-self:center}.hub-cards button strong{font-size:1.05rem}.hub-cards small{font:600 .61rem ui-monospace,monospace;letter-spacing:.04em;color:#a5b6c6}.hub-cards button[aria-pressed=true]{border-color:#c59458;background:#61472b80}.hub-cards button[aria-pressed=true] :is(svg,small){color:#ffcd89}
+#hubRun,#hubTrials,#hubLabs{margin-top:14px}.hub-row{align-items:end}.hub-row label{flex:1;min-width:0}.hub-console label,.hub-pause label,#hubDrawer label{color:#c8d1de;font-size:.78rem}.hub-row :is(select,input){display:block;width:100%;margin-top:4px}.hub-console :is(input[type=text],select){background:#101b2d;color:#f4eddc;border:1px solid #455267;border-radius:4px;padding:6px;min-height:34px}.hub-action{border-top:1px solid #5360776b;padding-top:10px;margin-top:12px;align-items:center}.hub-action output{font-size:.76rem;color:#afbdc9}.hub-action .primary{background:#e6b56d;color:#241b16;font-weight:750;padding-inline:18px}#hubAbyss{margin-top:8px}#hubMutators{padding:5px 8px;border:1px solid #52607966;border-radius:4px;margin-top:7px;color:#adb9ca;font-size:.75rem}#hubMutators label{display:inline-flex;align-items:center;gap:2px;margin-right:8px}#hubTrials,#hubLabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}#hubTrials button{text-align:left;white-space:normal}#hubTrials small{display:block;color:#9fb4c0;font-size:.65rem}#hubLabs button:first-child{grid-column:1/-1}
+.playhead{padding:7px 12px;background:#171f2e;color:#c7ac86;font:650 .8rem ui-monospace,monospace}.playhead b{color:#f9bc65}.playhead em{color:#fbd98b}.playhead small{color:#a5b9c6}.playhead button{min-height:28px}.hub-pause{position:fixed;inset:0;z-index:40;background:#060a13aa;display:grid;place-items:center;padding:16px;overflow:auto}.hub-pause>div{width:min(100%,360px);padding:24px;display:grid;gap:8px;border-radius:9px}.hub-pause h2,#hubDrawer h2{margin:2px 0 8px}.hub-pause label{margin-top:8px;display:flex;justify-content:space-between}.hub-pause code{overflow-wrap:anywhere;color:#dfc487}
+#hubDrawer{position:fixed;right:12px;bottom:12px;z-index:24;width:min(630px,calc(100vw - 24px));max-height:min(35svh,288px);overflow:auto;padding:14px;border-radius:8px;color:#f3eadb;animation:drawer-in .13s ease-out}@keyframes drawer-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#hubDrawer{animation:none}}#hubDrawer p{font-size:.75rem}#hubDrawer h3{font-size:.8rem;color:#f0c58c;margin:14px 0 6px}#hubDrawer :is(#hubInks,#hubEnemies,#hubLiveMutators){display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}#hubDrawer button{min-height:27px;font-size:.75rem}#hubInks button::before{content:'';display:inline-block;width:7px;height:7px;background:var(--sw);margin-right:4px}#hubRadius{width:100%}
+@media(max-width:570px){#modeHub{padding:14px;gap:13px;background:linear-gradient(0deg,#0b1522cc,#0b15222e)}.hub-console{padding:12px}.hub-heading h2{font-size:3.75rem}.hub-cards button{grid-template-columns:1fr;padding:7px}.hub-cards button svg{grid-column:1;grid-row:auto;width:24px}.hub-cards button strong{font-size:.95rem}.hub-cards small{font-size:.52rem}}
+body:has(#runSandboxBadge:not([hidden])) #hubTainted{display:none}
+body:not([data-mode=MENU]):not(.debug-open) .top{display:none}
+body:not([data-mode=MENU]):not(.debug-open) .shell{padding-top:10px}
+body:not([data-mode=MENU]):not(.debug-open) .stage{width:min(100%,calc((100svh - 210px)*16/9));min-width:min(100%,490px)}
+body[data-mode=ROGUELIKE] .stage>canvas:not(#tacticalMap):not(#profilerHUD){transform:scale(var(--death-zoom,1));transform-origin:center}
+body[data-mode=ROGUELIKE]:not(.debug-open) :is(#dungeonBar>label,#runMode,#runSeed,#randomSeed,#abyssOptions,.dungeon-hide .playback){display:none!important}
+@media(max-width:840px){body:not([data-mode=MENU]):not(.debug-open) .stage{width:100%}}
+
+body:not([data-mode=MENU]) .stage{aspect-ratio:var(--viewport-ratio,16 / 9)}
+@media(max-width:620px){body[data-mode=MENU] .stage>canvas{object-position:73% center}}
+
+/* Field mixer opens on demand, away from the playable canvas and map. */
+.playhead-tools{display:flex;align-items:center;gap:5px}.playhead-fps{font:600 12px/1 ui-monospace,monospace;color:#f3cb83;background:#202837;border:1px solid #596378;border-radius:4px;padding:5px 8px;font-variant-numeric:tabular-nums}.playhead-fps:empty{display:none}.mix-control{position:relative;color:#efe2cd;z-index:20}.mix-control summary{cursor:pointer;list-style:none;background:#262b35;border:1px solid #75634e;border-radius:4px;padding:4px 10px;font:600 12px/20px system-ui}.mix-control summary::-webkit-details-marker{display:none}.mix-control summary:focus-visible{outline:2px solid #f3bb78}.mix-control[open] summary{color:#ffd294}.mix-control .mix-panel{position:absolute;top:calc(100% + 4px);right:0;width:180px;box-shadow:0 6px 24px #0009}.menu-mix{position:absolute;right:10px;top:8px}.mix-panel{background:#202532;border:1px solid #576071;border-radius:5px;color:#e0d7c8;padding:10px;display:grid;gap:7px;font:500 12px/1.4 system-ui}.mix-panel label{display:grid!important;grid-template-columns:1fr auto;gap:2px;margin:0!important;text-align:left}.mix-panel input[type=range]{grid-column:1/-1;width:100%;height:18px;accent-color:#e6b678;margin:0}.mix-panel output{font-variant-numeric:tabular-nums;color:#f6c98d}.mix-panel button{font-size:12px;min-height:26px;margin:0}.hub-pause .mix-panel{box-sizing:border-box;width:100%;padding:8px;gap:4px}.hub-pause>div{max-height:90dvh;overflow-y:auto}
+
+#hubRecommend { margin-top: 9px; }
+#hubRecommendedShowcase { padding: 5px 9px; color: #d2e5ee; font-size: .75rem; }
+#hubLabs button.showcase-choice { grid-column: auto; text-align: left; }
+#hubLabs button.showcase-choice:first-child { border-color: #ad8156; background: #342739; }
+#hubLabs .showcase-choice small { display: block; color: #adcad4; margin-top: 2px; font-size: .67rem; }
+
+#profilerHUD{position:absolute;inset:auto 9px 9px auto;width:min(330px,calc(100% - 18px));height:auto;aspect-ratio:330/124;z-index:11;pointer-events:none;border:1px solid #526076;border-radius:4px;box-shadow:0 3px 14px #080b1480;image-rendering:auto}
+#profilerHUD[hidden]{display:none}
+#gpuBenchF1{position:absolute;bottom:10px;left:10px;z-index:12}
+#profilerHUD[hidden]+#gpuBenchF1{display:none}
+#gpuBenchDialog{box-sizing:border-box;width:min(510px,94vw);max-height:90vh;overflow:auto;padding:1.3rem;color:#e6ebf0;background:#142033;border:1px solid #7d8491;border-radius:.6rem}
+#gpuBenchDialog::backdrop{background:#080e17c7}
+#gpuBenchDialog small{color:#f5ba70;font:600 .73rem monospace;letter-spacing:.11em}
+#gpuBenchDialog h2{margin:.35em 0}
+#gpuBenchDialog p{color:#b8c9d3;font-size:.85rem}
+#gpuBenchSurface canvas{display:block;width:100%;height:auto;max-height:20vh;object-fit:contain;background:#101722}
+#gpuBenchStatus{display:block;padding:.5em 0;color:#ffce90}
+#gpuBenchSummary,#gpuBenchManual{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font: .86rem/1.6 monospace}
+#gpuBenchManual{box-sizing:border-box;width:100%;height:8em}
+.gpu-bench-actions{display:flex;gap:.5em;flex-wrap:wrap}
+
+.menu-mix .mix-panel {width:min(255px,calc(100vw - 24px))}
+.cue-picker {display:grid;grid-template-columns:auto 1fr;gap:5px;padding-top:6px;border-top:1px solid #536077}
+.cue-picker :is(label,select,span) {grid-column:1/-1}
+.cue-picker select {min-width:0;width:100%;background:#151d2b;color:#eee3cd;border:1px solid #596378}
+.cue-picker :is(select,button) {min-height:34px;border-radius:4px}
+.cue-picker select:focus-visible {outline:2px solid #f3bb78;outline-offset:2px}
+.cue-picker span:empty {display:none}
+@media(pointer:coarse){.cue-picker :is(select,button){min-height:44px}}

@@ -1,0 +1,6 @@
+#performanceSettings{position:absolute;left:10px;bottom:48px;z-index:12;display:grid;gap:4px;
+  max-width:min(260px,calc(100% - 20px));background:#101727eb;color:#e2e9f1;border:1px solid #526076;
+  border-radius:5px;padding:6px 8px;font-size:12px}
+#performanceSettings[hidden]{display:none}
+#performanceSettings select{max-width:100%;font:inherit}
+#performanceSettings output{color:#aac6dc}

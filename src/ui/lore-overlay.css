@@ -1,0 +1,75 @@
+.lore-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  font-family: Georgia, 'Songti SC', SimSun, serif;
+}
+.lore-overlay *, .lore-overlay *::after { pointer-events: none; }
+.lore-overlay [hidden] { display: none; }
+.lore-note, .lore-plaque, .lore-plaque-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  box-sizing: border-box;
+}
+.lore-note {
+  top: clamp(104px, 23%, 190px);
+  width: min(84%, 37rem);
+  color: #e4d8b9;
+  text-shadow: 0 1px 4px #090909, 0 0 8px #12100f;
+  font-size: clamp(12px, 1.35vw, 17px);
+  line-height: 1.65;
+  letter-spacing: .06em;
+  animation: lore-fade 4.5s both;
+}
+.lore-note::after {
+  content: '';
+  display: block;
+  margin: 5px auto;
+  height: 1px;
+  width: 40%;
+  background: linear-gradient(to right, transparent, #a28a5c57, transparent);
+}
+.lore-copy { display: inline-block; }
+.lore-note[data-kind='abyss'] .lore-copy { animation: lore-heat 2.8s ease-in-out infinite alternate; }
+.lore-note[data-flicker='true'] .lore-copy {
+  animation: lore-heat 2.8s ease-in-out infinite alternate, lore-flash 60ms steps(1) 1.85s 1;
+}
+.lore-plaque-hint, .lore-plaque {
+  color: #e1d0ab;
+  background: #151818ee;
+  border: 1px solid #776647;
+}
+.lore-plaque-hint { bottom: 23%; padding: 3px 8px; font-size: 12px; }
+.lore-plaque {
+  top: 27%;
+  width: min(84%, 28rem);
+  padding: 12px 16px;
+  box-shadow: 0 3px 18px #100e0b70;
+}
+.lore-title { color: #cbb383; font-size: 14px; }
+.lore-body { margin: 7px 0 0; white-space: pre-line; font-size: 13px; line-height: 1.65; }
+@keyframes lore-fade {
+  0%, 100% { opacity: 0; }
+  10%, 81.1111% { opacity: 1; }
+}
+@keyframes lore-heat {
+  from { transform: translateY(0); }
+  to { transform: translateY(.45px); letter-spacing: .072em; }
+}
+@keyframes lore-flash { 0% { color: #b08b83; } 100% { color: inherit; } }
+@media (prefers-reduced-motion: reduce) {
+  .lore-note[data-kind='abyss'] .lore-copy { animation: none; }
+}
+
+.lore-epitaph {
+  color: #dbc298;
+  border-top: 1px solid #9c82543b;
+  margin: .65rem 0 0;
+  padding-top: .55rem;
+  font: italic 13px/1.65 Georgia, 'Songti SC', SimSun, serif;
+}

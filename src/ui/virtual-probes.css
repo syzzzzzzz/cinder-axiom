@@ -1,0 +1,38 @@
+#probeControls {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .65rem; padding:.42rem .7rem;
+  background:#13212c; border-bottom:1px solid #344a53;
+}
+#probeControls label {display:inline-flex;align-items:center;gap:.35rem;font-size:.78rem;color:#bad4ce}
+#probeControls select,#probeChannel {max-width:100%;color:#deede8;background:#192c34;border:1px solid #53646b}
+#probeTool[aria-pressed=true],#probePanelToggle[aria-expanded=true],#probeRoster [aria-pressed=true] {
+  color:#a3efda; border-color:#5aab99; background:#1c3c3c;
+}
+#probeControls .probe-help {font-size:.74rem;color:#aebebf}
+.probe-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#probeScope {
+  position:absolute;right:.45rem;top:.45rem;z-index:6;width:min(296px,40%);max-height:calc(100% - .9rem);
+  box-sizing:border-box;padding:.55rem;background:#12202bf5;color:#e7eff4;border:1px solid #557784;
+  border-radius:.43rem;box-shadow:0 .25rem 1.1rem #07101875;touch-action:pan-y;overflow:auto;
+}
+body.counterfactual-open #stage > #probeScope {right:auto;left:.45rem}
+#probeScope header {display:flex;align-items:center;justify-content:space-between;gap:.3rem;margin-bottom:.3rem}
+#probeScope header strong {font-size:.9rem} #probeScope header small {font:10px ui-monospace,monospace;color:#9fb8b5}
+.probe-metric {display:flex;align-items:center;gap:8px;font-size:12px}
+#probeChannel {flex:1;min-width:0;height:1.7rem}
+#probeScopeChart {position:static;inset:auto;width:100%;height:116px;margin:.25rem 0;image-rendering:auto}
+#probeRoster,.probe-actions {display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+#probeScope button {min-height:24px;padding:1px 5px;font-size:.7rem}
+#probeCaption,#probeValues {font:11px/1.5 ui-monospace,monospace;color:#c6dad7}
+#probeDetails {font-size:12px;margin:.3rem 0}
+#probeDetails summary {cursor:pointer;color:#d8d7af}
+#probeValues {display:grid;grid-template-columns:minmax(0,1fr) auto;margin:4px 0;padding:4px;background:#182a32}
+#probeValues dd {text-align:right;margin:0;color:#ecd6a5}
+.probe-foot {font-size:10px;line-height:1.35;margin:3px 0;color:#a4b4bc}
+#probeExportFallback textarea {display:block;width:100%;height:5rem}
+#probeShapes {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:5}
+#probeShapes text {font:600 5px ui-monospace,monospace;paint-order:stroke;stroke:#18212a;stroke-width:1.4px}
+@media(max-width:760px){
+  #probeScope {position:relative;inset:auto;width:100%;max-width:100%;max-height:none;border-radius:0}
+  #probeControls {padding:.3rem}
+  #probeControls .probe-help {flex:1;min-width:8rem}
+}

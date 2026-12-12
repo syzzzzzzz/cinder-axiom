@@ -1,0 +1,17 @@
+[Unit]
+Description=MiniNoita anonymous playtest receiver
+After=network.target
+[Service]
+DynamicUser=yes
+WorkingDirectory=/var/lib/mininoita
+StateDirectory=mininoita
+UMask=0077
+EnvironmentFile=/etc/mininoita.env
+ExecStart=/usr/bin/node /srv/mininoita/server/telemetry-server.mjs
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

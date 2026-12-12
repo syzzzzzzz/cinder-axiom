@@ -1,0 +1,320 @@
+import { CrucibleHUD } from './CrucibleHUD';
+import { GearComparison } from './GearComparison';
+import { ShrineForge } from './ShrineForge';
+import { DungeonLab, DEFAULT_DUNGEON_SEED } from '../gameplay/DungeonLab';
+import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
+import { AMPS } from '../gameplay/WandChains';
+import { BIOMES, BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
+import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
+import { TacticalMap } from './TacticalMap';
+import { get } from './HUD';
+
+function say(el: HTMLElement, value: string) {
+  if (el.textContent !== value) el.textContent = value;
+}
+function option(el: HTMLSelectElement, value: string, label: string) {
+  const o = document.createElement('option');
+  o.value = value;
+  o.textContent = label;
+  el.append(o);
+}
+function mutations(ids: readonly string[]) {
+  return ids.map((i) => MUTATOR_NAMES[i as keyof typeof MUTATOR_NAMES] || i);
+}
+export class DungeonHUD {
+  private readonly bar = get('dungeonBar');
+  private readonly overlay = get('dungeonRest');
+  readonly seed = get<HTMLInputElement>('runSeed');
+  private readonly mode = get<HTMLSelectElement>('runMode');
+  private readonly biome = get<HTMLSelectElement>('startingBiome');
+  private readonly floor = get('floorLabel');
+  private readonly gradient = document.createElement('small');
+  private readonly tally = get('runTally');
+  private readonly portal = get<HTMLButtonElement>('portalHint');
+  private readonly title = get('restTitle');
+  private readonly note = get('restNote');
+  private readonly grid = get('rewardGrid');
+  private readonly equip = get('restEquip');
+  private readonly end = get('finalWands');
+  private readonly reroll = get<HTMLButtonElement>('rerollReward');
+  private readonly onward = get<HTMLButtonElement>('descendFloor');
+  private readonly replay = get<HTMLButtonElement>('replayRun');
+  private readonly finish = get<HTMLButtonElement>('finishRun');
+  private readonly abyss = get<HTMLButtonElement>('enterAbyss');
+  private readonly console = get('wandConsole');
+  private readonly home = this.console.parentElement!;
+  private readonly anchor = this.console.nextElementSibling;
+  private readonly mapCanvas = get<HTMLCanvasElement>('tacticalMap');
+  private readonly map = new TacticalMap(this.mapCanvas);
+  private readonly sandboxBadge = document.createElement('span');
+  private mapped: DungeonLab['tower'] = null;
+  private mapFrame = 0;
+  private lastState = '';
+  private current = false;
+  private readonly core = new CrucibleHUD(get('stage'));
+  private readonly comparison: GearComparison;
+  private readonly forge: ShrineForge;
+  constructor(
+    private readonly lab: DungeonLab,
+    private readonly repaint: () => void,
+    down: () => void,
+    restart: (seed: string, repeat?: boolean) => void,
+    enter: () => void,
+    finish: () => void,
+    abyss: () => void,
+    jump: (depth: number, biomeId?: string, ids?: string[]) => void,
+    private readonly pickedReward: (id: string) => void = () => {},
+  ) {
+    this.gradient.id = 'depthGradientHUD';
+    this.floor.after(this.gradient);
+    this.comparison = new GearComparison(this.overlay.parentElement!);
+    this.forge = new ShrineForge(lab,this.equip,()=>this.refresh());
+    this.sandboxBadge.id = 'runSandboxBadge';
+    this.sandboxBadge.textContent = '[SANDBOXED]';
+    this.sandboxBadge.hidden = true;
+    this.sandboxBadge.style.cssText =
+      'position:absolute;right:12px;top:108px;z-index:4;color:#ffd080;background:#241c26e8;padding:3px 6px;font:700 11px monospace;pointer-events:none';
+    this.mapCanvas.after(this.sandboxBadge);
+    this.portal.onclick = enter;
+    this.finish.onclick = finish;
+    this.abyss.onclick = abyss;
+    this.reroll.onclick = () => {
+      if (this.lab.run.reroll()) this.refresh();
+    };
+    this.onward.onclick = down;
+    this.replay.onclick = () => restart(this.lab.run.seed, true);
+    get<HTMLButtonElement>('randomSeed').onclick = () => {
+      const a = crypto.getRandomValues(new Uint32Array(1))[0];
+      this.seed.value = 'MN-' + a.toString(36).toUpperCase();
+      restart(this.readSeed());
+    };
+    this.seed.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') restart(this.readSeed());
+    });
+    const extra = get('abyssOptions');
+    this.mode.onchange = () => {
+      extra.hidden = this.mode.value !== 'abyss' || !this.current;
+    };
+    option(this.biome, '', '随机生态');
+    const jb = get<HTMLSelectElement>('jumpBiome'),
+      jm = get<HTMLSelectElement>('jumpMutator');
+    option(jb, '', '种子默认');
+    option(jm, '', '种子默认');
+    option(jm, 'none', '无异变');
+    for (const id of BIOME_IDS) {
+      option(this.biome, id, BIOMES[id].name);
+      option(jb, id, BIOMES[id].name);
+    }
+    const checks = get('startingMutators');
+    for (const id of MUTATOR_IDS) {
+      const label = document.createElement('label'),
+        box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = id;
+      label.append(box, ' ' + MUTATOR_NAMES[id]);
+      checks.append(label);
+      option(jm, id, MUTATOR_NAMES[id]);
+    }
+    get('jumpBtn').onclick = () => {
+      try {
+        const depth = get<HTMLInputElement>('jumpDepth').valueAsNumber;
+        jump(depth, jb.value || undefined, jm.value === 'none' ? [] : jm.value ? [jm.value] : undefined);
+        say(get('jumpStatus'), '已到 Depth ' + depth + ' · ' + this.lab.layout.title);
+      } catch (e) {
+        say(get('jumpStatus'), e instanceof Error ? e.message : String(e));
+      }
+    };
+  }
+  readSeed() {
+    return this.seed.value.trim().slice(0, 48) || DEFAULT_DUNGEON_SEED;
+  }
+  readMode() {
+    const direct = this.mode.value === 'abyss',
+      biomeId = direct ? this.biome.value || undefined : undefined;
+    const checked = direct
+      ? Array.from(
+          get('startingMutators').querySelectorAll<HTMLInputElement>('input:checked'),
+          (e) => e.value,
+        )
+      : [];
+    return { large: true as const, direct, biomeId, mutatorIds: checked.length ? checked : undefined };
+  }
+  visible(active: boolean) {
+    this.current = active;
+    this.bar.hidden = !active;
+    this.mapCanvas.hidden = !active;
+    get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
+    document.body.classList.toggle('dungeon-hide', active);
+    if (!active) {
+      this.core.root.hidden = true;
+      this.comparison.box.hidden = true;
+      this.forge.show(false);
+      this.sandboxBadge.hidden = true;
+      this.map.release();
+      this.mapped = null;
+      this.mapFrame = 0;
+      this.overlay.hidden = true;
+      this.portal.hidden = true;
+      this.putConsole(false);
+      this.lastState = '';
+    }
+  }
+  private putConsole(inside: boolean) {
+    if (inside && this.console.parentElement !== this.equip) this.equip.append(this.console);
+    if (!inside && this.console.parentElement !== this.home)
+      this.home.insertBefore(this.console, this.anchor);
+  }
+  update() {
+    if (!this.current) return;
+    this.sandboxBadge.hidden = !this.lab.run.isSandboxed;
+    const r = this.lab.run,
+      key = r.state,
+      id = r.biomeId as BiomeId;
+    if (this.lab.tower !== this.mapped) {
+      this.mapped = this.lab.tower;
+      if (this.mapped) this.map.reset(this.mapped, this.lab.sim.world.width, this.lab.sim.world.height);
+    }
+    this.mapCanvas.hidden = !this.mapped;
+    if (this.mapped && ++this.mapFrame % 3 === 0)
+      this.map.draw(this.lab.camera, this.lab.wizard.player.x + 3, this.lab.wizard.player.y + 6);
+    const depth = r.floor > 4 ? 'ABYSS ' + r.floor : 'DEPTH ' + r.floor + '/4';
+    const terms = mutations(r.mutatorIds);
+    say(
+      this.floor,
+      depth +
+        ' · ' +
+        (BIOMES[id]?.name || this.lab.layout.title) +
+        (terms.length ? ' [' + terms.join(' / ') + ']' : ''),
+    );
+    const climate=this.lab.sim.world.depthGradient, player=this.lab.wizard.player;
+    if(climate) {
+      const y=Math.max(0,Math.min(climate.temperature.length-1,Math.floor(player.y+3)));
+      const oxygen=Math.round(100*this.lab.sim.atmosphere.oxygenAt(player.x+3,y));
+      const warning=oxygen<35?' · 缺氧！':'';
+      say(this.gradient,'深度 '+r.floor+' · 地温 '+Math.round(climate.temperature[y])+'°C · 氧 '+oxygen
+        +'% · 压 '+climate.pressure[y].toFixed(1)+' atm'+warning);
+    } else say(this.gradient,'');
+    say(this.tally, '金币 ' + r.gold + ' · 击杀 ' + r.kills + ' · 环境击杀 ' + r.envKills);
+    const w=this.lab.wizard.wands;
+    this.comparison.update(this.lab.gear.nearby,w.slots[w.selected],r.gold);
+    const bossPortal=this.lab.bossPortal;
+    this.core.update(r.state==='playing' ? this.lab.boss?.snapshot() : undefined,bossPortal);
+    const contract = this.lab.contract;
+    const local = this.lab.nearContract;
+    const tracking = contract?.state === 'active' || contract?.state === 'ready';
+    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 && !local && !tracking;
+    say(
+      this.portal,
+      bossPortal === 'victory' ? '左门 · 携炼金核心凯旋 [E / ↓]' :
+      bossPortal === 'abyss' ? '右门 · 进入无限深渊 [E / ↓]' :
+      this.lab.overExit
+        ? r.floor === 4
+          ? '拾取炼金核心 · E / ↓'
+          : '进入圣山 · E / ↓'
+        : local && contract
+          ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
+          : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓' : contract?.prompt ?? '',
+    );
+    if (this.lastState !== key) {
+      this.lastState = key;
+      this.refresh();
+    }
+  }
+  refresh() {
+    if (!this.current) return;
+    const r = this.lab.run,
+      rest = r.state === 'rest',
+      choice = r.state === 'choice',
+      closed = r.state === 'playing' || r.state === 'dead';
+    if (r.state !== 'playing') this.core.root.hidden = true;
+    this.forge.show(rest);
+    this.putConsole(rest);
+    this.overlay.hidden = closed;
+    this.reroll.hidden = this.onward.hidden = !rest;
+    this.finish.hidden = this.abyss.hidden = !choice;
+    this.replay.hidden = rest || closed || choice;
+    this.equip.hidden = !rest;
+    this.end.hidden = rest || closed || choice;
+    this.grid.replaceChildren();
+    this.end.replaceChildren();
+    if (!rest && !closed && !choice && r.isSandboxed) {
+      const badge = document.createElement('strong');
+      badge.textContent = '[SANDBOXED]';
+      this.end.append(badge);
+    }
+    if (rest) {
+      const next = r.nextPlan(),
+        terms = mutations(next.mutatorIds);
+      const preview =
+        '下一层：' +
+        (BIOMES[next.biomeId as BiomeId]?.name || '未知') +
+        (terms.length ? ' · ' + terms.join(' / ') : ' · 无异变') +
+        '。';
+      say(this.title, '圣山休整');
+      say(
+        this.note,
+        preview +
+          (r.selected < 0 ? '已恢复 50 点生命；选一项强化再换装。' : '已领取奖励，可以继续换装。'),
+      );
+      for (const [i, choice] of r.choices.entries()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = r.selected >= 0;
+        b.setAttribute('aria-pressed', String(r.selected === i));
+        b.textContent = choice.title;
+        const details = document.createElement('span');
+        details.textContent = choice.description;
+        b.append(details);
+        b.onclick = () => {
+          if (this.lab.choose(i)) {
+            this.pickedReward(choice.id);
+            this.refresh();
+          }
+        };
+        this.grid.append(b);
+      }
+      this.reroll.disabled = r.selected >= 0 || r.gold < r.rerollCost;
+      this.onward.disabled = r.selected < 0;
+      say(this.reroll, '刷新奖励 · ' + r.rerollCost + ' 金');
+      say(this.onward, '进入第 ' + (r.floor + 1) + ' 层');
+    } else if (choice) {
+      say(this.title, '炼金核心大厅');
+      say(this.note, '可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。');
+    } else if (!closed) {
+      const v = r.summary(),
+        m = Math.floor(v.seconds / 60),
+        s = String(v.seconds % 60).padStart(2, '0');
+      say(this.title, r.state === 'victory' ? '携核心凯旋' : '探险结束 · Depth ' + r.floor);
+      say(
+        this.note,
+        '耗时 ' +
+          m +
+          ':' +
+          s +
+          ' · 种子 ' +
+          v.seed +
+          ' · 击杀 ' +
+          v.kills +
+          ' · 环境杀 ' +
+          Math.round(v.envRatio * 100) +
+          '%',
+      );
+      for (const [i, w] of this.lab.wizard.wands.slots.entries()) {
+        const line = document.createElement('p');
+        line.textContent =
+          i +
+          1 +
+          ' ' +
+          w.name +
+          '：' +
+          MODIFIER_NAMES[w.modifier] +
+          ' → ' +
+          PROJECTILE_NAMES[w.projectile] +
+          ' → ' +
+          AMPS[w.amplifier];
+        this.end.append(line);
+      }
+    }
+    this.repaint();
+  }
+}

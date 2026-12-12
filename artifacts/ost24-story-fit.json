@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "browser": "143.0.7499.4",
+  "realLandmark": {
+    "x": 1048,
+    "y": 681,
+    "land": {
+      "x": 672,
+      "y": 496,
+      "width": 832,
+      "height": 384,
+      "id": "DOUBLE_DECK_MINE",
+      "ambientScale": 1
+    },
+    "biome": "MINES"
+  },
+  "landmark": "landmark_mines",
+  "reading": "lore_plaque",
+  "shrine": "sanctum",
+  "omen": "boss_omen",
+  "boss": "boss_crucible",
+  "ending": "sanctum",
+  "abyss": "abyss_whisper",
+  "errors": []
+}

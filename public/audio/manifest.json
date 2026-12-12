@@ -1,0 +1,39 @@
+{
+  "enabled": false,
+  "tracks": {
+    "mines": {
+      "bpm": 122,
+      "bars": 16,
+      "stems": {
+        "explore": "tracks/mines_explore.opus",
+        "combat": "tracks/mines_combat.opus",
+        "intense": "tracks/mines_intense.opus"
+      }
+    },
+    "frozen_crystal": {
+      "bpm": 114,
+      "bars": 16,
+      "stems": {
+        "explore": "tracks/frozen_explore.opus",
+        "combat": "tracks/frozen_combat.opus",
+        "intense": "tracks/frozen_intense.opus"
+      }
+    },
+    "boss_crucible": {
+      "bpm": 144,
+      "bars": 16,
+      "stems": {
+        "phase1": "tracks/boss_p1.opus",
+        "phase2": "tracks/boss_p2.opus",
+        "phase3": "tracks/boss_p3.opus"
+      }
+    },
+    "sanctum": {
+      "bpm": 84,
+      "bars": 16,
+      "stems": {
+        "explore": "tracks/sanctum.opus"
+      }
+    }
+  }
+}

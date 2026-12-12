@@ -1,0 +1,84 @@
+import { ComboPitch } from './SfxDynamics';
+import { priority, sfxBuffer, soundGap, type SfxKind } from './SfxMaterials';
+import { AcousticPath, SpatialVoice } from './AcousticPath';
+import type { GridWorld } from '../core/GridWorld';
+
+type Voice={src:AudioBufferSourceNode;space:SpatialVoice;id:SfxKind;rank:number;stop:()=>void};
+const preloads: SfxKind[]=['collapse','blast','backdraft','brittle','breach','chain','valve','wind'];
+export class SfxEmitter {
+  readonly combo=new ComboPitch();
+  readonly path=new AcousticPath();
+  private readonly buffers=new Map<string,AudioBuffer>();
+  private readonly voices=new Set<Voice>();
+  private readonly last=new Map<SfxKind,number>();
+  private readonly timers=new Set<ReturnType<typeof setTimeout>>();
+  get nodeCount(){return 5*this.voices.size;}
+  setWorld(world:GridWorld|null){this.path.world=world;}
+  listener(x:number,y:number,width:number){
+    if(Number.isFinite(x+y+width)&&width>0){this.path.x=x;this.path.y=y;this.path.width=width;}
+  }
+  proximity(x:number,y:number){
+    const p=this.path,r2=((x-p.x)**2+(y-p.y)**2)/(p.width*p.width);
+    return r2<1.32**2?1/(1+3*r2):0;
+  }
+  private cached(c:BaseAudioContext,id:SfxKind,hz:number,chime:boolean,weight:number){
+    const freq=chime||id==='prism'||id==='chest'||id==='coin'||id==='discovery'||id==='breach'?hz:600;
+    const grade=id==='collapse'?Math.round(weight*4)/4:1;
+    const key=c.sampleRate+'/'+id+'/'+freq.toFixed(2)+'/'+Number(chime)+'/'+grade;
+    let buffer=this.buffers.get(key);
+    if(!buffer){
+      buffer=sfxBuffer(c,id,freq,chime,grade);
+      if(this.buffers.size>=80)this.buffers.delete(this.buffers.keys().next().value!);
+      this.buffers.set(key,buffer);
+    }
+    return buffer;
+  }
+  warm(c:BaseAudioContext){
+    for(const id of preloads)this.cached(c,id,600,false,1);
+    for(let i=0;i<4;i++)this.cached(c,'collapse',600,false,i/4);
+  }
+  stopLoop(id:SfxKind){for(const v of this.voices)if(v.id===id&&v.src.loop)v.stop();}
+  valveStop(){this.stopLoop('valve');}
+  play(c:BaseAudioContext,bus:AudioNode,id:SfxKind,x?:number,y?:number,hz=600,chime=false,
+    loop=false,level=1,wetBus?:AudioNode|null,shape=1){
+    const t=c.currentTime,rank=priority(id),m=this.path.sample(x,y);
+    let count=0,victim:Voice|undefined;
+    for(const voice of this.voices){
+      if(voice.id===id){
+        count++;
+        if(loop&&voice.src.loop){voice.space.apply(m,t,level,1,true);return false;}
+      }
+      if(voice.rank<rank && (!victim||voice.rank<victim.rank))victim=voice;
+    }
+    if(count>=5||(!chime&&t-(this.last.get(id)??-Infinity)<soundGap(id)))return false;
+    if(this.voices.size>=16){
+      if(!victim)return false;
+      victim.stop();
+    }
+    this.last.set(id,t);
+    const pure=chime||id==='heartbeat'||id==='hitstop'||id==='discovery'||id==='prism'||id==='chest'||loop;
+    const src=c.createBufferSource();
+    src.buffer=this.cached(c,id,hz,chime,shape);src.loop=loop;
+    const blastRate=id==='blast'?Math.max(.64,Math.min(1.20,(140-(shape-10)*2.4)/124)):1;
+    src.playbackRate.value=blastRate*(pure?1:.95+.10*Math.random());
+    const space=new SpatialVoice(c,src,bus,wetBus);
+    space.apply(m,t,level,pure?1:.90+.20*Math.random());
+    const voice:Voice={src,space,id,rank,stop:()=>{
+      if(!this.voices.delete(voice))return;
+      src.onended=null;try{src.stop();}catch{/* Already ended. */}
+      src.disconnect();space.disconnect();
+    }};
+    this.voices.add(voice);src.onended=voice.stop;src.start();return true;
+  }
+  audition(play:()=>void,count:number){
+    for(const h of this.timers)clearTimeout(h);this.timers.clear();
+    const n=Math.min(16,Math.max(0,Math.trunc(count)||0));this.combo.reset();
+    for(let i=0;i<n;i++){if(!i){play();continue;}
+      const h=setTimeout(()=>{this.timers.delete(h);play();},i*250);this.timers.add(h);}
+    return n;
+  }
+  reset(){
+    for(const v of this.voices)v.stop();
+    for(const h of this.timers)clearTimeout(h);this.timers.clear();this.last.clear();this.combo.reset();
+  }
+}

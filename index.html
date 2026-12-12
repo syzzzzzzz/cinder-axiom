@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0c101a"><link rel="icon" href="data:,"><title>MiniNoita · 像素沙盒</title><link rel="stylesheet" href="/src/ui/hub.css"></head>
+<body data-mode="MENU"><main class="shell">
+<header class="top"><div><div class="eyebrow"><span class="logo" aria-hidden="true">✦</span> 像素实验室 <span class="tag">炼金档案 · 第五卷</span></div><h1>MiniNoita<span>.</span></h1><p>探索地下遗迹，让材料与环境成为你的工具。</p></div>
+<div class="metrics" aria-label="实时统计"><div><b id="fps">—</b><span>FPS</span></div><div><b id="active">0</b><span>活跃区块</span></div><div title="细胞模拟、热扩散、风场为每模拟步；渲染为每显示帧的 CPU 耗时"><b id="phaseTiming">—</b><span>模拟 / 热扩散 / 风场 / 渲染 · ms</span></div></div></header>
+<section class="lab" aria-label="像素沙盒">
+<nav class="playhead" id="playhead"><span><b>✦</b> MININOITA <small id="hubModeLabel"></small> <em id="hubTainted" hidden>[SANDBOXED]</em></span><span class="playhead-tools"><span id="playheadFps" class="playhead-fps" aria-label="实时帧率"></span><details class="mix-control" data-audio-controls="hud"><summary>混音</summary></details><button id="hubDrawerToggle" hidden>工具 · Tab</button> <button id="hubPause">暂停 · Esc</button></span></nav>
+<div class="deck"><span><i></i> 模拟画布</span><span id="state">运行中 · 480 × 270</span></div>
+<div class="experiment">
+ <label for="preset">实验场</label>
+ <select id="preset"><option value="9" selected>炼金物理谜题</option><option value="8">地下肉鸽探险</option><option value="7">法师训练洞穴</option><option value="6">地下洞穴</option><option value="5">爆破试验场</option><option value="0">自由沙盒</option><option value="1">水油分层</option><option value="2">岩浆与冷凝</option><option value="3">金属与水导电</option><option value="4">酸蚀试验</option><option value="10">隔墙导热实验</option><option value="11">风场绕流实验</option></select>
+ <button id="runLab" class="primary">重置谜题</button><button id="extraLab" hidden>点燃油层</button>
+ <span id="labHint">选择一关，暂停时放置材料，运行中也可以补画。</span>
+</div>
+<div class="puzzle-top" id="puzzleTop"><div><span class="puzzle-kicker">ALCHEMY TRIALS</span><strong id="puzzleTitle">炼金物理谜题</strong></div><div class="puzzle-cards" id="puzzleCards" role="group" aria-label="谜题选关"></div><p id="puzzleHint"></p></div>
+<div id="dungeonBar" class="dungeon-bar">
+ <strong id="floorLabel">第 1 层 · 坍塌矿道</strong>
+ <span id="runTally">金币 0 · 击杀 0 · 环境击杀 0</span><button type="button" id="portalHint" hidden>进入圣山 · E / ↓</button>
+ <label for="runMode">模式</label><select id="runMode"><option value="standard">标准 4 层</option><option value="abyss">直入无尽深渊</option></select><label for="runSeed">种子</label><input id="runSeed" value="MININOITA-5B" maxlength="48" autocomplete="off" spellcheck="false"><button id="randomSeed" type="button">随机种子</button>
+</div>
+<div class="abyss-options" id="abyssOptions" hidden><label for="startingBiome">起始生态</label><select id="startingBiome"></select><fieldset id="startingMutators"><legend>起始异变（留空随机）</legend></fieldset></div>
+<div class="light-controls" aria-label="光影调试">
+ <div class="light-title">光影 <span id="lightStatus">准备中</span></div>
+ <label for="lightingBackend">光照算法</label><select id="lightingBackend"><option value="auto">自动</option><option value="rc">辐射级联 RC</option><option value="legacy">传统随机射线</option><option value="split">A/B 分屏</option></select>
+ <label for="rcCascade">级联贡献</label><select id="rcCascade"><option value="-1">全部合成</option><option value="0">C0</option><option value="1">C1</option><option value="2">C2</option><option value="3">C3</option><option value="4">C4</option></select>
+ <label class="heat"><input id="jfaAcceleration" type="checkbox" checked> JFA 距离场加速</label>
+ <label for="rcDivider">分界</label><input id="rcDivider" type="range" min="0" max="100" value="50"><output id="rcState"></output>
+ <label for="lightMode">视图 · F2</label>
+ <select id="lightMode">
+  <option value="0">标准渲染</option><option value="3">红外热成像</option>
+  <option value="4">气压 / 风场</option><option value="1">纯光照图</option><option value="2">原始材质图</option>
+ </select>
+ <label for="ambient">环境光 <output id="ambientValue">39%</output></label><input id="ambient" type="range" min="0" max="100" value="39" aria-label="环境光强度">
+ <label for="rays">射线</label><select id="rays"><option value="16">16 条</option><option value="24" selected>24 条</option><option value="32">32 条</option></select>
+ <label class="heat"><input id="heat" type="checkbox" checked> 热浪</label>
+ <label class="heat"><input id="multiBounceGI" type="checkbox" checked> 彩色反弹光</label>
+</div>
+<div class="stage" id="stage"><canvas id="world" width="480" height="270" aria-label="像素模拟画布：拖动画出所选材质"></canvas><canvas id="compatLight" width="480" height="270" aria-hidden="true"></canvas><canvas id="scienceCanvas" width="480" height="270" aria-hidden="true" hidden></canvas><canvas id="particles" width="480" height="270" aria-hidden="true"></canvas><canvas id="structuralFX" width="480" height="270" aria-hidden="true"></canvas><canvas id="actors" width="480" height="270" aria-hidden="true"></canvas><canvas id="overlay" width="480" height="270" aria-hidden="true"></canvas><p id="notice" role="status" hidden></p>
+<button type="button" id="rcGrip" role="slider" aria-label="传统与辐射级联分界，可左右拖动或按方向键" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><svg aria-hidden="true" viewBox="0 0 22 12" width="22" height="12"><path d="M6 2L2 6l4 4m10-8 4 4-4 4"/></svg></button>
+<aside id="scienceLegend" aria-label="物理场图例" hidden>
+ <div class="thermal-key">
+  <strong>红外热成像 <small>温度 · °C</small></strong>
+  <span><i style="--ink:#affaff"></i>−120</span><span><i style="--ink:#230c4a"></i>−20</span><span><i style="--ink:#2558b9"></i>20</span>
+  <span><i style="--ink:#39c97e"></i>150</span><span><i style="--ink:#ffd248"></i>500</span>
+  <span><i style="--ink:#ff4b38"></i>850</span><span><i style="--ink:#ffc996"></i>1100</span><span><i style="--ink:#fff9ed"></i>2200+</span>
+ </div>
+ <div class="airflow-key">
+  <strong>气压与风场 <small>相对压力</small></strong>
+  <span><i style="--ink:#46a9ff"></i>负压</span><span><i style="--ink:#ff6e47"></i>正压</span>
+  <span class="vector-key">↗ 风速 · px/tick</span>
+ </div>
+ <span id="fieldProbe" aria-live="off" title="在画布上移动指针可读数；离开后采样视口中心"></span>
+</aside>
+<details id="cfPanel" aria-label="因果对照开关舱" hidden>
+<summary>对照开关舱</summary>
+<div class="cf-panel-body">
+<label for="cfCaseSelect">当前实验</label><select id="cfCaseSelect"></select>
+<output id="cfSeedReadout"></output><div id="cfFactors"></div>
+<label class="cf-factor"><input type="checkbox" id="cfSplitOn"><span>RC / Legacy 分屏</span></label>
+<label class="cf-range" for="cfSplitRange">分界位置 <output id="cfSplitText">50%</output></label>
+<input id="cfSplitRange" type="range" min="0" max="100" value="50">
+<button type="button" id="cfPulseWind" hidden>释放爆风</button>
+<button type="button" id="cfRerun">同种子重跑</button>
+<output id="cfNotice" aria-live="polite"></output>
+</div></details>
+<section id="modeHub" aria-label="主菜单">
+<details class="mix-control menu-mix" data-audio-controls="menu"><summary>曲库与混音</summary></details>
+<div class="hub-heading"><div class="archive-mark">✦ &nbsp; THE ALCHEMIST’S ARCHIVE &nbsp; / &nbsp; VOL. V</div><h2>MiniNoita<span>.</span></h2><p>地下炼金档案 <span id="releaseVersion"></span></p></div>
+<div class="hub-console"><div class="hub-caption"><span>选择入口</span><span>FIELD DIRECTORY &nbsp; / &nbsp; 04</span></div>
+<div class="hub-cards" id="hubCards">
+  <button data-page="run" aria-pressed="true"><small>Ⅰ / DESCENT</small><strong>地下探险</strong></button>
+  <button data-page="puzzle" aria-pressed="false"><small>Ⅱ / ATELIER</small><strong>炼金谜题</strong></button>
+  <button data-page="sandbox" aria-pressed="false"><small>Ⅲ / LAB</small><strong>上帝沙盒</strong></button>
+  <button data-page="counterfactual" aria-pressed="false" aria-controls="labMenu">
+    <small>Ⅳ / CONTROL</small><strong>引擎对照实验室</strong>
+  </button>
+</div>
+<form id="hubRun"><div class="hub-row"><label>探险路线<select id="hubRoute"><option value="standard">标准 · 四层地牢</option><option value="abyss">直入无尽深渊 · 第 5 层</option></select></label><label>世界种子<input type="text" id="hubSeed" maxlength="48" autocomplete="off" placeholder="留空随机"></label><button type="button" id="hubRandom" aria-label="随机生成种子">掷骰</button></div>
+<div id="hubAbyss" hidden><label>起始生态 <select id="hubBiome"></select></label><fieldset id="hubMutators"><legend>起始异变（留空随机）</legend></fieldset></div>
+<div class="hub-row hub-action"><output id="hubRecords"></output><button class="primary" type="submit">开始下潜 →</button></div></form>
+<section id="labMenu" aria-label="因果对照实验预设" hidden>
+<div class="cf-menu-head"><strong>选择对照实验</strong><label>实验种子
+<input id="cfSeedInput" value="7B" maxlength="48" spellcheck="false" autocomplete="off"></label></div>
+<p>只改变一个因素，再用同种子从第 0 步重跑。</p><div id="cfMenuCases"></div></section>
+<div id="hubTelemetry"></div>
+<div id="hubTrials" hidden></div><div id="hubLabs" hidden></div><div id="hubRecommend"></div><button type="button" data-gpu-benchmark>一键运行 10 秒本机 GPU 认证</button></div></section>
+<canvas id="profilerHUD" width="660" height="248" aria-label="F1 帧性能：最近 120 个显示帧" hidden></canvas>
+<button id="gpuBenchF1" type="button" data-gpu-benchmark>10 秒本机 GPU 认证</button>
+<canvas id="tacticalMap" width="152" height="92" aria-label="已探索的三层小地图"></canvas>
+<div class="wizard-hud" id="wizardHUD" aria-label="法师状态">
+ <div class="stat"><span>生命</span><meter id="playerHp" min="0" max="100" value="100"></meter><output id="hpText">100</output></div>
+ <div class="stat"><span>耐力</span><meter id="playerStamina" min="0" max="100" value="100"></meter><output id="staminaText">100</output></div>
+ <div class="stat"><span>法力</span><meter id="playerMana" min="0" max="100" value="100"></meter><output id="manaText">100</output></div>
+ <div class="stains" aria-label="当前沾染"><span class="wet" id="wetHud" title="湿润">湿 0%</span><span class="oil" id="oilHud" title="沾油">油 0%</span><span class="acid" id="acidHud" title="沾酸">酸 0%</span><span class="fire" id="fireHud" title="燃烧">火 0%</span></div>
+ <div id="wizardMessage" role="status"></div>
+</div>
+<div class="touchWizard" id="touchWizard" aria-label="触屏法师操控"><button data-move="left" aria-label="向左移动">←</button><button data-move="right" aria-label="向右移动">→</button><button data-move="thrust" aria-label="喷气推进">喷气</button></div>
+<div class="dungeon-rest" id="dungeonRest" hidden>
+ <div class="dungeon-panel"><p class="dungeon-kicker">地下探险</p><h2 id="restTitle">圣山休整</h2><p id="restNote"></p>
+ <div class="reward-grid" id="rewardGrid"></div><div id="restEquip"></div><div id="finalWands"></div>
+ <div class="buttons"><button id="rerollReward" type="button">刷新奖励 · 4 金</button><button id="descendFloor" class="primary" type="button">继续下潜</button><button id="finishRun" class="primary" type="button" hidden>携核心凯旋通关</button><button id="enterAbyss" type="button" hidden>踏入无尽深渊</button><button id="replayRun" type="button" hidden>同种子重开</button></div>
+ </div>
+</div>
+<div id="death" class="wizard-death" hidden><strong>训练结束</strong><span id="deathCause"></span><button type="button" id="respawn">重开训练</button></div>
+</div>
+<div id="cfMobileMount"></div>
+<div class="puzzle-panel" id="puzzlePanel" aria-label="谜题控制">
+ <div id="puzzleGoals" class="puzzle-goals" aria-label="传感器进度"></div>
+ <div class="puzzle-tools-row"><span class="label">限量工具</span><div id="puzzleTools" class="buttons" role="group" aria-label="限量工具"></div><label for="puzzleRadius">画笔 <output id="puzzleRadiusValue">2 px</output></label><input type="range" id="puzzleRadius" min="0" max="12" value="2"></div>
+ <div class="puzzle-steps"><span id="puzzleStatus"></span><div class="buttons"><button class="primary" id="puzzleRun">启动模拟</button><button id="puzzleReset">重置 R</button><button id="puzzleNext" hidden>下一关</button><button id="puzzleDebugToggle">调试 F1</button></div></div>
+ <div id="puzzleDebug" class="puzzle-debug" hidden><div class="buttons"><button id="puzzleVerify">校验全 8 关可解性</button><button id="puzzleDemo">演示本关参考解法</button></div><div id="puzzleResults" role="status"></div></div>
+</div>
+<div class="wand-console" id="wandConsole" aria-label="法杖配装">
+ <div class="wand-choose"><span class="label">法杖快捷栏</span><div class="buttons" id="wandSlots"></div></div>
+ <div class="wand-edit"><label for="modSlot">修饰符</label><select id="modSlot"></select><label for="spellSlot">投射物</label><select id="spellSlot"></select><span id="wandStats"></span></div>
+ <div class="wand-actions"><button id="paintMode" aria-pressed="false">切到画笔</button><span id="dummyStatus"></span></div>
+</div>
+<div class="tools" id="ui">
+<div class="block palette"><div class="label">材质 <span>1–5 常用</span></div><div class="buttons" role="group" aria-label="绘画材质">
+<button data-m="2" style="--swatch:#efb858" aria-pressed="true"><i></i>沙</button><button data-m="3" style="--swatch:#439ddd" aria-pressed="false"><i></i>水</button><button data-m="17" style="--swatch:#848da2" aria-pressed="false"><i></i>岩石</button><button data-m="4" style="--swatch:#a66a4b" aria-pressed="false"><i></i>木材</button><button data-m="0" style="--swatch:#182235" aria-pressed="false"><i></i>橡皮</button>
+<button data-m="5" style="--swatch:#916b27" aria-pressed="false"><i></i>原油</button>
+<button data-m="6" style="--swatch:#ff5621" aria-pressed="false"><i></i>岩浆</button>
+<button data-m="7" style="--swatch:#6de261" aria-pressed="false"><i></i>酸液</button>
+<button data-m="8" style="--swatch:#60546b" aria-pressed="false"><i></i>火药</button>
+<button data-m="9" style="--swatch:#a0b4c5" aria-pressed="false"><i></i>金属</button>
+<button data-m="10" style="--swatch:#ff9c33" aria-pressed="false"><i></i>火焰</button>
+<button data-m="14" style="--swatch:#b4e5ff" aria-pressed="false"><i></i>电火花</button>
+<button data-m="16" style="--swatch:#77c3c4" aria-pressed="false"><i></i>玻璃</button>
+<button data-m="1" style="--swatch:#6f778d" aria-pressed="false"><i></i>石墙</button>
+<button data-m="18" style="--swatch:#91c4d7" aria-pressed="false"><i></i>冰</button><button data-m="19" style="--swatch:#79b5c5" aria-pressed="false"><i></i>晶石</button>
+<button data-m="20" style="--swatch:#a2f5ef" aria-pressed="false"><i></i>液氮凝胶</button>
+<button data-m="21" style="--swatch:#da9867" aria-pressed="false"><i></i>铝热剂</button>
+<button data-m="22" style="--swatch:#634759" aria-pressed="false"><i></i>粘性焦油</button>
+<button data-m="23" style="--swatch:#d8b3ed" aria-pressed="false"><i></i>挥发乙醚</button>
+<button data-m="24" style="--swatch:#997858" aria-pressed="false"><i></i>吸能泥浆</button>
+<button data-m="25" style="--swatch:#b8d7fa" aria-pressed="false"><i></i>棱镜晶石</button>
+</div></div>
+<div class="block sliders"><label class="label" for="radius">画笔半径 <output id="radiusValue">6 px</output></label><input id="radius" aria-label="画笔半径" type="range" min="1" max="24" value="6"><label class="label" for="dispersion">水的横向扩散 <output id="dispersionValue">5 px</output></label><input id="dispersion" type="range" min="1" max="10" value="5"></div>
+<div class="block playback"><div class="label">模拟控制</div><div class="buttons"><button class="primary" id="pause">暂停</button><button id="step" disabled>单步</button><button id="reset">示例</button><button id="clear">清空</button></div><label class="debug"><input id="debug" type="checkbox">显示活跃区块边框</label></div>
+</div>
+<div class="statusbar"><div class="eventbar" id="events" aria-label="当前实验累计事件">燃烧 0 · 爆燃 0 · 汽化 0 · 冷凝 0 · 酸蚀 0 · 电弧 0</div>
+<div class="sound"><button type="button" id="mute" aria-pressed="false">静音</button><label for="volume">音量 <output id="volumeValue">48%</output></label><input id="volume" aria-label="总音量" type="range" min="0" max="100" value="48"><span id="soundStatus" role="status">首次交互后启用声音</span><button id="musicToggle" aria-pressed="true" type="button">背景乐</button></div></div>
+</section>
+<details class="abyss-dev" id="abyssDev"><summary>洞穴测试工具</summary><label for="jumpDepth">深度</label><input id="jumpDepth" type="number" min="1" max="999" value="6"><label for="jumpBiome">生态</label><select id="jumpBiome"></select><label for="jumpMutator">异变</label><select id="jumpMutator"></select><button id="jumpBtn" type="button">空降测试点</button><button id="testFireball" type="button">试射火球</button><output id="jumpStatus" role="status"></output></details>
+<footer><span id="controlHelp">空格 启动／暂停 · R 重置 · F1 验证／参考演示</span><span id="engine">WebGL2 / 固定 60 Hz</span></footer>
+<section class="hub-pause" id="hubPauseLayer" role="dialog" aria-modal="true" aria-labelledby="hubPauseTitle" hidden><div><small>FIELD NOTES / PAUSE</small><h2 id="hubPauseTitle">时间暂停</h2><button id="hubResume" class="primary">继续游玩</button><button id="hubRestart">重开当前关卡</button><label for="hubVolume">主音量 <output id="hubVolumeText"></output></label><input id="hubVolume" type="range" min="0" max="100" value="48"><section data-audio-controls="pause" aria-label="独立混音"></section><button id="hubHome">返回主菜单</button></div></section>
+<aside id="hubDrawer" aria-label="上帝工具箱" hidden>
+  <header><small>FIELD TOOLS / TAB</small><button id="hubDrawerClose" aria-label="收起工具箱">×</button></header>
+  <h2>上帝工具箱</h2><p>选材质后拖画，选敌人后点按生成。</p>
+  <h3>材质画笔</h3><div id="hubInks"></div>
+  <label for="hubRadius">笔刷半径 <output id="hubRadiusText">6 px</output></label>
+  <input id="hubRadius" type="range" min="1" max="24" value="6">
+  <h3>召唤实体</h3><div id="hubEnemies"></div>
+  <label><input id="hubElite" type="checkbox"> 精英变体</label>
+  <h3>环境异变</h3><div id="hubLiveMutators"></div>
+</aside>
+<section id="hubDeath" class="hub-pause" role="dialog" aria-modal="true" aria-labelledby="hubDeathTitle" hidden>
+  <div><small>ARCHIVE / INCIDENT REPORT</small><h2 id="hubDeathTitle">炼金实验事故报告</h2>
+    <p id="hubDeathCause"></p><p id="hubDeathBiome"></p><p id="hubDeathStats"></p>
+    <code id="hubDeathSeedText"></code><button id="hubDeathSeed">复制种子</button>
+    <button id="hubDeathRetry">[Shift+R] 同种子复仇</button>
+    <button class="primary" id="hubDeathFresh">[R] 立即重开</button>
+    <button id="hubDeathHome">返回主菜单</button>
+    <p id="hubDeathEpitaph" class="lore-epitaph"></p>
+  </div>
+</section>
+</main>
+<dialog id="gpuBenchDialog" aria-labelledby="gpuBenchTitle">
+<small>ENGINE LAB / LOCAL GPU</small><h2 id="gpuBenchTitle">MiniNoita 硬件基准成绩卡</h2>
+<p>短版采样约 10 秒；慢设备可能无法完成。请保持标签页可见。不会上传数据。</p>
+<div id="gpuBenchSurface"></div>
+<output id="gpuBenchStatus" role="status"></output>
+<pre id="gpuBenchSummary"></pre>
+<textarea id="gpuBenchManual" aria-label="手动复制成绩摘要" readonly hidden></textarea>
+<div class="gpu-bench-actions"><button id="gpuBenchDownload" hidden>下载 JSON 报告</button>
+<button id="gpuBenchCopy" hidden>复制摘要</button><button id="gpuBenchClose">取消</button></div>
+</dialog><script type="module" src="/src/main.ts"></script></body></html>

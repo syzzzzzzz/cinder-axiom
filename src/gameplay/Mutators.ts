@@ -1,0 +1,166 @@
+import type { SimulationEngine } from '../core/SimulationEngine';
+import { AIR, WATER, METAL, SPARK, ACID, ICE, SOLID, phase, MOVED } from '../core/materials';
+
+export const MUTATOR_IDS = [
+  'PERPETUAL_DARKNESS',
+  'ACID_DRIP',
+  'CRUDE_SURGE',
+  'VOLATILE_PRESSURE',
+  'OVERCHARGED_GRID',
+  'SUBZERO_FREEZE',
+] as const;
+export type MutatorId = (typeof MUTATOR_IDS)[number];
+export const MUTATOR_NAMES: Record<MutatorId, string> = {
+  PERPETUAL_DARKNESS: '永夜停电',
+  ACID_DRIP: '酸雨渗透',
+  CRUDE_SURGE: '高压油井',
+  VOLATILE_PRESSURE: '高爆气压',
+  OVERCHARGED_GRID: '过载电网',
+  SUBZERO_FREEZE: '极寒霜冻',
+};
+type Point = { x: number; y: number };
+type Rect = Point & { width?: number; height?: number; w?: number; h?: number };
+interface MutationLayout {
+  pools: readonly (Rect & { material: number })[];
+  rooms: readonly Rect[];
+  dripNodes: readonly Point[];
+  metalNodes: readonly Point[];
+  spawn: Point;
+}
+const width = (r: Rect) => r.width ?? r.w ?? 0,
+  height = (r: Rect) => r.height ?? r.h ?? 0;
+function random(seed: string) {
+  let n = 2166136261;
+  for (let i = 0; i < seed.length; i++) n = Math.imul(n ^ seed.charCodeAt(i), 16777619);
+  return (limit: number) => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+    return Math.floor((n / 4294967296) * limit);
+  };
+}
+export function applyMutators(
+  sim: SimulationEngine,
+  layout: MutationLayout,
+  ids: readonly string[],
+  seed: string | number,
+) {
+  const has = new Set(ids),
+    roll = random(String(seed)),
+    w = sim.world,
+    W = w.width,
+    H = w.height;
+  sim.chemistry.ambientTemperature = has.has('SUBZERO_FREEZE') ? -5 : 20;
+  sim.explosions.radiusScale = has.has('VOLATILE_PRESSURE') ? 1.25 : 1;
+  sim.explosions.velocityScale = has.has('VOLATILE_PRESSURE') ? 1.3 : 1;
+  const solid = (i: number) => w.mat[i] !== AIR && phase[w.mat[i]] === SOLID;
+  // CRUDE_SURGE is a generation-time mutation: TowerGen changes each natural
+  // reservoir and stamps sealed powder casks without ever rewriting player water.
+  const metal: Point[][] = [];
+  if (has.has('OVERCHARGED_GRID')) {
+    // Index connected metal structures only once, sampling potential arc nodes on
+    // their boundaries. Even disjoint structures outside the viewport discharge.
+    const seen = new Uint8Array(w.size),
+      queue = new Int32Array(w.size);
+    for (let i = 0; i < w.size; i++) {
+      if (w.mat[i] !== METAL || seen[i]) continue;
+      let end = 1;
+      queue[0] = i;
+      seen[i] = 1;
+      const nodes: Point[] = [];
+      let surface = 0;
+      for (let head = 0; head < end; head++) {
+        const p = queue[head],
+          x = p % W,
+          y = Math.floor(p / W);
+        let exposed = false;
+        for (let k = 0; k < 4; k++) {
+          const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0),
+            ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+          const j = ny * W + nx;
+          if (w.mat[j] !== METAL) {
+            exposed = true;
+            continue;
+          }
+          if (!seen[j]) {
+            seen[j] = 1;
+            queue[end++] = j;
+          }
+        }
+        if (exposed && surface++ % 4 === 0) nodes.push({ x, y });
+      }
+      if (nodes.length) metal.push(nodes);
+    }
+  }
+  const freeze = has.has('SUBZERO_FREEZE'),
+    rain = has.has('ACID_DRIP'),
+    shock = has.has('OVERCHARGED_GRID');
+  let age = 0,
+    drip = 120 + roll(121);
+  return {
+    step(engine: SimulationEngine) {
+      if (engine !== sim || engine.world !== w) return;
+      age++;
+      if (rain && age >= drip) {
+        drip = age + 120 + roll(121);
+        const nodes = layout.dripNodes;
+        if (nodes.length) {
+          const n = nodes[roll(nodes.length)];
+          for (let dy = 0; dy < 8; dy++) {
+            const y = n.y + dy;
+            if (y < 1 || y >= H - 1) continue;
+            if (w.mat[y * W + n.x] !== AIR) continue;
+            for (let dx = -1; dx <= 1; dx++)
+              if (w.mat[y * W + n.x + dx] === AIR) sim.brush(n.x + dx, y, 0, ACID);
+            break;
+          }
+        }
+      }
+      if (shock && age % 180 === 0)
+        for (const nodes of metal) {
+          let k = roll(nodes.length);
+          for (let i = 0; i < nodes.length; i++, k = (k + 1) % nodes.length) {
+            const n = nodes[k];
+            if (w.mat[n.y * W + n.x] !== METAL) continue;
+            sim.brush(n.x, n.y, 0, SPARK);
+            for (const [dx, dy] of [
+              [0, -1],
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+            ]) {
+              const x = n.x + dx,
+                y = n.y + dy;
+              if (x >= 0 && x < W && y >= 0 && y < H && w.mat[y * W + x] === AIR) {
+                sim.brush(x, y, 0, SPARK);
+                break;
+              }
+            }
+            break;
+          }
+        }
+      if (freeze && age % 12 === 0) {
+        // Sample original reservoir columns as well as new water outside their old
+        // bounds. A supported exposed surface freezes, never the bulk or a waterfall.
+        for (let s = 0; s < 8; s++) {
+          const p = layout.pools.length && s < 5 ? layout.pools[roll(layout.pools.length)] : null;
+          const x = p ? p.x + roll(Math.max(1, width(p))) : roll(W),
+            start = p ? Math.max(1, p.y - 5) : 1,
+            end = p ? Math.min(H - 1, p.y + height(p) + 12) : H - 1;
+          for (let y = start; y < end; y++) {
+            const i = y * W + x;
+            if (w.mat[i] !== WATER || w.mat[i - W] !== AIR || w.flags[i] & MOVED || w.temp[i] > 30)
+              continue;
+            const under = i + W;
+            if (w.mat[under] !== WATER && !solid(under)) continue;
+            // A still column must eventually rest on a floor rather than falling through a breach.
+            let b = under;
+            while (b < w.size && w.mat[b] === WATER) b += W;
+            if (b >= w.size || !solid(b)) continue;
+            sim.brush(x, y, 0, ICE);
+            break;
+          }
+        }
+      }
+    },
+  };
+}

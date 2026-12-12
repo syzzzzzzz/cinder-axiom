@@ -1,0 +1,55 @@
+import { node } from './WandInspector';
+import './crucible-hud.css';
+interface CoreState {
+  hp:number; maxHp:number; shellHp:number; shellMax:number; phase:number; phaseText:string;
+  stunTicks:number; overloadTicks:number; telegraphTicks:number; dead:boolean; falling:boolean;
+  anchors:readonly {broken:boolean}[];
+}
+const tips = [
+  '', '观察廊有免费补给；击破头顶水槽或液氮槽的薄闸，使护壳急冷。',
+  '炉心裸露。酸液、铝热或光束均可破坏承重铁链。',
+  '辐射增强，小心两侧援军。沿湿地放电，或以棱镜绕过掩体。',
+];
+function gauge(title:string,id:string) {
+  const wrap=node('div','','cr-gauge'), label=node('span',title), meter=document.createElement('progress');
+  meter.id=id; meter.setAttribute('aria-label',title);
+  const value=node('output');
+  wrap.append(label,meter,value);
+  return {wrap,update(v:number,max:number) {
+    const n=Math.max(0,Math.min(max,v));
+    if(meter.max!==max) meter.max=max;
+    if(meter.value!==n) meter.value=n;
+    const text=Math.ceil(n)+' / '+max;
+    if(value.textContent!==text) value.textContent=text;
+  }};
+}
+export class CrucibleHUD {
+  readonly root=node('section','','cr-hud');
+  private shell=gauge('晶石护壳','crucibleShell');
+  private core=gauge('炉心本体','crucibleCore');
+  private phase=node('strong');
+  private status=node('p');
+  private hint=node('small');
+  constructor(stage:HTMLElement) {
+    this.root.id='crucibleHud';this.root.hidden=true;
+    this.root.setAttribute('aria-label','炼金聚合炉心战况');
+    this.status.setAttribute('role','status');
+    this.root.append(this.phase,this.shell.wrap,this.core.wrap,this.status,this.hint);
+    stage.after(this.root);
+  }
+  update(b:CoreState | undefined, portal:'victory'|'abyss'|undefined) {
+    this.root.hidden=!b;
+    if(!b) return;
+    const msg=(el:HTMLElement,txt:string)=>{if(el.textContent!==txt) el.textContent=txt;};
+    this.shell.update(b.shellHp,b.shellMax);this.core.update(b.hp,b.maxHp);
+    msg(this.phase,'炼金聚合炉心 · '+b.phaseText);
+    const state=b.dead?'炉心熄灭 · 中央双门已开启':b.falling?'警告：炉心坠落，撤离正下方！':
+      b.overloadTicks>0?'重摔过载 · 易伤 ×1.8':b.stunTicks>0?'护壳碎裂 · 炉心硬直':
+      b.telegraphTicks>0?'蓄力预警 · 立即进入掩体！':'承重锚链 '+b.anchors.filter(a=>!a.broken).length+' / 3';
+    msg(this.status,state);
+    const direction=portal==='victory'?'左门 · [E / ↓] 携炼金核心凯旋':
+      portal==='abyss'?'右门 · [E / ↓] 下潜至深度 5':'左门：携核心通关　｜　右门：保留装备进入无限深渊';
+    msg(this.hint,b.dead?direction:tips[b.phase]??'');
+    this.root.dataset.warning=String(!b.dead && (b.falling || b.telegraphTicks>0));
+  }
+}

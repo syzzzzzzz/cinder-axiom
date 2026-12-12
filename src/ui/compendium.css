@@ -1,0 +1,23 @@
+.almanac{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:#332d27;background:#e8ddbc;border:2px solid #9e7a43;border-radius:8px;padding:1rem;box-shadow:0 12px 60px #0009}
+.almanac::backdrop{background:#101222c9}
+.almanac header,.al-track,.al-tabs{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.almanac header{justify-content:space-between}.almanac h2{font:700 1.5rem Georgia,serif;margin:0}
+.al-track{margin:.6rem 0;font-size:.85rem}.al-track progress{flex:1;accent-color:#6a7752}
+.al-tabs button{color:#453b30;background:#e7d8b5;border-color:#ac976a}
+.al-tabs button[aria-pressed=true]{color:#fff1cc;background:#554c39}
+.al-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:.5rem;margin:.7rem 0 0;padding:0;list-style:none}
+.al-entries li{background:#f8edd2;border:1px solid #cdb98f;border-radius:4px;padding:.6rem}
+.al-entries li[data-found=false]{background:#ded5bd}
+.al-entries small{font:650 .7rem monospace;color:#6b614b}
+.al-entries h3{font-size:1rem;margin:.2rem 0;color:#534632}
+.al-entries p{font:400 .84rem/1.5 system-ui;color:#484334;margin:.16rem 0}
+.al-toast{position:fixed;z-index:59;top:.8rem;right:.8rem;width:min(280px,84vw);display:grid;gap:.2rem;pointer-events:none;background:#efdfbd;color:#312c25;border:1px solid #aa8c51;border-left:5px solid #98713c;border-radius:4px;padding:.6rem .8rem;box-shadow:0 3px 12px #0005;animation:al-in .18s ease-out}
+.al-toast small,.al-toast span{font-size:.77rem}.al-toast strong{font-size:1rem}
+@keyframes al-in{from{transform:translateX(22px);opacity:0}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.al-toast{animation:none}}
+.al-entries li:has(.al-columns){grid-column:1/-1}
+.al-columns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:.8rem}
+.al-marginalia{border-inline-start:2px solid #a98b50;padding-inline-start:.7rem}
+.al-marginalia p{color:#70561f;font-style:italic}
+.al-inscription{white-space:pre-line}
+@media(max-width:480px){.al-columns{grid-template-columns:1fr;gap:.4rem}}

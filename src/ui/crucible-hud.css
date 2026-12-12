@@ -1,0 +1,13 @@
+.cr-hud {box-sizing:border-box;margin:3px auto 8px;width:min(100%,620px);background:#211d28;color:#f4e8cc;padding:6px 10px;border:1px solid #a2835e;border-radius:5px;font-size:12px}
+.cr-hud[hidden]{display:none}
+.cr-hud strong {display:block;color:#edcb92}
+.cr-gauge {display:grid;grid-template-columns:auto minmax(40px,1fr) 78px;align-items:center;gap:8px;line-height:1.3}
+.cr-gauge output {text-align:right;font-variant-numeric:tabular-nums}
+.cr-gauge progress {appearance:none;width:100%;height:8px;background:#342d35;border:0;border-radius:3px;overflow:hidden}
+.cr-gauge progress::-webkit-progress-bar {background:#342d35}
+#crucibleShell::-webkit-progress-value {background:#ea862d}
+#crucibleCore::-webkit-progress-value {background:#a63148}
+#crucibleShell::-moz-progress-bar {background:#ea862d}
+#crucibleCore::-moz-progress-bar {background:#a63148}
+.cr-hud p {margin:2px 0;color:#c2dce0}.cr-hud small {color:#d9cdb9}
+.cr-hud[data-warning=true] p {color:#ffb581;font-weight:bold}

@@ -1,0 +1,114 @@
+// Deterministic procedural PCM: every layer is generated locally. Cache the dry one-shot, spatialize at emission.
+export type SfxKind = 'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
+  'valve'|'discovery'|'wand'|'footstep'|'hit'|'pixel'|'coin'|'heartbeat'|'hitstop'|'dash'|'wood'|'blast'|'chest'|
+  'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|
+  'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
+export const duration: Record<SfxKind,number> = {
+  breach:.72,backdraft:.62,brittle:.52,chain:.49,kill:.24,cryo:.31,thermite:.46,ether:.28,prism:.49,
+  valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
+  heartbeat:.34,hitstop:.045,dash:.12,wood:.12,blast:.60,chest:.45,
+  stress:.23,collapse:.58,splash:.37,spark:.092,pop:.081,wind:.9,
+  oilWarning:.24,floodWarning:.31,attackWarning:.28,stoneWarning:.42,hissWarning:.37,frostWarning:.36,
+};
+export const soundGap = (id:SfxKind) =>
+  id.endsWith('Warning')?.23:id==='stress'?.16:id==='collapse'?.19:id==='splash'?.14:id==='coin'?.04:.035;
+const heavy = ['breach','backdraft','brittle','chain','hitstop','heartbeat','collapse'];
+const distinct = ['kill','discovery','prism','chest','splash'];
+export const priority = (s:SfxKind) => heavy.includes(s)||s.endsWith('Warning')?2:
+  distinct.includes(s)?1:0;
+export function materialId(id:string): SfxKind {
+  const key=String(id).toUpperCase();
+  if(key.includes('NITROGEN')||key.includes('CRYO')||key.includes('ICE')||key.includes('FROST'))return 'cryo';
+  if(key.includes('THERMITE'))return 'thermite';
+  if(key.includes('ETHER'))return 'ether';
+  if(key.includes('PRISM')||key.includes('CRYSTAL'))return 'prism';
+  if(key.includes('VALVE'))return 'valve';
+  if(key.includes('COIN'))return 'coin';
+  if(key.includes('STEP'))return 'footstep';
+  if(key.includes('DISCOVER'))return 'discovery';
+  if(key==='DASH')return 'dash';
+  if(key.includes('WOOD'))return 'wood';
+  if(key==='CHEST')return 'chest';
+  if(key==='HIT')return 'hit';
+  if(key==='SPARK')return 'spark';
+  if(key==='PIXEL'||key==='IMPACT')return 'pixel';
+  return 'wand';
+}
+export function signatureId(id:string): SfxKind {
+  const s=String(id).toLowerCase();
+  return s.includes('breach')?'breach':s.includes('backdraft')?'backdraft':s.includes('brittle')?'brittle':
+    s.includes('chain')?'chain':'kill';
+}
+const tau=2*Math.PI;
+export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false,weight=1) {
+  const len=Math.ceil(duration[id]*c.sampleRate), buf=c.createBuffer(1,len,c.sampleRate),out=buf.getChannelData(0);
+  let rng=0x2c68439d,lp=0,last=0;
+  const sin=(phase:number)=>Math.sin(tau*phase);
+  const dec=(t:number,s:number)=>t<0?0:Math.exp(-t/s)*Math.min(1,t/.002);
+  const icy=[[0,2319],[.016,4273],[.035,5103],[.061,3187]];
+  const bell=(x:number,h:number)=>dec(x,.17)*(sin(x*h)+.30*sin(x*h*2)+.12*sin(x*h*3));
+  const sweep=(x:number,a:number,b:number,span:number)=>{
+    const k=Math.log(b/a)/span;
+    return sin(a*Math.expm1(k*Math.min(span,Math.max(0,x)))/k + Math.max(0,x-span)*b);
+  };
+  for(let i=0;i<len;i++){
+    const t=i/c.sampleRate;
+    rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;
+    const n=(rng>>>0)/2147483648-1,hi=n-last;last=n; lp+=.11*(n-lp);
+    let v=0;
+    switch(id) {
+      case 'breach':
+        v=.55*dec(t,.16)*sweep(t,120,38,.38)+.45*lp*dec(t,.21)+.16*bell(t-.02,freq*1.5);break;
+      case 'backdraft': {
+        const x=t-.09;
+        v=t<.09?hi*.11*(t/.09)**2 : .62*dec(x,.16)*sweep(x,104,33,.36)+lp*dec(x,.23)*.82;
+        break;
+      }
+      case 'chain':
+        v=.25*dec(t,.09)*(sin(t*2172)+.7*sin(t*2911))+.19*hi*dec(t,.07)
+          +.64*dec(t-.085,.095)*sweep(t-.085,114,37,.19);break;
+      case 'brittle':
+        for(const [time,h] of icy)v+=.15*dec(t-time,.046)*sin(t*h);
+        v+=.19*hi*dec(t,.043)+.17*bell(t-.06,freq*2);break;
+      case 'kill':v=.15*lp*dec(t,.032);break;
+      case 'heartbeat':v=.5*(dec(t,.041)*sin(52*t)+.72*dec(t-.16,.048)*sin(52*(t-.16)));break;
+      case 'hitstop':v=.66*dec(t,.024)*sweep(t,94,43,.045);break;
+      case 'cryo':v=.17*hi*dec(t,.058)+.21*dec(t,.11)*(sin(t*2140)+.48*sin(t*3260));break;
+      case 'thermite':v=.27*hi*dec(t,.27)+.14*lp*dec(t,.26)+.08*dec(t,.18)*sin(t*726+2*sin(t*36));break;
+      case 'ether':v=.15*hi*dec(t,.10)+.40*dec(t-.018,.073)*sweep(t-.018,178,37,.13);break;
+      case 'prism':v=.18*(bell(t,freq)+bell(t-.018,freq*2)+bell(t-.043,freq*1.5));break;
+      case 'valve':v=(.34*lp+.15*hi)*Math.min(1,t/.033,(duration[id]-t)/.08);break;
+      case 'discovery':v=.22*bell(t,freq)+.12*bell(t-.045,freq*1.5);break;
+      case 'coin':v=.23*bell(t,freq)+.13*bell(t-.015,freq*1.5);break;
+      case 'footstep':v=.33*lp*dec(t,.028)+.15*dec(t,.023)*sin(t*92);break;
+      case 'hit':case 'wood':v=.30*n*dec(t,.028)+.35*dec(t,.05)*sweep(t,id==='wood'?240:156,55,.08);break;
+      case 'wand':v=.27*dec(t,.055)*sweep(t,1180,280,.1)+.11*hi*dec(t,.04);break;
+      case 'spark':v=.29*hi*dec(t,.012)+.20*dec(t,.042)*sweep(t,3600,730,.044);break;
+      case 'pop':v=.32*lp*dec(t,.022)+.15*dec(t,.023)*sweep(t,690,160,.038);break;
+      case 'wind':v=.49*lp*(.6+.15*sin(t/.9)+.20*sin(t*3/.9))*Math.min(1,t/.06,(duration[id]-t)/.06);break;
+      case 'oilWarning':v=.20*hi*(dec(t,.023)+dec(t-.095,.041))+.08*bell(t-.05,670);break;
+      case 'floodWarning':v=.38*lp*dec(t,.12)+.22*dec(t,.12)*sweep(t,390,122,.28);break;
+      case 'attackWarning':v=.24*bell(t,870)+.23*bell(t-.105,1305);break;
+      case 'stoneWarning':v=.48*lp*dec(t,.16)+.22*dec(t,.12)*sweep(t,159,63,.19);break;
+      case 'hissWarning':v=.21*hi*dec(t,.20)*(.65+.35*sin(t*11));break;
+      case 'frostWarning':v=.19*bell(t,1390)+.19*bell(t-.13,2085);break;
+      case 'pixel':v=.20*hi*dec(t,.012)+.09*dec(t,.019)*sin(t*2450);break;
+      case 'dash':v=.33*n*dec(t,.075)+.13*dec(t,.06)*sweep(t,2450,330,.12);break;
+      case 'stress':
+        v=.26*dec(t,.081)*sweep(t,169,91,.17)+.24*hi*dec(t-.031,.023)
+          +.17*hi*dec(t-.112,.026);break;
+      case 'collapse':
+        v=(.21+.51*weight)*dec(t,.07+.12*weight)*sweep(t,118-26*weight,51-18*weight,.24)
+          +(.31+.46*weight)*lp*dec(t,.15)+.30*hi*dec(t,.011)
+          +hi*(.18*dec(t-.047,.063)+.21*weight*dec(t-.12,.085));break;
+      case 'splash':
+        v=.45*lp*dec(t,.068)+.33*hi*dec(t-.012,.045)
+          +.23*dec(t,.075)*sweep(t,215,68,.13)+.09*hi*dec(t-.103,.09);break;
+      case 'blast':v=.65*dec(t,.14)*sweep(t,124,32,.34)+.75*lp*dec(t,.22);break;
+      case 'chest':v=.17*(bell(t,freq)+bell(t-.065,freq*2)+bell(t-.13,freq*1.5)+bell(t-.20,freq*3));break;
+    }
+    if(chime)v+=.22*bell(t-(id==='backdraft'?.09:0),freq);
+    out[i]=Math.tanh(v)*Math.min(1,(len-i)/(c.sampleRate*.009));
+  }
+  return buf;
+}

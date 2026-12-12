@@ -1,0 +1,33 @@
+.hub-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#labMenu{border-top:1px solid #5360776b;margin-top:12px;padding-top:12px}
+.cf-menu-head{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#edf6f4}
+.cf-menu-head label{display:flex;align-items:center;gap:5px}
+.cf-menu-head input{width:8.5rem;font-family:ui-monospace,monospace}
+#labMenu p,#cfNotice{font-size:.76rem;color:#bdcbd5;line-height:1.5}
+#cfMenuCases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#cfMenuCases button{display:grid;grid-template-columns:1.45em minmax(0,1fr);align-items:start;gap:2px 5px;
+  padding:8px;text-align:left;white-space:normal;background:#1d303a;border:1px solid #4b6674}
+#cfMenuCases button span{color:#83c5ba;grid-row:span 2;font:600 .72rem/1.7 ui-monospace,monospace}
+#cfMenuCases small{color:#b3cbd1;font-size:.72rem}
+#cfPanel{color:#e3ede9;background:#101d29ee;border:1px solid #658585;border-radius:6px;
+  box-shadow:0 5px 15px #050a1270;font-size:.8rem}
+#stage>#cfPanel{position:absolute;right:8px;top:8px;z-index:13;max-height:calc(100% - 16px);
+  overflow:auto;max-width:min(216px,40%);touch-action:pan-y}
+#cfPanel summary{cursor:pointer;user-select:none;min-height:30px;padding:6px 10px;color:#b6e7d8;font-weight:700}
+.cf-panel-body{display:grid;gap:5px;padding:2px 10px 10px;min-width:0}
+.cf-panel-body select{color:#e5f4ec;background:#203944;border:1px solid #586c74;border-radius:3px;
+  min-width:0;max-width:100%;min-height:28px}
+#cfSeedReadout{color:#b1c7cf;font: .75rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+#cfFactors{border-block:1px solid #49636d80;padding:3px 0}
+.cf-factor{display:flex;align-items:center;gap:6px;min-height:23px;cursor:pointer}
+.cf-factor input,#cfSplitRange{accent-color:#82cdb9}
+.cf-factor:has(input:disabled){color:#92a1ac;cursor:default}
+.cf-range{display:flex;justify-content:space-between;font-size:.75rem}
+#cfSplitRange{width:100%;min-width:0;margin:0}
+#cfRerun{background:#28443c;border-color:#698e7d;color:#daf4dc}
+#cfMobileMount:not(:has(#cfPanel:not([hidden]))){display:none}
+body.counterfactual-open:has(#cfPanel) .experiment{display:flex!important}
+@media(max-width:760px){#cfMobileMount{padding:4px 8px}#cfMobileMount #cfFactors{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cf-panel-body{gap:4px}
+  .cf-factor{min-height:28px}#cfPanel summary{min-height:34px}}
+@media(max-width:380px){.cf-menu-head{align-items:start;flex-direction:column}#cfMenuCases{grid-template-columns:1fr}}
