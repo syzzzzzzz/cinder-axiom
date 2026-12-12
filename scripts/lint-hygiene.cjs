@@ -11,6 +11,7 @@ function checkHygiene(root = defaultRoot) {
   const src = path.join(root, 'src');
   const entry = path.join(src, 'main.ts');
   const headlessEntry = path.join(src, 'sim-core', 'HeadlessReplay.ts');
+  const labEntry = path.join(src, 'ui', 'CollapseViewer.ts');
   const maxWidth = 120;
   const maxLines = 450;
   const label = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -80,9 +81,14 @@ function checkHygiene(root = defaultRoot) {
 
   // Let TypeScript resolve static/dynamic imports, re-exports, type-only edges, aliases,
   // triple-slash references and extensionless/index paths using the application's options.
-  // Browser and the standalone Node replay are both supported program entry points.
+  // Main game, standalone collapse lab and Node replay are supported program entry points.
   const ambient = parsed.fileNames.filter((file) => file.endsWith('.d.ts'));
   const roots = fs.existsSync(headlessEntry) ? [entry, headlessEntry] : [entry];
+  const labPage = path.join(root, 'collapse.html');
+  if (fs.existsSync(labPage) && fs.readFileSync(labPage, 'utf8').includes('src="./src/ui/CollapseViewer.ts"')) {
+    if (fs.existsSync(labEntry)) roots.push(labEntry);
+    else limits.push('collapse.html: missing CollapseViewer.ts entry');
+  }
   const program = ts.createProgram([...roots, ...ambient], parsed.options);
   const reachable = new Set(program.getSourceFiles().map((sf) => path.resolve(sf.fileName)));
   for (const file of files)

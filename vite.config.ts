@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const isolatedHeaders = {
@@ -10,6 +11,10 @@ export default defineConfig({
   preview: { headers: isolatedHeaders },
   build: {
     rollupOptions: {
+      input: {
+        game: fileURLToPath(new URL('./index.html', import.meta.url)),
+        collapse: fileURLToPath(new URL('./collapse.html', import.meta.url)),
+      },
       output: {
         onlyExplicitManualChunks: true,
         manualChunks(file) {

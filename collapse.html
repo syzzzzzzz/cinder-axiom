@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101617">
+  <title>断层观测室 · 熔序</title>
+  <link rel="stylesheet" href="./src/ui/CollapseViewer.css">
+</head>
+<body>
+  <main>
+    <a class="home" href="./">熔序 / CINDER AXIOM</a>
+    <header>
+      <p class="eyebrow">ENGINE LAB / 013</p>
+      <h1>断层观测室</h1>
+      <p>切断最后一根承重柱。看石梁开裂、坠落、排开池水。</p>
+    </header>
+    <section class="chamber" aria-label="坍塌模拟">
+      <canvas width="720" height="624" aria-label="像素物理观测画面"></canvas>
+      <div class="badge" id="state">待命</div>
+    </section>
+    <div class="controls" aria-label="实验控制">
+      <button id="cut">切断承重柱</button>
+      <button id="brace" disabled>裂后补撑</button>
+      <button id="resume" disabled>从裂纹续跑</button>
+      <button id="pause" aria-pressed="false">暂停</button>
+      <button id="sound" aria-pressed="false">开启声音</button>
+      <button id="reset">重置</button>
+    </div>
+    <dl class="telemetry">
+      <div><dt>模拟步</dt><dd id="tick">0</dd></div>
+      <div><dt>脱落</dt><dd id="drop">–</dd></div>
+      <div><dt>入水</dt><dd id="splash">–</dd></div>
+      <div><dt>重新落定</dt><dd id="settle">–</dd></div>
+      <div><dt>水像素 / 初始</dt><dd id="water">–</dd></div>
+    </dl>
+    <p class="description" id="report" role="status">
+      首次出现裂纹时自动记下检查点。「从裂纹续跑」重放固定场景输入，不是全游戏存档。
+    </p>
+    <noscript>本观测室需要 JavaScript 执行实时像素模拟。</noscript>
+  </main>
+  <script type="module" src="./src/ui/CollapseViewer.ts"></script>
+</body>
+</html>

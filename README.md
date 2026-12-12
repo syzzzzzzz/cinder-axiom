@@ -31,6 +31,7 @@ npm run dev
 [Phase 13 首项验收](artifacts/phase13-first-ticket-verification.json)。运行时名称和 Android 安装标识本次未改。
 主分支已纳入 Phase 13 的无界面诊断回放，不是 Phase 13 正式发布；
 [已验证与未完成的验收项](docs/PHASE-13-HEADLESS.md#验收状态)。
+[断层观测室](docs/PHASE-13-COLLAPSE-LAB.md)可单独验证承重柱断裂、补撑和入水。
 
 ## 发行命名
 

@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.55 system-ui, sans-serif;
+  color: #e8e1cd;
+  background: radial-gradient(ellipse at top, #1c2827, #101617 62%);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 780px); margin: 1.7rem auto 3rem; }
+.home, .eyebrow { color: #beb18e; font: .73rem/1.5 ui-monospace, monospace; letter-spacing: .19em; }
+.home { text-decoration: none; }
+.home:hover { text-decoration: underline; }
+header { margin: 1.5rem 0 1rem; }
+header p { margin: .15rem 0; }
+h1 { margin: .12rem 0; font-size: clamp(2.2rem, 7vw, 3.6rem); letter-spacing: .045em; line-height: 1.12; }
+.chamber { position: relative; border: 1px solid #665940; box-shadow: 0 12px 34px #0009; }
+canvas { display: block; width: 100%; height: auto; background: #10181a; }
+.badge { position: absolute; right: .65rem; top: .65rem; background: #111918de; padding: .22em .55em; }
+.controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .9rem; }
+button {
+  border: 1px solid #645940;
+  background: #232b28;
+  color: #f2e8d3;
+  padding: .55rem .78rem;
+  border-radius: .2rem;
+  cursor: pointer;
+  font: inherit;
+}
+#cut:not(:disabled) { background: #e9b86e; color: #211b13; }
+button:disabled { opacity: .42; cursor: default; }
+button:focus-visible { outline: 2px solid #8fdfd4; outline-offset: 2px; }
+.telemetry { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; background: #1a2323; }
+.telemetry div { border: 1px solid #414b43; min-width: 0; padding: .45rem .5rem; }
+dt { font-size: .74rem; color: #ccc195; }
+dd { margin: 0; font: 1rem/1.5 ui-monospace, monospace; color: #a5e4db; }
+.description { color: #c8c2ad; margin-block: .7rem; }
+@media (max-width: 540px) { .telemetry { grid-template-columns: repeat(3, 1fr); } }
