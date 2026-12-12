@@ -1,3 +1,4 @@
+import { PresentationOptics } from './PresentationOptics';
 import { bindTerrainDisplay } from './TerrainDisplay';
 import { ElectromagneticOverlay } from '../ui/ElectromagneticOverlay';
 import { bindThermal } from './BrowserThermal';
@@ -27,7 +28,7 @@ import { ProbeTelemetryPanel } from '../ui/ProbeTelemetryPanel';
 /** Owns GPU/Canvas resources for the current logical viewport. Positions and sizes are in world pixels. */
 export function createSceneView(session: GameSession) {
   const ids = ['compatLight', 'scienceCanvas', 'particles', 'structuralFX', 'actors', 'overlay'];
-  const probes = new LabProbes();
+  const probes = new LabProbes(), film = new PresentationOptics();
   const readPins:ProbePin[]=[];
   type AcceptLight = Parameters<WebGLRenderer['sampleProbeLight']>[4];
   const acceptLight: AcceptLight = (id,generation,tick,lux,availableTick,frame,green,r,g,b,isRC) => {
@@ -245,8 +246,7 @@ export function createSceneView(session: GameSession) {
     if (movedCamera) {
       opticalEpoch++;
       lastCameraX = ox; lastCameraY = oy;
-      renderer?.invalidate();
-      session.overlayDirty = fieldDirty = true;
+      renderer?.invalidate(); session.overlayDirty = fieldDirty = true;
     }
     const hasParticles = session.sim.particles.count > 0;
     const sceneChanged = session.sim.changed || movedCamera;
@@ -276,7 +276,7 @@ export function createSceneView(session: GameSession) {
       lightInvalid = true;
     }
     if (renderer) {
-      const w = session.sim.world;
+      const w = session.sim.world; film.update(session, renderer);
       renderer.optics.beam = optical ? opticalBenchBeam(w.width, w.height, ox, oy) : null;
       renderer.optics.sink = optical && !session.paused
         ? createOpticalSink(session.sim, ox, oy, opticalEpoch)

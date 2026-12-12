@@ -1,4 +1,4 @@
-/** Keep full RC on ULTRA/HIGH while moving so strong GPUs do not flicker between RC and 8-ray Legacy. */
+/** Keep full RC on ULTRA/HIGH while moving; smaller profiles trade RC probe count rather than change lighting algorithm. */
 export function shouldDowngradeMotionLight(tier: 'ULTRA' | 'HIGH' | 'BALANCED' | 'LOW' | null, moving: boolean) {
   return moving && tier !== 'ULTRA' && tier !== 'HIGH';
 }

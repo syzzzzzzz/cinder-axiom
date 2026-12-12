@@ -66,7 +66,7 @@ export abstract class RenderPrograms extends GLPasses {
           ['u_currentTex', 'u_historyTex', 'u_lightMetaTex'],
           ['u_historyValid'],
         ),
-        bloom: this.program(vertex, bloom, 'bloom', ['u_srcTex'], ['u_mode', 'u_offset']),
+        bloom: this.program(vertex, bloom, 'bloom', ['u_srcTex'], ['u_mode', 'u_offset', 'u_postTier']),
         composite: this.program(
           vertex,
           composite,
@@ -74,7 +74,7 @@ export abstract class RenderPrograms extends GLPasses {
           ['u_albedoTex', 'u_lightMetaTex', 'u_lightTex', 'u_bloomTex', 'u_scienceTex', 'u_rcTex',
             'u_rcBloomTex', 'u_caustics', 'u_sdfTex'],
           ['u_skipBloom','u_ssrSteps', 'u_debugMode', 'u_heatEnabled', 'u_time', 'u_backend', 'u_split',
-            'u_hasCaustics', 'u_sdfAvailable'],
+            'u_hasCaustics', 'u_sdfAvailable', 'u_postTier', 'u_gradeBiome', 'u_shock'],
         ),
       };
     } finally {

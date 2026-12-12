@@ -1,0 +1,221 @@
+{
+  "seed": "PHASE16-RC-AUTO",
+  "depth": 8,
+  "matchedTrajectory": true,
+  "cadence": [
+    17,
+    16,
+    19,
+    17,
+    25,
+    18,
+    28,
+    26,
+    27,
+    28,
+    19,
+    17,
+    16,
+    17,
+    17,
+    16
+  ],
+  "motion": [
+    [
+      "idle",
+      2
+    ],
+    [
+      "run",
+      5
+    ],
+    [
+      "jet",
+      12
+    ],
+    [
+      "coast",
+      4
+    ],
+    [
+      "landing",
+      11
+    ]
+  ],
+  "browser": "143.0.7499.4",
+  "renderer": "Chromium software / SwiftShader",
+  "clock": "Playwright controlled rAF deltas (ms), real keyboard and WebGL2, not a throughput measurement",
+  "legacyDuringNormalMotion": 0,
+  "recovery": {
+    "extensionAvailable": true,
+    "down": "lost",
+    "after": "legacy",
+    "reason": "RC 异常后已切换应急光照",
+    "lost": 1,
+    "restored": 1,
+    "healthy": true,
+    "error": 0,
+    "legacySubmissions": 4,
+    "verified": true
+  },
+  "rows": [
+    {
+      "summary": {
+        "tier": "ULTRA",
+        "landed": true,
+        "rc": 33,
+        "legacy": 0,
+        "traces": 165,
+        "jet": 12,
+        "camera": 16,
+        "lost": 0,
+        "restored": 0,
+        "error": 0,
+        "submitted": 33
+      },
+      "lighting": {
+        "requested": "auto",
+        "effective": "rc",
+        "rcBlockReason": null,
+        "rcWork": {
+          "scale": 0.84,
+          "atlasWidth": 384,
+          "atlasHeight": 224,
+          "traceFragments": 430080,
+          "mergeFragments": 344064,
+          "levels": 5
+        },
+        "jfaSupported": true,
+        "jfaAcceleration": true,
+        "supported": true,
+        "split": 0.5,
+        "cascade": -1
+      },
+      "graphics": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "errors": []
+    },
+    {
+      "summary": {
+        "tier": "HIGH",
+        "landed": true,
+        "rc": 34,
+        "legacy": 0,
+        "traces": 170,
+        "jet": 12,
+        "camera": 16,
+        "lost": 0,
+        "restored": 0,
+        "error": 0,
+        "submitted": 34
+      },
+      "lighting": {
+        "requested": "auto",
+        "effective": "rc",
+        "rcBlockReason": null,
+        "rcWork": {
+          "scale": 0.84,
+          "atlasWidth": 384,
+          "atlasHeight": 224,
+          "traceFragments": 430080,
+          "mergeFragments": 344064,
+          "levels": 5
+        },
+        "jfaSupported": true,
+        "jfaAcceleration": true,
+        "supported": true,
+        "split": 0.5,
+        "cascade": -1
+      },
+      "graphics": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "errors": []
+    },
+    {
+      "summary": {
+        "tier": "BALANCED",
+        "landed": true,
+        "rc": 33,
+        "legacy": 0,
+        "traces": 165,
+        "jet": 12,
+        "camera": 16,
+        "lost": 0,
+        "restored": 0,
+        "error": 0,
+        "submitted": 33
+      },
+      "lighting": {
+        "requested": "auto",
+        "effective": "rc",
+        "rcBlockReason": null,
+        "rcWork": {
+          "scale": 0.63,
+          "atlasWidth": 288,
+          "atlasHeight": 160,
+          "traceFragments": 230400,
+          "mergeFragments": 184320,
+          "levels": 5
+        },
+        "jfaSupported": true,
+        "jfaAcceleration": true,
+        "supported": true,
+        "split": 0.5,
+        "cascade": -1
+      },
+      "graphics": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "errors": []
+    },
+    {
+      "summary": {
+        "tier": "LOW",
+        "landed": true,
+        "rc": 34,
+        "legacy": 0,
+        "traces": 102,
+        "jet": 12,
+        "camera": 16,
+        "lost": 0,
+        "restored": 0,
+        "error": 0,
+        "submitted": 34
+      },
+      "lighting": {
+        "requested": "auto",
+        "effective": "rc",
+        "rcBlockReason": null,
+        "rcWork": {
+          "scale": 0.5,
+          "atlasWidth": 224,
+          "atlasHeight": 128,
+          "traceFragments": 86016,
+          "mergeFragments": 57344,
+          "levels": 3
+        },
+        "jfaSupported": true,
+        "jfaAcceleration": true,
+        "supported": true,
+        "split": 0.5,
+        "cascade": -1
+      },
+      "graphics": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "errors": []
+    }
+  ],
+  "rawSha256": "d91356886356a2c4124b1191f7fb4f726ca74366abb4162e139bd6f3c9cbd145",
+  "reproduce": "node scripts/verify-phase16-motion.mjs artifacts/phase16-motion.json"
+}

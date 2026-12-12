@@ -1,3 +1,4 @@
+import { motionProbeScale, postQuality, selectLightingBackend } from './RenderQuality';
 /// <reference types="vite/client" />
 import { rcRecoveryBlock, disableRcAfterLoss, RcSubmissionError, RcRecoveryDelay } from './RcCompatibility';
 import { GpuProfiler, identifyRenderer } from './GpuProfiler';
@@ -65,7 +66,7 @@ export class WebGLRenderer extends RenderPrograms {
   private rcDirty = true;
   multiBounceGI = true;
   private bounceSettling = 0;
-  private rcBloom: Target | null = null;
+  private rcBloom: { first: Target; half: Target; spread: Target } | null = null;
   private rcBloomDirty = true;
   private rcTexture: WebGLTexture | null = null;
   backend: LightingBackend = 'auto';
@@ -78,9 +79,9 @@ export class WebGLRenderer extends RenderPrograms {
   get rcAvailable() { return this.active && this.rc !== null && !this.rcBlockReason && !this.gl.isContextLost(); }
   get effectiveBackend() {
     if (!this.active || this.gl.isContextLost()) return 'lost';
-    if (!this.rcAvailable) return 'legacy';
-    return this.backend === 'auto' ? (this.lastMotion ? 'legacy' : 'rc') : this.backend;
+    return selectLightingBackend(this.backend, this.rcAvailable);
   }
+  gradeBiome = 0; readonly postShock = new Float32Array(4);
   private width = W;
   private height = H;
   private albedo!: WebGLTexture;
@@ -128,8 +129,7 @@ export class WebGLRenderer extends RenderPrograms {
     this.optics.release(true);
     this.timer.dispose(true);
     this.active = false;
-    this.rcBloom = null;
-    this.rc = this.rcTexture = null;
+    this.rcBloom = null; this.rc = this.rcTexture = null;
     this.invalidate();
     this.notice.textContent = '图形上下文已断开，正在等待恢复。';
     this.notice.hidden = false;
@@ -189,7 +189,8 @@ export class WebGLRenderer extends RenderPrograms {
     if (hdr && !this.rcBlockReason) {
       const t0 = this.textures.length, f0 = this.fbos.length;
       try {
-        this.rcBloom = this.target(Math.ceil(this.width / 4), Math.ceil(this.height / 4), g.RGBA16F, g.LINEAR);
+        const glow = (n: number) => this.target(Math.ceil(this.width/n),Math.ceil(this.height/n),g.RGBA16F,g.LINEAR);
+        this.rcBloom = { first: glow(4), half: glow(8), spread: glow(4) };
         this.rc = new RadianceCascades(g, this.width, this.height);
       } catch (error) {
         this.rollbackTargets(t0, f0); this.rcBloom = null;
@@ -212,8 +213,7 @@ export class WebGLRenderer extends RenderPrograms {
     this.meter?.dispose(); this.meter = undefined;
     this.optics.release();
     this.rc?.dispose();
-    this.rcBloom = null;
-    this.rc = this.rcTexture = null;
+    this.rcBloom = null; this.rc = this.rcTexture = null;
     this.rollbackTargets(0, 0);
     try {
       this.allocateGraph();
@@ -255,8 +255,7 @@ export class WebGLRenderer extends RenderPrograms {
     this.meter?.dispose(); this.meter = undefined;
     this.optics.release();
     this.rc?.dispose();
-    this.rcBloom = null;
-    this.rc = this.rcTexture = null;
+    this.rcBloom = null; this.rc = this.rcTexture = null;
     this.rollbackTargets(0, 0);
     for (const p of this.programHandles) g.deleteProgram(p);
     this.programHandles = [];
@@ -311,7 +310,7 @@ export class WebGLRenderer extends RenderPrograms {
     this.use(p, dst);
     this.bind(0, src);
     g.uniform1i(p.u.u_mode, mode);
-    g.uniform1f(p.u.u_offset, offset);
+    g.uniform1f(p.u.u_offset, offset); g.uniform1i(p.u.u_postTier, postQuality(this.profile));
     this.triangle();
   }
   /** now is requestAnimationFrame's timestamp in milliseconds. Ambient is linear [0,1]. */
@@ -334,13 +333,10 @@ export class WebGLRenderer extends RenderPrograms {
       (this.prevMode === 2 && mode !== 2)
     )
       this.invalidate();
-    this.prevMotion = motion;
-    this.prevRays = rays;
-    this.prevAmbient = ambient;
-    this.prevMode = mode;
+    this.prevMotion = motion; this.prevRays = rays; this.prevAmbient = ambient; this.prevMode = mode;
     g.bindVertexArray(this.vao);
-    let effective = this.backend === 'auto' ? (motion ? 'legacy' : 'rc') : this.backend;
-    if (!this.rcAvailable) effective = 'legacy';
+    let effective = selectLightingBackend(this.backend, this.rcAvailable);
+    const tier = postQuality(this.profile);
     this.timer.beginFrame(effective, this.displayTime());
     try {
       const sdf = options.mode === 6 && this.rcAvailable ? this.rc?.distanceTexture(this.meta, this.timer) : null;
@@ -351,7 +347,7 @@ export class WebGLRenderer extends RenderPrograms {
       if (lightPass && effective !== 'legacy' && this.rc && needsRC) {
         try {
           this.rc.surfaceColor = this.albedo;
-          this.rc.probeScale = this.profile?.rcScale??1;
+          this.rc.probeScale = motionProbeScale(this.profile?.rcScale ?? 1, motion);
           this.rc.reduced = this.profile?this.profile.tier==='LOW':this.adaptiveTier===2;
           this.rc.multiBounceGI = this.multiBounceGI && !this.rc.reduced && (this.profile?.multiBounce??true);
           this.bounceSettling = this.rc.multiBounceGI ? Math.max(0,this.bounceSettling-1) : 0;
@@ -403,9 +399,12 @@ export class WebGLRenderer extends RenderPrograms {
         this.frame = (this.frame + 1) & 4095;
       }
       this.timer.stage('bloomCompositeMs');
-      const post=this.profile?.postProcessing??true;
+      const post = tier < 3 && (this.profile?.postProcessing ?? true);
       if (post && mode === 0 && effective !== 'legacy' && this.rcBloomDirty && this.rcTexture && this.rcBloom) {
-        this.kawase(this.rcTexture, this.rcBloom, 3, 1);
+        const { first, half, spread } = this.rcBloom;
+        this.kawase(this.rcTexture, first, 3, 1);
+        this.kawase(first.texture, half, 1, 1);
+        if (tier === 1) this.kawase(half.texture, spread, 2, 1.35);
         this.rcBloomDirty = false;
       }
       if (post && mode === 0 && this.bloomDirty) {
@@ -419,18 +418,18 @@ export class WebGLRenderer extends RenderPrograms {
           this.kawase(b[1].texture, b[0], 2, 1);
         }
       }
-      const caustics=this.optics.render(g,this.width,this.height,this.meta,effective!=='legacy',mode===0);
+      const caustics=this.optics.render(g,this.width,this.height,this.meta,effective!=='legacy',mode===0 && tier<3);
       // Canvas backing remains 480×270; CSS handles pixel-perfect enlargement.
       this.use(p.composite, null);
-      this.bind(0, this.albedo);
-      this.bind(1, this.meta);
+      this.bind(0, this.albedo); this.bind(1, this.meta);
       this.bind(2, targets.history[this.historyIndex].texture);
       this.bind(3, graph.bloom[motion ? 1 : 0].texture);
       this.bind(4, this.science);
       this.bind(5, this.rcTexture ?? targets.history[this.historyIndex].texture);
-      this.bind(6, this.rcBloom?.texture ?? graph.bloom[0].texture);
-      this.bind(8, sdf ?? this.meta);
-      g.uniform1i(p.composite.u.u_sdfAvailable, sdf ? 1 : 0);
+      this.bind(6, (tier === 1 ? this.rcBloom?.spread : this.rcBloom?.half)?.texture ?? graph.bloom[0].texture);
+      g.uniform1i(p.composite.u.u_postTier, tier); g.uniform1i(p.composite.u.u_gradeBiome, this.gradeBiome);
+      g.uniform4fv(p.composite.u.u_shock, this.postShock);
+      this.bind(8, sdf ?? this.meta); g.uniform1i(p.composite.u.u_sdfAvailable, sdf ? 1 : 0);
       this.bind(7,caustics??this.meta);g.uniform1i(p.composite.u.u_hasCaustics,caustics?1:0);
       g.uniform1i(p.composite.u.u_backend, effective === 'rc' ? 1 : effective === 'split' ? 2 : 0);
       g.uniform1f(p.composite.u.u_split, this.split);

@@ -172,3 +172,33 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
   guard and Chromium SwiftShader linear wall tests also passed on all
   four profiles (12 placements, zero closed samples); real Windows and
   valid GPU timer rows were not certified.
+
+## 16.2 · Stable RC during motion and tiered filmic presentation
+
+- Auto selection now depends on actual RC availability, never on movement.
+  The animation budget reduces RC probe count/blur work while retaining
+  the same conservative solver. User-selected Legacy and split remain
+  available; true framebuffer/context loss still takes the safety path.
+- New composite options: hue-preserving filmic shoulder and slow
+  desaturation only at extremely bright cores, 6 bounded ecosystem
+  grades, material/strong-light dispersion, surface-resolved caustics
+  and local refraction shock rings. ULTRA has the 3-pass quarter /
+  eighth / quarter HDR glow chain; HIGH has a 2-pass chain; BALANCED
+  and LOW skip the expensive post effects.
+- Actual ES 3 llvmpipe readback: all 6 grade results differ, liquid
+  caustic delta 0.274658, shock ring delta 0.161133 with zero out-of-ring
+  delta, cold-wall negative unchanged. Mixed-color high-energy glow,
+  glass/ice/strong-source dispersion and bright-core gamut also passed.
+  Existing SSR software readback still has non-liquid delta 0,
+  water peak delta 0.664917 and oil 0.648560.
+- Matching Chromium SwiftShader D/W/X run, jet, dive and landing plus
+  16–28 ms scripted rAF jitter: actual auto RC composites per tier
+  33/34/33/34, Legacy 0/0/0/0, matched physics/camera, zero spontaneous
+  context losses or GL errors. A separate real WEBGL_lose_context event
+  reported lost, then recovered to 4 actual Legacy composites with
+  GL error 0. This is not a hardware FPS benchmark. See
+  [motion summary](phase16-motion-summary.json) for exact counters.
+- Final gate: 636/636 tests, zero failures/skips, 8/8 puzzles, clean
+  hygiene/boundary/typecheck/build. GLSL integer-vector guard and
+  12 SwiftShader linear closed/open wall cases passed across all
+  four tiers: closed 0, open positive. Hardware GPU timing not certified.

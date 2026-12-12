@@ -17,6 +17,9 @@ uniform int u_debugMode; // 0 final, 1 light, 2 albedo, 3 IR, 4 flow overlay
 uniform int u_skipBloom;
 uniform int u_heatEnabled, u_ssrSteps;
 uniform float u_time;
+uniform int u_postTier,u_gradeBiome;
+// Top-left scene UV, radius / scene height, amplitude [0..1].
+uniform vec4 u_shock;
 in vec2 v_uv;
 out vec4 outPixel;
 float peak(vec3 v){return max(v.r,max(v.g,v.b));}
@@ -83,6 +86,66 @@ vec3 surfaceReflection(ivec2 p,ivec2 n,int id,vec3 under){
     float glint=depth==0?.075*(.5+.5*sin(phase*1.6+u_time)):0.;
     return mix(under,reflected*tint,weight)+glint*min(lamp,vec3(1.));
 }
+// AgX-inspired log exposure and sigmoid, not the calibrated OCIO transform.
+// One gain for all three components preserves hue through the shoulder.
+vec3 filmic(vec3 linear){
+    vec3 c=max(linear,vec3(0.));
+    float y=dot(c,vec3(.2126,.7152,.0722));
+    float key=mix(y,peak(c),.74);
+    float ev=log2(1.+key*20.);
+    float t=min(1.,ev/log2(121.));
+    float tone=t*t*(3.-2.*t);
+    vec3 shoulder=c*(tone/max(key,1.e-7));
+    shoulder/=max(1.,peak(shoulder));
+    return mix(shoulder,vec3(1.),smoothstep(2.8,10.,key));
+}
+vec3 grade(vec3 c){
+    vec3 gain=vec3(1.);
+    if(u_gradeBiome==1)gain=vec3(1.13,1.01,.86);
+    if(u_gradeBiome==2)gain=vec3(.83,1.09,1.15);
+    if(u_gradeBiome==3)gain=vec3(.91,1.17,.88);
+    if(u_gradeBiome==4)gain=vec3(1.24,.92,.82);
+    if(u_gradeBiome==5)gain=vec3(.88,1.03,1.24);
+    if(u_gradeBiome==6)gain=vec3(1.13,.88,1.21);
+    return c*mix(gain,vec3(1.),smoothstep(.4,2.,peak(c)));
+}
+// Only sample adjacent unobstructed texels; reject diagonals past a solid corner.
+bool openFace(ivec2 p,ivec2 stepPx,ivec2 n){
+    int a=medium(p+stepPx,n);
+    if(a<0||a>200)return false;
+    if(stepPx.x==0||stepPx.y==0)return true;
+    return medium(p+ivec2(stepPx.x,0),n)<=200&&medium(p+ivec2(0,stepPx.y),n)<=200;
+}
+vec3 fringeTap(ivec2 q,ivec2 n){
+    vec2 uv=(vec2(q)+.5)/vec2(n);
+    vec3 pigment=texelFetch(u_albedoTex,q,0).rgb;
+    vec4 m=texelFetch(u_lightMetaTex,q,0);
+    float backing=1.-smoothstep(0.,.16,m.a);
+    vec3 tint=pow(pigment,vec3(mix(2.,1.76,backing)))+.028*(1.-m.a);
+    return tint*lightAt(vec2(uv.x,1.-uv.y))+m.rgb*vec3(.79,.72,.64);
+}
+vec3 disperse(vec3 c,ivec2 p,ivec2 n,int id,float burst,vec2 axis,float ring){
+    bool facet=id==28||id==75;
+    if(!facet&&burst<=0.&&ring<=0.)return c;
+    if(ring<=0.){
+        float dx=fillAt(p-ivec2(1,0),n,id)-fillAt(p+ivec2(1,0),n,id);
+        float dy=fillAt(p-ivec2(0,1),n,id)-fillAt(p+ivec2(0,1),n,id);
+        axis=(dx==0.&&dy==0.)?vec2(1.,0.):vec2(dx,dy);
+    }
+    ivec2 off=ivec2(round(axis));
+    float weight=max(ring,max(.32*burst,facet?(id==28?.36:.23):0.));
+    if(openFace(p,off,n))c.r=mix(c.r,fringeTap(p+off,n).r,weight);
+    if(openFace(p,-off,n))c.b=mix(c.b,fringeTap(p-off,n).b,weight);
+    return c;
+}
+// Two advected ridges, driven by received light only (no ambient emission).
+float causticNet(vec2 p){
+    float u=p.x*.19+.66*sin(.22*p.y+u_time);
+    float v=p.y*.28+.78*sin(.18*p.x-u_time*.82);
+    float fold=sin(u+v+u_time*.61)+sin(u-v-u_time*.77);
+    if(u_postTier==1)fold+=.56*sin(v*1.81+u*.74+u_time*.56);
+    return 1.-smoothstep(.025,.24,abs(fold));
+}
 void main() {
     ivec2 dims=textureSize(u_albedoTex,0);
     ivec2 p=clamp(ivec2(vec2(v_uv.x,1.0-v_uv.y)*vec2(dims)),ivec2(0),dims-1);
@@ -116,6 +179,24 @@ void main() {
         p=clamp(p+ivec2(int(round(wobble*heat*0.86)),0),ivec2(0),dims-1);
         m=texelFetch(u_lightMetaTex,p,0);
     }
+    bool optics=u_debugMode==0&&(u_postTier==1||u_postTier==2);
+    float ring=0.;
+    vec2 axis=vec2(0.);
+    if(optics&&u_shock.w>0.&&m.a<.78){
+        vec2 delta=vec2(p)+.5-u_shock.xy*vec2(dims);
+        float d=length(delta);
+        float band=abs(d-u_shock.z*float(dims.y));
+        ring=clamp(u_shock.w,0.,1.)*(1.-smoothstep(.4,4.2,band));
+        if(ring>0.&&d>.1){
+            axis=delta/d;
+            ivec2 stride=ivec2(round(axis));
+            if(ring>.28&&openFace(p,stride,dims)){
+                p+=stride;
+                if(u_postTier==1&&ring>.79&&openFace(p,stride,dims))p+=stride;
+                m=texelFetch(u_lightMetaTex,p,0);
+            }
+        }
+    }
     vec2 gameUV=(vec2(p)+0.5)/vec2(dims);
     vec2 screen=vec2(gameUV.x,1.0-gameUV.y);
     vec3 base=texelFetch(u_albedoTex,p,0).rgb;
@@ -142,7 +223,18 @@ void main() {
     int id=int(round(m.a*255.));
     if(u_debugMode==0&&u_ssrSteps>0&&(id==44||id==88||id==249))
         color=surfaceReflection(p,dims,id,color);
-    vec3 display=pow(aces(color),vec3(1.0/2.2));
+    if(optics&&id<=200){
+        if(id==44){
+            float gain=u_postTier==1?.27:.15;
+            color+=light*vec3(.24,.78,1.)*causticNet(vec2(p))*gain;
+        }
+        if(u_postTier==1){
+            float burst=id<=24?smoothstep(.72,.98,peak(m.rgb)):0.;
+            color=disperse(color,p,dims,id,burst,axis,ring*.64);
+        }
+    }
+    vec3 mapped=u_postTier>0&&u_debugMode==0?filmic(grade(color)):aces(color);
+    vec3 display=pow(mapped,vec3(1.0/2.2));
     if(u_debugMode==4){
         vec4 field=texelFetch(u_scienceTex,fieldPixel,0);
         display=mix(display,field.rgb,field.a);
