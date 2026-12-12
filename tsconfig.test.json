@@ -26,6 +26,7 @@
     "src/render/GpuProfiler.ts",
     "src/game/AdaptiveGovernor.ts",
     "src/game/GameStructures.ts",
+    "src/game/SimulationCheckpoint.ts",
     "src/game/CollapseLab.ts",
     "src/render/RadianceLayout.ts",
     "src/render/RcCompatibility.ts",

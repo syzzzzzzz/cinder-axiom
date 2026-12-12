@@ -12,6 +12,7 @@ function checkHygiene(root = defaultRoot) {
   const entry = path.join(src, 'main.ts');
   const headlessEntry = path.join(src, 'sim-core', 'HeadlessReplay.ts');
   const labEntry = path.join(src, 'ui', 'CollapseViewer.ts');
+  const checkpointEntry = path.join(src, 'game', 'SimulationCheckpoint.ts');
   const maxWidth = 120;
   const maxLines = 450;
   const label = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -89,6 +90,7 @@ function checkHygiene(root = defaultRoot) {
     if (fs.existsSync(labEntry)) roots.push(labEntry);
     else limits.push('collapse.html: missing CollapseViewer.ts entry');
   }
+  if (fs.existsSync(checkpointEntry)) roots.push(checkpointEntry);
   const program = ts.createProgram([...roots, ...ambient], parsed.options);
   const reachable = new Set(program.getSourceFiles().map((sf) => path.resolve(sf.fileName)));
   for (const file of files)

@@ -192,7 +192,7 @@ export class RigidBodySystem {
         else{this.impulse(b,-Math.sign(b.vx),0);b.contacts++;}
         if(!this.collides(b,b.x,y,b.angle))b.y=y;
         else{
-          if(onAudio&&!b.landedSound&&b.vy>Math.max(slam,1.25)){
+          if(!b.landedSound&&b.vy>Math.max(slam,1.25)){
             slam=b.vy;slamX=b.x+this.hx;slamY=y+this.hy;
           }
           support ||= b.vy>=0;this.impulse(b,0,-Math.sign(b.vy));b.contacts++;
@@ -201,7 +201,7 @@ export class RigidBodySystem {
         else{b.omega*=-.16;b.contacts++;}
       }
       if(support){b.vx*=.7;b.omega*=.58;}
-      if(onAudio || this.onCutPoolImpact) this.soundContact(b,entrySpeed,slam,slamX,slamY,onAudio);
+      this.soundContact(b,entrySpeed,slam,slamX,slamY,onAudio);
       if(onImpact&&speed>=1.5)this.contact(b,speed,onImpact);
       b.rest=support && Math.hypot(b.vx,b.vy)+Math.abs(b.omega)*b.radius<.45 ? b.rest+1 : 0;
       if(b.rest>=15&&(b.rest-15)%12===0&&this.deposit(b)){
@@ -230,7 +230,7 @@ export class RigidBodySystem {
       if(!b.wetSound){
         b.wetSound=true;
         if(b.origin==='cut' && speed>=HARD_RIGID_STRIKE && pooled>=Math.max(2,samples*.045) &&
-          this.onCutPoolImpact && this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact();
+          this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact?.();
         if(speed>=.65)emit?.('splash',wx/wet,wy/wet,Math.min(1,speed*weight/6));
       }
     }else if(wet<=samples*.015&&b.wetSound&&++b.dryTicks>=6)b.wetSound=false;
