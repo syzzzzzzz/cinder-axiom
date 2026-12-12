@@ -1,6 +1,4 @@
-import { emitDiscovery } from '../progression/DiscoverySignals';
-import { discoveriesBound } from '../progression/DiscoverySignals';
-import { ThermalWitness } from '../progression/ThermalWitness';
+import { physicsObserver } from './PhysicalObservations';
 import { ClimateCadence, CLIMATE_EPS } from './ClimateCadence';
 import type { GridWorld } from './GridWorld';
 import { Rects, type DirtyChunkManager } from './DirtyChunkManager';
@@ -60,7 +58,6 @@ for (let m = 0; m < count; ++m) {
  * The frozen input state and additive tempNext lane make iteration order irrelevant.
  */
 export class ThermalEngine {
-  private witness?: ThermalWitness;
   enhancedMetal = false;
   private metalPass = 0;
   private readonly work: Rects;
@@ -99,7 +96,7 @@ export class ThermalEngine {
     this.world.climateRepaint = this.world.settleClimate = this.world.resetClimateAge = undefined;
     this.enhancedMetal = false;
     this.updatedCells = 0;
-    this.witness = undefined;
+    physicsObserver(this.world)?.thermal?.reset();
     this.phaseChanges.fill(0);
     this.work.clear();
     this.active.clear();
@@ -158,7 +155,7 @@ export class ThermalEngine {
     }
     const target = up ? risingTarget[m] : fallingTarget[m];
     this.chemistry.changePhase(i, target);
-    if (m === M.MOLTEN_GLASS && target === M.GLASS) emitDiscovery(w,'T11');
+    if (m === M.MOLTEN_GLASS && target === M.GLASS) physicsObserver(w)?.event('glassSolidified');
     this.phaseChanges[m]++;
     return threshold + (e - sign * latent) / M.heatCapacity[target];
   }
@@ -204,7 +201,7 @@ export class ThermalEngine {
       mat = w.mat;
     const deltaHeat = w.tempNext,
       latent = w.phaseHeat;
-    const witness = discoveriesBound(w) ? this.witness ??= new ThermalWitness(w) : undefined;
+    const witness = physicsObserver(w)?.thermal;
     // Compute east and south fluxes once; clip insulating outer faces and active-region seams.
     if (this.diffusionEnabled) {
       for (let cy = cy0; cy <= cy1; cy++) {
@@ -300,10 +297,10 @@ export class ThermalEngine {
             fraction[i] = after - stored;
             if (after >= M.autoIgnitionTemp[w.mat[i]]) {
               const threshold = M.autoIgnitionTemp[m];
-              const distant = witness && delta > 0 && before < threshold && w.mat[i] === m &&
-                (m === M.GUNPOWDER || m === M.OIL || m === M.ETHER) && witness.isolated(i);
+              const crossing = witness && delta > 0 && before < threshold && w.mat[i] === m;
+              if (crossing) witness.beforeIgnition(i,m);
               this.chemistry.ignite(i);
-              if (distant && (w.flags[i] & M.BURNING)) emitDiscovery(w,'T02');
+              if (crossing) witness.afterIgnition(i);
             }
             if (before !== stored || m !== w.mat[i]) changed = true;
             this.updatedCells++;

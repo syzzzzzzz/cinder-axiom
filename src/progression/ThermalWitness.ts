@@ -1,20 +1,36 @@
 import { GridWorld } from '../core/GridWorld';
 import * as M from '../core/materials';
-import { emitDiscovery } from './DiscoverySignals';
+import type { ThermalObserver } from '../core/PhysicalObservations';
 
 /** Samples are world coordinates; only heat actually crossing the cold metal face counts. */
-export class ThermalWitness {
+export class ThermalWitness implements ThermalObserver {
   private readonly walls = new Map<number, { base: number; credited: number; m: number; end: number }>();
   private wallDone = false;
   private swingDone = false;
   // A single signed stamp per pixel avoids mistaking two stationary neighbouring hot/cold materials for a swing.
   private readonly extreme: Int32Array;
-  constructor(private w: GridWorld) { this.extreme = new Int32Array(w.size); }
+  private pending = -1;
+  constructor(private w: GridWorld, private emit: (id: 'T01' | 'T02' | 'T10') => void) {
+    this.extreme = new Int32Array(w.size);
+  }
+  reset() {
+    this.extreme.fill(0);
+    this.pending = -1;
+    this.walls.clear();
+    this.swingDone = this.wallDone = false;
+  }
+  beforeIgnition(i: number, m: number) {
+    this.pending = (m === M.GUNPOWDER || m === M.OIL || m === M.ETHER) && this.isolated(i) ? i : -1;
+  }
+  afterIgnition(i: number) {
+    if (this.pending === i && (this.w.flags[i] & M.BURNING)) this.emit('T02');
+    this.pending = -1;
+  }
   sample(i: number, t: number, tick: number) {
     if (this.swingDone || (t <= 300 && t >= -30)) return;
     const s = this.extreme[i], hot = t > 300;
     if (s && ((s>0) !== hot) && tick+1-Math.abs(s) <= 120) {
-      this.swingDone = true; emitDiscovery(this.w,'T10');
+      this.swingDone = true; this.emit('T10');
     }
     this.extreme[i] = (hot ? 1 : -1)*(tick+1);
   }
@@ -39,7 +55,7 @@ export class ThermalWitness {
     }
     r.credited += Math.abs(face) / M.heatCapacity[r.m];
     if (r.credited > 120 && w.temp[dst]+w.tempFraction[dst]-r.base > 120) {
-      this.wallDone = true; this.walls.clear(); emitDiscovery(w,'T01');
+      this.wallDone = true; this.walls.clear(); this.emit('T01');
     }
   }
   isolated(i: number) {

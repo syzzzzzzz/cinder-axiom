@@ -1,6 +1,5 @@
 import { lightFuel, weatherFuel } from './Combustion';
-import { oilClock, resetOil } from '../progression/OilIgnitions';
-import { emitDiscovery } from '../progression/DiscoverySignals';
+import { physicsObserver } from './PhysicalObservations';
 import { ElementReactions } from './ElementReactions';
 import type { AtmosphereField } from '../physics/AtmosphereField';
 import * as M from './materials';
@@ -43,7 +42,7 @@ export class Chemistry {
     this.acid = new AcidFragments(w, dirty);
   }
   begin(ticks: number) {
-    this.ticks = ticks; oilClock(this.w,ticks);
+    this.ticks = ticks; physicsObserver(this.w)?.beginChemistry(ticks);
     this.changed = false;
     const e = this.events;
     e.burningCount =
@@ -56,7 +55,7 @@ export class Chemistry {
         0;
   }
   resetSeed(seed = 0x8aca739b) {
-    this.etched = 0; resetOil(this.w);
+    this.etched = 0; physicsObserver(this.w)?.resetChemistry();
     this.elements.reset(seed);
     this.humidConductors = false;
     this.seed = seed | 0 || 0x8aca739b;
@@ -152,7 +151,7 @@ export class Chemistry {
         this.setTemp(a,t); this.setTemp(b,t);
         this.vaporX=a%w.width;this.vaporY=a/w.width|0;
         this.events.acidDissolveCount++;
-        if (++this.etched === 30) emitDiscovery(w,'F09');
+        this.etched++; physicsObserver(w)?.etched(this.etched);
         if (!w.onStructureCut) this.acid.afterDissolve(b);
         break;
       }
@@ -211,7 +210,7 @@ export class Chemistry {
     const shell = Math.min(w.temp[lava],sensible/(cap+gas));
     this.write(lava,crust); this.changePhase(water,vapor,rule.pressureDelta);
     this.setTemp(lava,shell); this.setTemp(water,(sensible-shell*cap)/gas);
-    emitDiscovery(w,'T04');
+    physicsObserver(w)?.event('quench');
   }
   private boilover(oil: number,water: number,rule: R.ReactionRule) {
     const w = this.w, width = w.width;
@@ -306,7 +305,7 @@ export class Chemistry {
       this.vapor(i,pressure); this.liftCover(i);
     }
     if (previous === M.STEAM && target === M.WATER) {
-      emitDiscovery(this.w,'T09');
+      physicsObserver(this.w)?.event('condensation');
       this.events.condenseCount++;
       this.vapor(i,-1);
     }

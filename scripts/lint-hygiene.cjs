@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-const { checkKernelBoundary, legacy } = require('./check-kernel-boundary.cjs');
+const { checkKernelBoundary } = require('./check-kernel-boundary.cjs');
 
 const defaultRoot = path.resolve(__dirname, '..');
 
@@ -10,6 +10,7 @@ function checkHygiene(root = defaultRoot) {
   root = path.resolve(root);
   const src = path.join(root, 'src');
   const entry = path.join(src, 'main.ts');
+  const headlessEntry = path.join(src, 'sim-core', 'HeadlessReplay.ts');
   const maxWidth = 120;
   const maxLines = 450;
   const label = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -75,13 +76,14 @@ function checkHygiene(root = defaultRoot) {
     });
   }
   files.forEach(inspectFile);
-  limits.push(...checkKernelBoundary(root, files, parsed.options, root === defaultRoot ? legacy : undefined));
+  limits.push(...checkKernelBoundary(root, files, parsed.options));
 
   // Let TypeScript resolve static/dynamic imports, re-exports, type-only edges, aliases,
   // triple-slash references and extensionless/index paths using the application's options.
-  // Only the browser entry point and project-wide ambient declarations seed reachability.
+  // Browser and the standalone Node replay are both supported program entry points.
   const ambient = parsed.fileNames.filter((file) => file.endsWith('.d.ts'));
-  const program = ts.createProgram([entry, ...ambient], parsed.options);
+  const roots = fs.existsSync(headlessEntry) ? [entry, headlessEntry] : [entry];
+  const program = ts.createProgram([...roots, ...ambient], parsed.options);
   const reachable = new Set(program.getSourceFiles().map((sf) => path.resolve(sf.fileName)));
   for (const file of files)
     if (!reachable.has(file)) limits.push(`unreachable from src/main.ts: ${label(file)}`);
