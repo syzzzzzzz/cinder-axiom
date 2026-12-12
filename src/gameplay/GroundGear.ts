@@ -1,3 +1,4 @@
+import { AFFIX_NAMES, gearAffix } from './WandAffixes';
 import type { DungeonLab } from './DungeonLab';
 import { AIR, SOLID, phase } from '../core/materials';
 import { wand, type Projectile, type WandSlot } from './WandCatalog';
@@ -26,6 +27,9 @@ export class GroundGearPool {
     if (type === 1) return { kind: 'bottle', bottle: BOTTLES[h % BOTTLES.length], x, y, price };
     const gear = wand('遗物 · 刻纹枝', 'NONE', spell, 8 + h % 6, 20 + h % 12, 95 + h % 75,
       29 + h % 24, h % 5, 3 + h % 3);
+    gear.affix = gearAffix(h, price > 0 || this.lab.run.floor > 2);
+    gear.rarity = price > 0 || this.lab.run.floor > 2 ? 'rare' : gear.affix ? 'uncommon' : 'common';
+    if (gear.affix) gear.name = (gear.rarity === 'rare' ? '稀有 · ' : '') + AFFIX_NAMES[gear.affix];
     return { kind: 'wand', wand: gear, spell, x, y, price };
   }
   floor() {

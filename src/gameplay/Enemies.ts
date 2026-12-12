@@ -1,3 +1,4 @@
+import { preparePhysicalContact } from './EnemyPhysicalContact';
 import { pushActor } from './WaveImpulse';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -13,9 +14,9 @@ import { drawEnemySprites } from './EnemySprites';
 import { TacticalEnemies, isTactical, type TacticalCue } from './TacticalEnemies';
 import { ecology, oilScatter, visible, mistPulse, slimeHearth, type CombatView } from './EnemyEcology';
 import type { BiomeId } from './Biomes';
-export { Enemy, enemyLineOfSight };
 import { advanceBolts, BoltPool } from './EnemyBolts';
 import { BiomePredators, predator, airborne } from './BiomePredators';
+export { Enemy, enemyLineOfSight };
 export class Enemies {
   private specialists=new BiomePredators();
   private tactical = new TacticalEnemies();
@@ -35,6 +36,7 @@ export class Enemies {
   private pickups = new Pickups();
   onDropGear?: (x: number, y: number, elite: boolean) => void;
   onNotice?: (text: import('../ui/JuiceEffects').Notice, x: number, y: number) => void;
+  onEnvironmentReward?: (x: number, y: number) => void;
   onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number) => void;
   private notices: {
     x: number;
@@ -88,8 +90,7 @@ export class Enemies {
     this.depth = Math.max(1, Math.floor(depth));
     this.mobs = spawns.map((v) => new Enemy(v.kind, v.x, v.y, !!v.elite, this.depth));
     this.pickups.reset(seed);
-    this.boltPool.clear();
-    this.tactical.reset(); this.specialists.reset();
+    this.boltPool.clear(); this.tactical.reset(); this.specialists.reset();
     this.notices = [];
     this.nk = this.ne = this.tick = 0;
     this.breachKills = this.backdraftKills = 0;
@@ -345,6 +346,7 @@ export class Enemies {
         e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y);
       if (e.env) {
         this.ne++;
+        this.onEnvironmentReward?.(x, y);
         this.onNotice?.(breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD', x, y);
         this.notices.push({
           x,
@@ -376,16 +378,17 @@ export class Enemies {
     return false;
   }
   step(s: SimulationEngine, p: Player, view?: CombatView, biome: BiomeId = 'MINES') {
-    this.view = view;
-    this.biome = biome;
+    this.view = view; this.biome = biome;
     ecology(s, p, biome, this.tick, view);
-    this.worldWidth = s.world.width;
-    this.tick++;
+    this.worldWidth = s.world.width; this.tick++;
     if (s.explosions.count > 0 && this.blastTick !== s.ticks) {
       this.impact(s, p, s.explosions.centerX, s.explosions.centerY, s.explosions.waveRadius, false);
       this.blastTick = s.ticks;
     }
-    for (const e of this.mobs) if (!e.dead) this.think(s, p, e);
+    for (const e of this.mobs) if (!e.dead) {
+      preparePhysicalContact(s, e, this.tick, this.onNotice);
+      this.think(s, p, e);
+    }
     for (const e of this.mobs) if (e.sacBurst) this.tactical.burst(s, e, this.mobs, p);
     this.tactical.advance(s, p); this.specialists.step();
     this.finish(s, p);

@@ -1,3 +1,4 @@
+import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { mountTouchControls } from '../input/TouchControls';
 import { adjacentTimeScale, cameraShortcut } from './TimeScale';
@@ -323,6 +324,11 @@ export function createInputController(
       return;
     }
     if (session.isWizard()) {
+      if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused && !e.repeat &&
+        DungeonCombat.handle(session.dungeon, e.code)) {
+        e.preventDefault();
+        return;
+      }
       if (session.isDungeon() && ['ShiftLeft', 'ShiftRight'].includes(e.code) && !e.repeat) {
         e.preventDefault();
         if (!hud.hub.drawerOpen) {

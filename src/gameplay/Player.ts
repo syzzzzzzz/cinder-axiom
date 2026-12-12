@@ -1,5 +1,6 @@
+import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, ICE, SAND, SPARK, SOLID, POWDER, phase, WATER, WOOD, ignition } from '../core/materials';
+import { AIR, ICE, SAND, SPARK, SOLID, POWDER, LIQUID, phase, WATER, WOOD, ignition } from '../core/materials';
 import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
@@ -66,12 +67,35 @@ export class Player {
   private dashTicks = 0;
   private dashCooldown = 0;
   private dashDirection = 1;
-  triggerDash() {
-    if (this.dead || this.stunTicks || this.dashCooldown || this.stamina < 16) return false;
+  private kickCooldown = 0;
+  private plunge = false;
+  onSlam?: (x: number, y: number, radius: number) => void;
+  get rolling() { return this.dashTicks > 0; }
+  get diving() { return this.plunge; }
+  get rollRecovery() { return this.dashCooldown; }
+  get kicking() { return this.kickCooldown > 12; }
+  triggerDash() { return this.triggerRoll(); }
+  triggerRoll() {
+    if (this.dead || this.stunTicks || this.plunge || this.dashCooldown || this.stamina < 16) return false;
     this.dashDirection = this.facing;
     this.dashTicks = 6;
     this.dashCooldown = 34;
     this.stamina -= 16;
+    return true;
+  }
+  triggerDive(sim: SimulationEngine) {
+    if (this.dead || this.stunTicks || this.rolling || this.plunge || this.stamina < 8) return false;
+    if (pixelAABBBlocked(sim, this.x, this.y + .16, this.width, this.height, this.y + this.height)) return false;
+    this.plunge = true;
+    this.stamina -= 8;
+    this.jetting = false;
+    return true;
+  }
+  triggerKick<T extends CombatTarget>(sim: SimulationEngine, targets: readonly T[] = [], hit?: CombatHit<T>) {
+    if (this.dead || this.stunTicks || this.rolling || this.plunge || this.kickCooldown) return false;
+    this.kickCooldown = 18;
+    const dir = this.facing < 0 ? -1 : 1;
+    sweepKick(sim, this.x + (dir > 0 ? this.width : 0), this.y + 9, dir, targets, hit);
     return true;
   }
   staminaMax = 100;
@@ -107,7 +131,7 @@ export class Player {
     if (!this.dead) field.point(this.x + 3, this.y + 6, 255, 165, 65, 91);
   }
   get invulnerable() {
-    return this.immunity > 0;
+    return this.immunity > 0 || this.rolling;
   }
   get flashing() {
     return this.invulnerable && this.immunity % 6 < 3;
@@ -116,7 +140,8 @@ export class Player {
     this.x = x;
     this.y = y;
     this.vx = this.vy = this.stunTicks = this.immunity = this.ticks = 0;
-    this.dashTicks = this.dashCooldown = 0;
+    this.dashTicks = this.dashCooldown = this.kickCooldown = 0;
+    this.plunge = this.dropping = false;
     this.fallDistance=this.impulseTicks=0;
     this.hp = 100;
     this.stamina = this.staminaMax;
@@ -130,7 +155,7 @@ export class Player {
     this.protectionTicks = this.voluntaryDescent = 0;
   }
   hurt(amount: number, source: string, voluntaryLava = false) {
-    if (this.dead || this.immunity || !(amount > 0)) return false;
+    if (this.dead || this.invulnerable || !(amount > 0)) return false;
     if (this.cursedVulnerable && ['游火灵', '石炮塔', '油泥怪', '火药甲虫'].includes(source)) amount *= 2;
     amount *= this.stains.physicalScale(source);
     const saved = this.rogueFairness && this.hp > 40 && amount >= this.hp && !(voluntaryLava && source === '熔岩');
@@ -203,28 +228,33 @@ export class Player {
   }
   step(s: SimulationEngine, input: PlayerInput) {
     if (this.dead) {
-      this.jetting = false;
+      this.jetting = this.plunge = false;
+      this.dashTicks = 0;
       return;
     }
     this.ticks++;
     if (this.cursedVulnerable) this.cursedVulnerable--;
     if (this.protectionTicks) this.protectionTicks--;
     if (this.dashCooldown) this.dashCooldown--;
-    if (this.stunTicks) this.dashTicks = 0;
+    if (this.kickCooldown) this.kickCooldown--;
+    if (this.stunTicks) { this.dashTicks = 0; this.plunge = false; }
     if (this.immunity) this.immunity--;
-    this.dropping = Boolean(input.dive);
+    this.dropping = !this.plunge && Boolean(input.dive);
     const dir = this.stunTicks ? 0 : (Number(input.right) - Number(input.left)) || input.touchAxis || 0;
     if (dir) this.facing = Math.sign(dir);
     this.clearSand(s, this.x, this.y, this.facing);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
-    let water = 0;
+    let water = 0, liquid = 0;
     for (let j = 0; j < this.height; j++)
-      for (let i = 0; i < this.width; i++)
-        if (s.world.mat[(Math.floor(this.y) + j) * s.world.width + Math.floor(this.x) + i] === WATER)
-          water++;
+      for (let i = 0; i < this.width; i++) {
+        const m = s.world.mat[(Math.floor(this.y) + j) * s.world.width + Math.floor(this.x) + i];
+        if (m === WATER) water++;
+        if (phase[m] === LIQUID) liquid++;
+      }
+    liquid /= this.width * this.height;
     water /= this.width * this.height;
-    this.jetting = input.thrust && !this.stunTicks && this.stamina >= 1;
+    this.jetting = input.thrust && !this.plunge && !this.rolling && !this.stunTicks && this.stamina >= 1;
     if (this.jetting) {
       this.stamina -= 1;
       const px = Math.floor(this.x + this.width / 2),
@@ -254,7 +284,7 @@ export class Player {
       ) *
       (1 - 0.18 * water);
     if (this.dashTicks) {
-      this.vx = this.dashDirection * (3.1 + this.dashTicks * 0.25) * (1 - 0.25 * water);
+      this.vx = this.dashDirection * (3.1 + this.dashTicks * 0.25) * (1 - 0.48 * liquid);
       this.dashTicks--;
     }
     const buoyancy = (this.dropping ? 0.4 : -0.23) * water;
@@ -262,6 +292,7 @@ export class Player {
       -2.5,
       Math.min(3, (this.vy + 0.16 + buoyancy - (this.jetting ? 0.4 : 0)) * (1 - 0.22 * water)),
     );
+    if (this.plunge) this.vy = 6.6 * (1 - .65 * liquid);
     const stride = this.stains.movementScale;
     const dx = this.vx * stride, dy = this.vy * (this.jetting || this.vy < 0 ? stride : 1);
     const n = Math.ceil(Math.max(1, Math.abs(dx) * 2, Math.abs(dy) * 2));
@@ -290,6 +321,15 @@ export class Player {
       else if (this.vy) {
         const snapped = this.vy > 0 ? Math.floor(ny + this.height) - this.height : Math.ceil(ny);
         if (!this.blocked(s, this.x, snapped)) this.y = snapped;
+        if (this.plunge && this.vy > 0) {
+          this.plunge = false;
+          const footX = Math.floor(this.x + this.width / 2), footY = Math.round(this.y + this.height) - 1;
+          if (footY + 1 < s.world.height) {
+            const radius = Math.round(14 + this.vy * 1.5);
+            groundImpact(s, footX, footY, radius);
+            this.onSlam?.(footX, footY, radius);
+          }
+        }
         this.vy = 0;
       }
     }

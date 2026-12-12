@@ -1,3 +1,4 @@
+import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
@@ -43,6 +44,11 @@ export class Enemy {
   turn = 0;
   fatalSource = '';
   brittleExecution = false;
+  wetConductor = false;
+  magneticAnchorTicks = 0;
+  lastFluxHit = -100;
+  onCritical?: (kind: Critical) => void;
+  get magneticArmor() { return this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM'; }
   constructor(
     readonly kind: Kind,
     public x: number,
@@ -80,8 +86,14 @@ export class Enemy {
     if (this.kind === 'MASON_GOLEM' &&
       ['环境铝热剂', 'THERMITE_LANCE', 'THERMITE', '腐蚀', 'ACID_FLASK', '环境酸囊'].includes(hit)) n *= 1.8;
     if (this.kind === 'FROST_MOTH' && ['FIREBALL', '火焰', '环境回燃', '熔岩'].includes(hit)) n *= 2;
-    const fracture = this.stains.physicalScale(source, projectile);
+    const crit = physicalCritical(this.stains, classifyPhysicalHit(source, projectile),
+      this.wetConductor, this.magneticAnchorTicks > 0, this.magneticArmor);
+    const fracture = Math.max(crit === '碎裂暴击' ? 2 : 1, this.stains.physicalScale(source, projectile));
     n *= fracture;
+    if (crit === '爆燃暴击') n *= 1.7;
+    if (crit === '感电暴击' && source !== 'WET_CRIT') n *= this.wet > 15 && projectile ? 1.2 : 1.8;
+    if (crit === '涡流过载') n *= 2.2;
+    if (crit) this.onCritical?.(crit);
     if (this.kind === 'STONE_TURRET') {
       if (!this.enrage && hit === 'SPARK_BOLT') n *= 0.3;
       if (source === '腐蚀' || hit === 'ACID_FLASK') {

@@ -39,7 +39,7 @@ export function touchFlask(s: GameSession) {
   }
   return {
     cycle() { choose(true); },
-    throw() { const item = choose(false); return item && throwPocketBottle(s.dungeon, item); },
+    throw() { const item = choose(false); return throwPocketBottle(s.dungeon, item); },
     label() { const item = choose(false); return item ? ELEMENT_NAMES[item] + '×' + s.dungeon.run.anvil.bottles[item]
       : '空瓶'; },
   };

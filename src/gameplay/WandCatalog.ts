@@ -46,13 +46,16 @@ export const PROJECTILE_NAMES: Record<Projectile, string> = {
 };
 export interface SpellTarget {
   readonly combatant?: boolean;
+  readonly wetConductor?: boolean;
+  readonly magneticArmor?: boolean;
+  readonly magneticAnchorTicks?: number;
   readonly hp?: number;
   x: number;
   y: number;
   width: number;
   height: number;
   wet: number;
-  stains?: { oiled: number; brittleTicks?: number; tarTicks?: number };
+  stains?: { oiled: number; burning?: number; brittleTicks?: number; tarTicks?: number };
   vx?: number;
   vy?: number;
   dead?: boolean;
@@ -61,6 +64,8 @@ export interface SpellTarget {
   hurt(amount: number, source: string, projectile?: string): void;
 }
 export interface WandSlot {
+  rarity?: 'common' | 'uncommon' | 'rare';
+  affix?: import('./WandAffixes').WandAffix;
   origin?: import('../lore/ArtifactInscription').WandOrigin;
   infusion?: { element: 'THERMITE' | 'CRYO_GEL' | 'ETHER' | 'STICKY_TAR' | 'OIL'; remaining: number };
   amplifier: Amp;

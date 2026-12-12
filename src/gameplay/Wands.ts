@@ -1,3 +1,5 @@
+import { releaseCombatFlux } from './CombatInduction';
+import { affixDamage, affixImpact, affixMana, type WandAffix } from './WandAffixes';
 import { ShotPool, type Shot } from './ShotPool';
 import { WandGlowPool } from './WandGlowPool';
 import { group, targetAt, type Targets } from './SpellContact';
@@ -113,7 +115,7 @@ export class Wands {
     return (
       spells[w.projectile][0] * (w.modifier === 'TRIPLE_CAST' ? 3 : 1) +
       (w.modifier === 'TRIGGER_LIGHTNING' ? 4 : w.modifier === 'FLAME_TRAIL' ? 3 : 0)
-    ) * (w.amplifier === 'FOCUS' ? 2 : 1);
+    ) * (w.amplifier === 'FOCUS' ? 2 : 1) + affixMana(w.affix);
   }
   select(i: number) {
     if (Number.isInteger(i) && this.slots[i]) this.selected = i;
@@ -146,11 +148,11 @@ export class Wands {
     }
   }
   private hit(t: SpellTarget, p: Projectile, m: Modifier, environment = '', power = spells[p][1],
-    x?: number, y?: number) {
+    x?: number, y?: number, affix?: WandAffix) {
     if (t.dead) return;
     const crit = m === 'WET_CRIT' && t.wet > 15;
     const wetArc = p === 'CHAIN_LIGHTNING' && t.wet > 15 && t.combatant, hp = t.hp ?? 0;
-    const n = power * (this.rogue && !isElement(p) && !environment && !crit ? 0.64 : 1) *
+    const n = power * affixDamage(affix, t) * (this.rogue && !isElement(p) && !environment && !crit ? 0.64 : 1) *
       (crit ? 2.5 : 1) * (p === 'CHAIN_LIGHTNING' && t.wet > 15 ? 1.5 : 1);
     const source = environment || (crit ? 'WET_CRIT' : p);
     if (x !== undefined && y !== undefined && t.hitAt) t.hitAt(x,y,n,source,p);
@@ -185,9 +187,11 @@ export class Wands {
     releaseInfusion(s.infusion, sim, prevX, prevY, s.vx, s.vy);
     const direct = targetAt(t, x, y);
     if (direct && !s.sprayHits?.has(direct)) {
-      this.hit(direct, s.p, s.m,'',undefined,x,y);
+      this.hit(direct, s.p, s.m,'',undefined,x,y,s.affix);
+      if (direct.dead && s.affix === 'FLUX_WAKE') releaseCombatFlux(sim,x,y,group(t),direct);
       s.sprayHits?.add(direct);
     }
+    affixImpact(sim, s.affix, direct, x, y, prevX, prevY);
     if (isElement(s.p)) elementImpact(sim, s.p, prevX, prevY, s.vx, s.vy, direct);
     if (s.amp === 'RECOIL') {
       const d = Math.hypot(s.vx, s.vy) || 1;
@@ -274,7 +278,7 @@ export class Wands {
       spent += smokeLoss(cell, s.amp);
       const hit = targetAt(t, x, y);
       if (hit && s.amp === 'FOCUS') {
-        if (!s.pierced.has(hit)) this.hit(hit,s.p,s.m,'',undefined,x,y);
+        if (!s.pierced.has(hit)) this.hit(hit,s.p,s.m,'',undefined,x,y,s.affix);
         s.pierced.add(hit);
       } else if (hit) {
         this.impact(sim, s, x, y, lastX, lastY, t);
@@ -356,11 +360,11 @@ export class Wands {
           s.vx = Math.cos(theta) * v[2] * speed; s.vy = Math.sin(theta) * v[2] * speed;
           s.sprayHits = sprayHits; s.infusion = infusion; s.role = role;
           s.rangeScale = speed > 1 ? 1.4 : drops === 1 ? 1 : 0.66 + this.random() * 0.34;
-          s.amp = w.amplifier; s.p = w.projectile; s.m = w.modifier;
+          s.amp = w.amplifier; s.p = w.projectile; s.m = w.modifier; s.affix = w.affix;
           this.shots++;
           if (s.p === 'PRISM_BEAM') {
             this.lastPrismRays = tracePrism(sim,x,y,theta,this.light.bind(this),
-              (a,b) => targetAt(target,a,b), (z,power,a,b) => this.hit(z,'PRISM_BEAM',s.m,'',power,a,b),
+              (a,b) => targetAt(target,a,b), (z,power,a,b) => this.hit(z,'PRISM_BEAM',s.m,'',power,a,b,s.affix),
               (a,b) => releaseInfusion(infusion,sim,a,b,s.vx,s.vy),w.amplifier==='FOCUS');
           } else if (s.p === 'MINING_LASER' || s.p === 'CHAIN_LIGHTNING') this.ray(sim, s, target);
           else { this.moving.push(s); continue; }

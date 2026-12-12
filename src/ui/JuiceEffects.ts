@@ -5,6 +5,8 @@ export type Notice =
   | 'WET CRIT!'
   | 'BURNING!'
   | 'CORRODED!'
+  | '炼金补给 +生命 / 法力'
+  | import('../gameplay/PhysicalCriticals').Critical
   | 'NO MANA';
 const inks: Record<Notice, string> = {
   'BREACH KILL! +3x GOLD': '#ffcf31',
@@ -12,6 +14,11 @@ const inks: Record<Notice, string> = {
   'WET CRIT!': '#55cfff',
   'BURNING!': '#ff8947',
   'CORRODED!': '#a5e852',
+  '炼金补给 +生命 / 法力': '#9ffed9',
+  '爆燃暴击': '#f99b51',
+  '感电暴击': '#74e9ff',
+  '碎裂暴击': '#c4efff',
+  '涡流过载': '#f6adff',
   'NO MANA': '#b5b0be',
 };
 export class JuiceEffects {

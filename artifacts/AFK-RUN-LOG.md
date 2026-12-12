@@ -60,3 +60,36 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
 - Final local gate: 582/582, 0 skipped; puzzles 8/8; hygiene, tsc, kernel
   boundary with 0 allowances, production build passed. GameApp.ts 103 lines.
   No hardware claims; no shader or lighting-pipeline changes in this ticket.
+
+## 15.2 · Physical verbs, state criticals, environmental rewards
+
+- Roll crosses enemy contact for six invulnerable ticks and respects pixel
+  walls, a 34-tick recovery and liquid drag. Same fixture travel: dry
+  23.850 px; water/oil 12.402 px. Air slam is consumed on the first actual
+  ground contact; shielding blocks its hit, brittle/weak supports shed
+  matter. Kicks transfer signed momentum and angular impulse to nearby
+  targets and existing or extracted rigid props. Same 24-cell mass test:
+  ice 6.000, magnet 3.444, iron 3.291, copper 2.883 px/tick.
+- A flask can be gathered, carried, carefully poured, picked up or kicked.
+  On throw it follows gravity and swept pixel collision. All 24 packets
+  survived a 1px-wall impact; five real liquid species preserved co-moving
+  state. A jam kept 23 unreleased packets, later depositing them even when
+  the particle pool allowed no additional admission.
+- The four state×hit criticals have positives and negatives. Oil ignites
+  physical fire, a brittle hit lifts actual ice fragments, and arcs use a
+  connected conductor. Induction controls compare real AC to settled DC;
+  the rare induction affix solves a bounded local pulse, without a new
+  always-on full-map field. Rarity/affixes include conditional burn damage,
+  brine/oil, wall-fragments and on-kill induction.
+- Same-seed actual pickups: direct 4 gold and no supply; environmental
+  8 gold plus one pickup granting HP 60→65 and mana 21→39, with the
+  existing environment-kill counter incremented exactly once. Breach
+  scoring keeps its existing 3× exception.
+- First-floor lesson near spawn uses real oil, brine, conductive banks,
+  a kickable 24-cell magnet and a load-bearing wood brace supporting stone.
+  Verified in five production Mines seeds. Chromium software exercised
+  real X input, the V action and finite stock at the installed lesson;
+  no page exceptions. Physical phone/Windows hand-feel remains untested.
+- Gate: 599/599 tests, zero failures/skipped, 8/8 puzzles, hygiene,
+  typecheck, kernel boundary with no allowances, and production build.
+  GameApp.ts 103 lines; no shader or external-media changes.

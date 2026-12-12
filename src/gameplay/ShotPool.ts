@@ -4,6 +4,7 @@ import type { Amp } from './WandChains';
 import type { SpellTarget, Projectile, Modifier } from './WandCatalog';
 import { noteProjectileAllocations } from './ProjectileAllocations';
 export interface Shot {
+  affix?: import('./WandAffixes').WandAffix;
   infusion?: ReservedInfusion;
   role?:RoleTicket;
   sprayHits?: Set<SpellTarget>;

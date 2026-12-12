@@ -26,6 +26,7 @@ import { drawDungeonPrompt, localContract, dungeonAccidentReport, VaultScene } f
 import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
 import type { LandmarkId } from './Landmarks';
+import { DungeonCombat } from './DungeonCombat';
 export const DEFAULT_DUNGEON_SEED = 'MININOITA-5B';
 type StartOptions = { large: true; direct?: boolean; biomeId?: string; mutatorIds?: readonly string[] };
 export class DungeonLab {
@@ -171,7 +172,7 @@ export class DungeonLab {
       this.biomeContraptions = new BiomeContraptions(this.sim,this.tower.biomeDevices ?? []);
       this.biomeContraptions.onWarn = () => p.onDangerCue?.('attack');
     }
-    this.gear.floor();
+    this.gear.floor(); DungeonCombat.floor(this);
     this.enemies.onDropGear = (x, y, elite) => this.gear.drop(x, y, elite);
     this.juice.reset();
     this.sim.explosions.onImpact = (kind, x, y, strength, radius) => {
@@ -219,8 +220,7 @@ export class DungeonLab {
       return false;
     };
     this.countedKills = this.countedEnv = this.countedGold = this.picked = 0;
-    this.opened.clear();
-    this.recentChest = 0;
+    this.opened.clear(); this.recentChest = 0;
     this.wizard.stop();
     this.wizard.paint = false;
     const f = test && !this.tower?.macro && !this.tower?.grammar ? this.tower?.testSpot : undefined;
@@ -282,7 +282,7 @@ export class DungeonLab {
     this.enemies.step(this.sim, p, this.camera, this.run.biomeId);
     this.backdraftKills += this.enemies.backdraftKills - this.trackedBackdraft;
     this.trackedBackdraft = this.enemies.backdraftKills;
-    this.gear.step();
+    this.gear.step(); DungeonCombat.step(this);
     this.cursed?.step(this.enemies); this.challenge?.step(this.enemies);
     this.effects?.step(this.sim);
     this.fixtures.step(
@@ -433,7 +433,7 @@ export class DungeonLab {
     this.enemies.draw(c, t);
     this.contraptions?.draw(c);
     this.biomeContraptions?.draw(c);
-    this.gear.draw(c);
+    this.gear.draw(c); DungeonCombat.draw(this,c);
     if(this.tower?.plaque)drawLandmarkPlaque(c,this.tower.plaque);
     this.cursed?.draw(c); this.challenge?.draw(c);
     drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);

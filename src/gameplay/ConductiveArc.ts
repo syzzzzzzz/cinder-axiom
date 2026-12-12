@@ -40,7 +40,7 @@ export function conductiveArc(sim: SimulationEngine, x: number, y: number, limit
         if (
           z !== direct &&
           !z.dead &&
-          z.wet > 15 &&
+          (z.wet > 15 || z.wetConductor) &&
           !struck.has(z) &&
           a >= z.x - 1 &&
           a <= z.x + z.width &&
