@@ -49,6 +49,7 @@ try {
   assert.ok(on.spill > 0 && on.water === start.water);
   const hint = await page.locator('#labHint').textContent();
   assert.match(hint, /求解器单位/);
+  if (process.argv.includes('--wasm')) assert.match(hint, /WASM/);
   await load();
   await page.locator('#extraLab').click();
   assert.equal(await page.locator('#extraLab').getAttribute('aria-pressed'), 'false');

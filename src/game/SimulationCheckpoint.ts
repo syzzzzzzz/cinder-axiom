@@ -2,10 +2,11 @@ import { DepthGradient } from '../core/DepthGradient';
 import { checkDimensions } from '../core/GridDimensions';
 import { MATERIAL_COUNT } from '../core/materials';
 import { SimulationEngine } from '../core/SimulationEngine';
+import { hydrostaticFor, setHydrostatic } from '../physics/HydrostaticPressure';
 import { CAPACITY } from '../physics/ParticlePool';
 import { BODY_CAP, PIXEL_CAP, RigidBody2D } from '../physics/RigidBody2D';
 import { packGraph, unpackGraph, type GraphPolicy } from '../sim-core/CheckpointGraph';
-import { packFieldSections, readFieldSections } from '../sim-core/FieldSnapshotDirectory';
+import { FIELD_SECTION, packFieldSections, readFieldSections } from '../sim-core/FieldSnapshotDirectory';
 import { decodeSnapshot, encodeSnapshot } from '../sim-core/SnapshotCodec';
 import { GameStructures } from './GameStructures';
 import { validateCommands, type CommandState } from './SimulationCommands';
@@ -71,11 +72,13 @@ export async function saveCheckpoint(
   const config = profile(sim, structures);
   const { width, height } = sim.world;
   const { descriptor, data } = packGraph({ sim, structures, runtime }, policy(height));
+  const hydraulic = hydrostaticFor(sim.world);
   return encodeSnapshot({
     width, height, tick: sim.ticks, inputSequence: runtime.inputSequence ?? 0, materialVersion: MATERIAL_VERSION,
     sections: [
       { id: DESCRIPTOR, bytes: descriptor }, { id: LANES, bytes: data }, { id: PROFILE, bytes: config },
-      ...packFieldSections([]),
+      ...packFieldSections(hydraulic ?
+        [{ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() }] : []),
     ],
   });
 }
@@ -139,7 +142,8 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   checkDimensions(width, height);
   const [descriptor, data, header, ...fieldSections] = parsed.sections;
   check(descriptor.id === DESCRIPTOR && data.id === LANES && header.id === PROFILE, 'unexpected base section');
-  check(readFieldSections(fieldSections).length === 0, 'unsupported field section');
+  const fields = readFieldSections(fieldSections);
+  check(fields.every(s => s.id === FIELD_SECTION.PRESSURE && s.version === 1), 'unsupported field section');
   const description = descriptor.bytes, lanes = data.bytes, config = header.bytes;
   check(config.length === 5 && config[0] === CHECKPOINT_VERSION &&
     config[4] <= 1 && config[1] <= config[4] && config[2] <= config[1] && config[3] <= 1, 'checkpoint profile');
@@ -165,5 +169,6 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   validateCommands(sim, root.runtime);
   validatePools(sim, structures);
   validateSupport(sim, structures);
+  if (fields.length) setHydrostatic(sim.world, true)?.restorePressure(fields[0].bytes);
   return root;
 }

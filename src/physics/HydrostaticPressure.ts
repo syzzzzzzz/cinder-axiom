@@ -1,3 +1,4 @@
+import { HydraulicSolve } from './HydraulicSolve';
 import type { GridWorld } from '../core/GridWorld';
 import type { DirtyChunkManager } from '../core/DirtyChunkManager';
 import { AIR, density, LIQUID, MOVED, phase } from '../core/materials';
@@ -8,7 +9,7 @@ export function hydrostaticFor(world: GridWorld) {
   return fields.get(world);
 }
 
-/** Lab policy, not a global change to game saves. All hydraulic fields rebuild from the CA every step. */
+/** Opt-in pressure model. Pressure is rebuilt from fine connectivity on each enabled tick. */
 export function setHydrostatic(world: GridWorld, enabled: boolean) {
   if (!enabled) {
     fields.delete(world);
@@ -34,11 +35,13 @@ export class HydrostaticPressure {
   private readonly parent: Int32Array;
   private readonly network: Int32Array;
   private readonly queue: Int32Array;
+  private readonly dynamic: HydraulicSolve;
   private end = 0;
   transfers = 0;
 
   constructor(private readonly w: GridWorld) {
     this.pitch = Math.ceil(w.width / 4);
+    this.dynamic = new HydraulicSolve(w.width, w.height);
     const tiles = this.pitch * Math.ceil(w.height / 4);
     this.owner = new Int32Array(tiles);
     this.pressure = new Float64Array(tiles);
@@ -46,6 +49,9 @@ export class HydrostaticPressure {
     this.network = new Int32Array(w.mat.length);
     this.queue = new Int32Array(w.mat.length);
   }
+
+  get backend() { return this.dynamic.backend; }
+  get pressureSweeps() { return this.dynamic.sweeps; }
 
   private bottom(y: number) { return (y | 3) + 1; }
 
@@ -85,7 +91,7 @@ export class HydrostaticPressure {
     const { mat, width } = this.w;
     this.owner.fill(0);
     this.network.fill(0);
-    this.transfers = 0;
+    this.transfers = this.dynamic.sweeps = 0;
     // Top-down multi-source ordering ensures each network starts at its highest free face.
     for (let i = width; i < mat.length; i++) {
       const m = mat[i];
@@ -104,9 +110,49 @@ export class HydrostaticPressure {
         if (x + 1 < width) this.visit(a + 1, a, i, m);
         if (a >= width) this.visit(a - width, a, i, m);
       }
-      if (outlet >= 0) this.discharge(outlet, dirty);
+      if (outlet >= 0 && this.dynamic.discharge(this.network, this.queue, this.end, i, outlet, excess)) {
+        this.discharge(outlet, dirty);
+      }
     }
     return this.transfers;
+  }
+
+  snapshotPressure() {
+    const packet = new Uint8Array(12 + 12 * this.owner.length + 4 * this.network.length);
+    const v = new DataView(packet.buffer);
+    v.setUint32(0, this.owner.length, true);
+    v.setUint32(4, this.network.length, true);
+    v.setUint32(8, this.transfers, true);
+    let at = 12;
+    for (const i of this.owner) { v.setInt32(at, i, true); at += 4; }
+    for (const p of this.pressure) { v.setFloat64(at, p, true); at += 8; }
+    for (const i of this.network) { v.setInt32(at, i, true); at += 4; }
+    return packet;
+  }
+
+  restorePressure(bytes: Uint8Array) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const need = (ok: boolean) => { if (!ok) throw new RangeError('PHS3: invalid hydraulic state'); };
+    const n = this.network.length, tiles = this.owner.length;
+    need(bytes.length === 12 + 12 * tiles + 4 * n);
+    need(v.getUint32(0, true) === tiles && v.getUint32(4, true) === n);
+    this.transfers = v.getUint32(8, true);
+    need(this.transfers <= n);
+    let at = 12;
+    const lane = (output: Int32Array) => {
+      for (let i = 0; i < output.length; i++, at += 4) {
+        const value = v.getInt32(at, true);
+        need(value >= 0 && value < n);
+        output[i] = value;
+      }
+    };
+    lane(this.owner);
+    for (let i = 0; i < tiles; i++, at += 8) {
+      const p = v.getFloat64(at, true);
+      need(Number.isFinite(p) && p >= 0);
+      this.pressure[i] = p;
+    }
+    lane(this.network);
   }
 
   private discharge(outlet: number, dirty: DirtyChunkManager) {

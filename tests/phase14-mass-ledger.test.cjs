@@ -31,11 +31,15 @@ test('14.1 thermal: frozen and vaporised packets close independently at every pl
   w.set(10, 10, M.WATER);
   const p = observe(s);
   for (const [before, t, after] of [
-    [M.WATER, -5, M.ICE], [M.ICE, 32, M.WATER], [M.WATER, 135, M.STEAM],
+    [M.WATER, -5, M.ICE], [M.ICE, 32, M.WATER], [M.WATER, 135, M.STEAM], [M.STEAM, 70, M.WATER],
   ]) {
     a.equal(w.mat[250], before);
-    w.temp[250] = t;
-    thermal(s);
+    // A maintained cold plate removes the vapor's full latent energy, not just its sensible heat.
+    for (let step = 0; step < 45 && w.mat[250] === before; step++) {
+      w.temp[250] = t;
+      thermal(s);
+      closed(p, 6);
+    }
     a.equal(w.mat[250], after);
     const r = closed(p, 6);
     a.ok(r.conversions.some(c => c.from === before && c.to === after && c.count === 1));

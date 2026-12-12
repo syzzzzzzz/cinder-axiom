@@ -7,6 +7,7 @@ const isolatedHeaders = {
 };
 
 export default defineConfig({
+  define: { __FIELD_SOLVER__: JSON.stringify(process.env.MININOITA_FIELD_SOLVER ?? '') },
   server: { headers: isolatedHeaders },
   preview: { headers: isolatedHeaders },
   build: {

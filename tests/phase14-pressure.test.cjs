@@ -78,3 +78,19 @@ test('oil uses its own density; conservative discharge crosses adjacent faces on
   const [a, b] = run(180);
   assert.ok(Math.abs(a - b) <= 1);
 });
+
+test('pressure state resumes without replay and emits identical checksummed fields', async () => {
+  const { sim, field } = tube();
+  const { GameStructures } = load('game/GameStructures');
+  const { saveCheckpoint, loadCheckpoint } = load('game/SimulationCheckpoint');
+  const { hydrostaticFor } = load('physics/HydrostaticPressure');
+  const structures = new GameStructures(sim);
+  for (let i = 0; i < 25; i++) sim.step();
+  assert.ok(field.pressureSweeps > 0);
+  const packet = await saveCheckpoint(sim, structures);
+  const cold = await loadCheckpoint(packet);
+  assert.equal(cold.sim.ticks, 25);
+  assert.equal(hydrostaticFor(cold.sim.world).pressureAt(8, 40), field.pressureAt(8, 40));
+  for (let i = 0; i < 110; i++) { sim.step(); cold.sim.step(); }
+  assert.deepEqual(await saveCheckpoint(sim, structures), await saveCheckpoint(cold.sim, cold.structures));
+});

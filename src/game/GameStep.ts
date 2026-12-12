@@ -86,7 +86,8 @@ export function createGameStep(
       if (session.showcaseId === HYDROSTATIC_LAB && session.sim.ticks % 30 === 0) {
         const w = session.sim.world, p = hydrostaticFor(w), f = readHydrostaticFixture(w);
         const head = p?.pressureAt(CHANNELS.damGauge, CHANNELS.bottom - 1);
-        const label = head === undefined ? '压力耦合已关闭' : '坝底静水压 ' + head.toFixed(1) + '（求解器单位）';
+        const label = head === undefined || !p ? '压力耦合已关闭'
+          : '坝底静水压 ' + head.toFixed(1) + '（求解器单位 · ' + p.backend.toUpperCase() + '）';
         hud.hint.textContent = '双管高差 ' + f.difference + ' px · 接水池 ' + f.spill + ' 格 · ' + label;
       }
     }
