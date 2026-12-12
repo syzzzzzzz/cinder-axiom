@@ -1,6 +1,6 @@
-# MiniNoita · 像素物理引擎
+# 熔序 / Cinder Axiom
 
-当前交付 **MiniNoita v2.3.1**。MiniNoita 是一个用 TypeScript、WebGL2 和 Web Audio 实现的浏览器游戏。一滴油可以浮在水上、从破口落到下一层，再被火花引燃；沙盒、炼金谜题和肉鸽共用这套材料模拟，而不是各自播放预设效果。
+本项目从 **MiniNoita v2.3.1 OST24-Mobile** 演进。熔序是一个用 TypeScript、WebGL2 和 Web Audio 实现的浏览器游戏。一滴油可以浮在水上、从破口落到下一层，再被火花引燃；沙盒、炼金谜题和肉鸽共用这套材料模拟，而不是各自播放预设效果。
 
 ## 从源码开始
 
@@ -17,8 +17,18 @@ npm run dev
 - 准备改动时，运行 `npm run check:hygiene`、`npm test`、`npm run verify:puzzles` 和 `npm run build`。
   `dist/` 是构建输出，源文件仍在上述目录。
 
-本仓库准备基线为 v2.3.1 OST24-Mobile；不包含本地录制、依赖目录、访问凭据或 Android 签名密钥。
+本仓库从 v2.3.1 OST24-Mobile 导入；不包含本地录制、依赖目录、访问凭据或 Android 签名密钥。
 [最近交付验收记录](artifacts/ost24-and-mobile-touch-delivery.md)区分浏览器模拟与手机真机验证。
+
+### 第一个实验：同一股风，为什么在缩口更快？
+
+从「上帝沙盒」进入「拟真风洞实验室」，选「文丘里」。把探针放在上游约 (140,132) 和缩口约 (236,132)，
+先看风机关闭的基线，再开风机，等读数稳定，比较风速与静压。默认设置下，缩口风速更高、静压更低。
+这些是模拟读数，不是标定后的物理量。可继续看[完整实验步骤](docs/v23-wind-tunnel.md)、
+[气流求解](src/physics/AirflowSolve.ts)与[风洞测试](tests/v23-wind-tunnel.test.cjs)。
+
+项目的下一步见[一核双端架构 RFC](docs/ARCHITECTURE-RFC-V3.md)和
+[Phase 13 首项验收](artifacts/phase13-first-ticket-verification.json)。运行时名称和 Android 安装标识本次未改。
 
 ## 发行命名
 
