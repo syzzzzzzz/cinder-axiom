@@ -35,7 +35,13 @@ export const AIR = 0,
   MOLTEN_METAL = 33,
   SODIUM = 34, QUICKLIME = 35, ALKALI = 36, WHITE_PHOSPHORUS = 37, DRY_ICE = 38,
   MERCURY = 39, SOLDER = 40, WAX = 41, AEROGEL = 42, CARBON_BLACK = 43,
-  MOLTEN_SOLDER = 44, MOLTEN_WAX = 45, WAX_VAPOR = 46, SALTWATER = 47, WHITE_FUME = 48;
+  MOLTEN_SOLDER = 44, MOLTEN_WAX = 45, WAX_VAPOR = 46, SALTWATER = 47, WHITE_FUME = 48,
+  MAGNET = 49, VOLTAGE_SRC = 50, AC_COIL = 51, GROUND = 52, GRAPHITE = 53, COPPER = 54;
+export const IRON = METAL, BRINE = SALTWATER;
+export type ElectrolyteClass = 'NONE' | 'WATER' | 'BRINE' | 'ACID' | 'ALKALI';
+export type FieldSource = 'NONE' | 'VOLTAGE' | 'AC_COIL' | 'GROUND';
+type Magnetization = readonly [mx: number, my: number, mz: number];
+const NONMAGNETIC: Magnetization = Object.freeze([0, 0, 0]);
 export type MaterialPhase = 'SOLID' | 'POWDER' | 'LIQUID' | 'GAS' | 'FIRE';
 export type AcidFamily = 'metal' | 'silicate' | 'carbonate' | 'organic' | 'inert';
 
@@ -77,6 +83,15 @@ export interface MaterialProperties {
   readonly combustionEnthalpy: number;
   readonly burnProducts: readonly number[];
   readonly electricalConductivity: number;
+  /** Quasistatic field conductivity, separate from the legacy arc propagation lane. */
+  readonly sigma: number;
+  readonly chiM: number;
+  readonly remanence: Magnetization;
+  readonly electrodePotential: number | null;
+  readonly z: number;
+  readonly electrolyteClass: ElectrolyteClass;
+  readonly decompositionVoltage: number;
+  readonly fieldSource: FieldSource;
   readonly acidResistance: number;
   readonly acidFamily: AcidFamily;
   readonly volatility: number;
@@ -132,6 +147,8 @@ function row(id: number, symbol: string, nameZh: string, phase: MaterialPhase, d
     meltTo: null, freezeTo: null, boilTo: null, condenseTo: null, latentFusion: 0, latentVaporization: 0,
     bakeTemp: Infinity, ignitionTemp: Infinity, oxygenDemand: 0, selfOxidizing: false, wettable: false,
     combustionEnthalpy: 0, burnProducts: [], electricalConductivity: 0, acidResistance: 1, acidFamily: 'inert',
+    sigma: spec.electricalConductivity ?? 0, chiM: 0, remanence: NONMAGNETIC,
+    electrodePotential: null, z: 0, electrolyteClass: 'NONE', decompositionVoltage: Infinity, fieldSource: 'NONE',
     looseGrain: false, insulatingFace: false, needsAirFace: false, flameFume: SMOKE, flashPulse: 0,
     sublimateTo: null, sublimateTemp: Infinity, volatility: 0, ...spec, tagMask: baseTag | (spec.tagMask ?? 0),
   });
@@ -157,6 +174,7 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
     [0x2974b6, 44, 0x000000, 1.33, 0.02], {
       tagMask: T.CONDUCTIVE | T.REFRACTIVE, electricalConductivity: 0.15, freezeTemp: -1, freezeTo: ICE,
       boilTemp: 100, boilTo: STEAM, latentFusion: 28, latentVaporization: 900,
+      electrolyteClass: 'WATER', decompositionVoltage: 2.0,
     }),
   row(WOOD, 'WOOD', '木材', 'SOLID', 0.65,
     [0, 0.023, 2.7, 10, 53, 0, 20],
@@ -178,7 +196,7 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
   row(ACID, 'ACID', '非氧化性酸溶液', 'LIQUID', 1.2,
     [1 / 3, 0.21, 4.2, 27, 0, 0, 20],
     [0x6de261, 62, 0x175808, 1.34, 0.12], {
-      tagMask: T.CONDUCTIVE, electricalConductivity: 0.75,
+      tagMask: T.CONDUCTIVE, electricalConductivity: 0.75, electrolyteClass: 'ACID', decompositionVoltage: 1.8,
     }),
   row(GUNPOWDER, 'GUNPOWDER', '火药', 'POWDER', 1.7,
     [0, 0.055, 1.3, 11, 0, 0, 20],
@@ -191,6 +209,7 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
     [0xa0b4c5, 255, 0x000000, 1, 0.28], {
       tagMask: T.CONDUCTIVE, fractureStrength: 0.96, acidFamily: 'metal', acidResistance: 0.24,
       electricalConductivity: 1, meltTemp: 1538, meltTo: MOLTEN_METAL, latentFusion: 350, thermalEmission: 1,
+      chiM: 1, electrodePotential: -0.44, z: 2,
     }),
   row(FIRE, 'FIRE', '火焰', 'FIRE', 0.0004,
     [2, 0.055, 1.2, 21, 0, 20, 760],
@@ -312,10 +331,13 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
     }),
   // Classroom-game parcels; transport and reaction energies are solver units, not process data.
   row(SODIUM, 'SODIUM', '轻金属钠', 'SOLID', 0.97, [0,.52,2,60,0,0,20],
-    [0xa5adc1,255,0,1,.26], { looseGrain:true, loadBearing:false, electricalConductivity:.6, tagMask:T.CONDUCTIVE }),
+    [0xa5adc1,255,0,1,.26], { looseGrain:true, loadBearing:false, electricalConductivity:.6,
+      tagMask:T.CONDUCTIVE, electrodePotential:-2.71, z:1 }),
   row(QUICKLIME, 'QUICKLIME', '生石灰', 'POWDER', 3.3, [0,.08,2,12,0,0,20], [0xc6c1ad,255,0,1,.43]),
   row(ALKALI, 'ALKALI', '碱液', 'LIQUID', 1.14, [.25,.27,4,48,0,0,20],
-    [0x969ecb,65,0,1,.06], { electricalConductivity:.7, tagMask:T.CONDUCTIVE }),
+    [0x969ecb,65,0,1,.06], {
+      electricalConductivity:.7, tagMask:T.CONDUCTIVE, electrolyteClass:'ALKALI', decompositionVoltage:1.8,
+    }),
   row(WHITE_PHOSPHORUS, 'WHITE_PHOSPHORUS', '白磷模拟粒', 'SOLID', 1.82,
     [0,.05,2,12,18,0,20], [0xe3d8a2,237,0,1,.39], {
       looseGrain:true, loadBearing:false, tagMask:T.FLAMMABLE, ignitionTemp:18, needsAirFace:true,
@@ -327,8 +349,8 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
   row(MERCURY, 'MERCURY', '水银', 'LIQUID', 13.55, [.25,.65,2.2,86,0,0,20],
     [0xb4c1cf,249,0,1,.17], { electricalConductivity:.8, tagMask:T.CONDUCTIVE }),
   row(SOLDER, 'SOLDER', '焊锡', 'SOLID', 7.4, [0,.55,2,62,0,0,20], [0xa1a8ad,255,0,1,.36], {
-    electricalConductivity:.75, tagMask:T.CONDUCTIVE, meltTemp:204, meltTo:MOLTEN_SOLDER, latentFusion:58,
-    fractureStrength:.35,
+    electricalConductivity:.75, electrodePotential:-.14, z:2, tagMask:T.CONDUCTIVE, meltTemp:204, meltTo:MOLTEN_SOLDER,
+    latentFusion:58, fractureStrength:.35,
   }),
   row(WAX, 'WAX', '固态蜡', 'SOLID', .9, [0,.035,2,8,0,0,20], [0xe1ce9e,171,0,1,.25], {
     meltTemp:64, meltTo:MOLTEN_WAX, latentFusion:24, fractureStrength:.14,
@@ -350,6 +372,33 @@ export const MATERIAL_PROPERTIES: readonly MaterialProperties[] = Object.freeze(
     combustionEnthalpy:1, tagMask:T.FLAMMABLE, burnProducts:[CARBON_DIOXIDE,STEAM],
   }),
   row(SALTWATER, 'SALTWATER', '中性盐水', 'LIQUID', 1.04, [.2,.37,28,58,0,0,20],
-    [0x468aa7,44,0,1.33,.025], { electricalConductivity:.5, tagMask:T.CONDUCTIVE | T.REFRACTIVE }),
+    [0x468aa7,44,0,1.33,.025], {
+      electricalConductivity:.5, tagMask:T.CONDUCTIVE | T.REFRACTIVE,
+      electrolyteClass:'BRINE', decompositionVoltage:2.4,
+    }),
   row(WHITE_FUME, 'WHITE_FUME', '浅白反应烟', 'GAS', .0009, [3,.018,1,8,0,90,47], [0xe2e2d9,39,0,1,.1]),
+  row(MAGNET, 'MAGNET', '永磁体', 'SOLID', 7.5,
+    [0,.27,1.5,49,0,0,20], [0x92596d,255,0,1,.53], {
+      sigma:.52, chiM:1.1, remanence:Object.freeze([1,0,0]), fractureStrength:.72,
+    }),
+  row(VOLTAGE_SRC, 'VOLTAGE_SRC', '电压端口', 'SOLID', 5,
+    [0,.3,2,38,0,0,20], [0xd78958,255,0,1,.42], {
+      sigma:1, fieldSource:'VOLTAGE', fractureStrength:.72,
+    }),
+  row(AC_COIL, 'AC_COIL', '交变磁场线圈', 'SOLID', 6.5,
+    [0,.75,1.6,77,0,0,20], [0xb878a6,255,0,1,.42], {
+      sigma:1.3, fieldSource:'AC_COIL', fractureStrength:.68,
+    }),
+  row(GROUND, 'GROUND', '接地端口', 'SOLID', 5,
+    [0,.3,2,38,0,0,20], [0x67a58a,255,0,1,.42], {
+      sigma:1, fieldSource:'GROUND', fractureStrength:.72,
+    }),
+  row(GRAPHITE, 'GRAPHITE', '石墨电极', 'SOLID', 2.2,
+    [0,.45,1.8,42,0,0,20], [0x525464,255,0,1,.9], {
+      sigma:.25, fractureStrength:.44, tagMask:T.ACID_IMMUNE,
+    }),
+  row(COPPER, 'COPPER', '铜', 'SOLID', 8.96,
+    [0,1.15,1.25,117,0,0,20], [0xbd7951,255,0,1,.38], {
+      sigma:1.6, electrodePotential:.34, z:2, fractureStrength:.9,
+    }),
 ]);

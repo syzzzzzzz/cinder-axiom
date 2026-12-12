@@ -15,6 +15,8 @@ export interface GraphPolicy {
   ignore(owner: string, key: string): boolean;
   instantiate(kind: string): object | undefined;
   variableLane(owner: string, key: string): boolean;
+  // Only for explicitly recognized historical layouts, never an arbitrary short payload.
+  extendLane?(owner: string, key: string, serializedBytes: number): boolean;
 }
 const utf8 = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
 const MAX_NODES = 65536, MAX_KEYS = 1 << 23, MAX_DEPTH = 128, MAX_DESCRIPTOR = 24 << 20;
@@ -124,9 +126,10 @@ export function unpackGraph(descriptor: Uint8Array, data: Uint8Array, root: obje
       const [, type, start, length] = node;
       const hinted = hint == null ? undefined : hint as Lane;
       need(!hinted || ArrayBuffer.isView(hinted) && kindOf(hinted) === type, 'lane type ' + key);
-      need(!hinted || hinted.byteLength === length || policy.variableLane(owner, key), 'lane length ' + key);
+      const extend = hinted && length < hinted.byteLength && policy.extendLane?.(owner, key, length);
+      need(!hinted || hinted.byteLength === length || extend || policy.variableLane(owner, key), 'lane length ' + key);
       const Ctor = lanes[type];
-      const copy = new Uint8Array(length);
+      const copy = new Uint8Array(extend ? hinted.byteLength : length);
       copy.set(data.subarray(start, start + length));
       const result = new Ctor(copy.buffer);
       complete.set(id, result);

@@ -5,6 +5,7 @@ import { SimulationEngine } from '../core/SimulationEngine';
 import { CAPACITY } from '../physics/ParticlePool';
 import { BODY_CAP, PIXEL_CAP, RigidBody2D } from '../physics/RigidBody2D';
 import { packGraph, unpackGraph, type GraphPolicy } from '../sim-core/CheckpointGraph';
+import { packFieldSections, readFieldSections } from '../sim-core/FieldSnapshotDirectory';
 import { decodeSnapshot, encodeSnapshot } from '../sim-core/SnapshotCodec';
 import { GameStructures } from './GameStructures';
 import { validateCommands, type CommandState } from './SimulationCommands';
@@ -12,7 +13,7 @@ import { validateCommands, type CommandState } from './SimulationCommands';
 const DESCRIPTOR = 0x5301, LANES = 0x5302, PROFILE = 0x5303;
 const SECTIONS = [DESCRIPTOR, LANES, PROFILE];
 // Phase 14 adds persisted coupling switches and breakable rigid links.
-const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 3;
+const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 3, LEGACY_MATERIALS = 49;
 
 export type CheckpointRuntime = Record<string, unknown> & CommandState;
 export interface RestoredSimulation {
@@ -35,12 +36,14 @@ const omitted: Record<string, readonly string[]> = {
   Explosions: ['onMaterialChange'],
 };
 
-function policy(height: number): GraphPolicy {
+function policy(height: number, legacy = false): GraphPolicy {
   return {
     ignore: (kind, key) => omitted[kind]?.includes(key) ?? false,
     instantiate: tag => tag === 'RigidBody2D' ? new RigidBody2D() :
       tag === 'DepthGradient' ? new DepthGradient(1, { temperatureC: 0, oxygen: 0 }, height) : undefined,
     variableLane: (owner, key) => owner === 'StructureContactIndex' && key === 'head',
+    extendLane: (owner, key, length) =>
+      legacy && owner === 'ThermalEngine' && key === 'phaseChanges' && length === LEGACY_MATERIALS * 4,
   };
 }
 function check(ok: unknown, problem: string): asserts ok {
@@ -72,6 +75,7 @@ export async function saveCheckpoint(
     width, height, tick: sim.ticks, inputSequence: runtime.inputSequence ?? 0, materialVersion: MATERIAL_VERSION,
     sections: [
       { id: DESCRIPTOR, bytes: descriptor }, { id: LANES, bytes: data }, { id: PROFILE, bytes: config },
+      ...packFieldSections([]),
     ],
   });
 }
@@ -133,8 +137,10 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   const parsed = await decodeSnapshot(bytes, { materialVersion: MATERIAL_VERSION, requiredIds: SECTIONS });
   const { width, height, tick, inputSequence } = parsed;
   checkDimensions(width, height);
-  check(parsed.sections.length === SECTIONS.length, 'unexpected section');
-  const [description, lanes, config] = parsed.sections.map(section => section.bytes);
+  const [descriptor, data, header, ...fieldSections] = parsed.sections;
+  check(descriptor.id === DESCRIPTOR && data.id === LANES && header.id === PROFILE, 'unexpected base section');
+  check(readFieldSections(fieldSections).length === 0, 'unsupported field section');
+  const description = descriptor.bytes, lanes = data.bytes, config = header.bytes;
   check(config.length === 5 && config[0] === CHECKPOINT_VERSION &&
     config[4] <= 1 && config[1] <= config[4] && config[2] <= config[1] && config[3] <= 1, 'checkpoint profile');
   const sim = new SimulationEngine(width, height), structures = new GameStructures(sim);
@@ -144,7 +150,7 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   }
   if (config[3]) sim.thermal.configureClimate();
   const root: RestoredSimulation = { sim, structures, runtime: {} };
-  unpackGraph(description, lanes, root, policy(height));
+  unpackGraph(description, lanes, root, policy(height, fieldSections.length === 0));
   check(root.sim === sim && root.structures === structures &&
     sim.world.width === width && sim.world.height === height &&
     sim.world.size === width * height && sim.ticks === tick &&
@@ -152,7 +158,8 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   check(sim.frameEvents === sim.chemistry.events && sim.world.chunks === sim.dirty.chunks &&
     obj(structures).sim === sim && obj(structures).world === (config[4] ? sim.world : undefined) &&
     (!structures.support || obj(structures.support).w === sim.world), 'world linkage');
-  check(sim.world.mat.every(m => m < MATERIAL_COUNT), 'material id');
+  const materialLimit = fieldSections.length === 0 ? LEGACY_MATERIALS : MATERIAL_COUNT;
+  check(sim.world.mat.every(m => m < materialLimit), 'material id');
   check(profile(sim, structures).every((v, i) => v === config[i]), 'profile/state mismatch');
   sim.world.observations.validate(width, height);
   validateCommands(sim, root.runtime);
