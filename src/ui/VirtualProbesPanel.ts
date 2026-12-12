@@ -27,7 +27,7 @@ export const controlsMarkup = `
 <span id="probeHelp" class="probe-help" aria-live="polite">点探针点击放置；通量线与量热框拖拽两端。</span>`;
 
 export function deliverProbeFile(text:string,format:'json'|'csv',host:HTMLElement) {
-  const file = 'MiniNoita-lab-probes.' + format;
+  const file = 'Cinder-Axiom-lab-probes.' + format;
   let url: string | undefined;
   try {
     if (typeof URL.createObjectURL !== 'function') throw Error('blob URLs unavailable');

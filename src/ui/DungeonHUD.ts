@@ -46,6 +46,7 @@ export class DungeonHUD {
   private readonly home = this.console.parentElement!;
   private readonly anchor = this.console.nextElementSibling;
   private readonly mapCanvas = get<HTMLCanvasElement>('tacticalMap');
+  private readonly mapDock = get('tacticalMapDock');
   private readonly map = new TacticalMap(this.mapCanvas);
   private readonly sandboxBadge = document.createElement('span');
   private mapped: DungeonLab['tower'] = null;
@@ -74,9 +75,7 @@ export class DungeonHUD {
     this.sandboxBadge.id = 'runSandboxBadge';
     this.sandboxBadge.textContent = '[SANDBOXED]';
     this.sandboxBadge.hidden = true;
-    this.sandboxBadge.style.cssText =
-      'position:absolute;right:12px;top:108px;z-index:4;color:#ffd080;background:#241c26e8;padding:3px 6px;font:700 11px monospace;pointer-events:none';
-    this.mapCanvas.after(this.sandboxBadge);
+    this.mapDock.append(this.sandboxBadge);
     this.portal.onclick = enter;
     this.finish.onclick = finish;
     this.abyss.onclick = abyss;
@@ -87,7 +86,7 @@ export class DungeonHUD {
     this.replay.onclick = () => restart(this.lab.run.seed, true);
     get<HTMLButtonElement>('randomSeed').onclick = () => {
       const a = crypto.getRandomValues(new Uint32Array(1))[0];
-      this.seed.value = 'MN-' + a.toString(36).toUpperCase();
+      this.seed.value = 'CA-' + a.toString(36).toUpperCase();
       restart(this.readSeed());
     };
     this.seed.addEventListener('keydown', (e) => {
@@ -144,7 +143,7 @@ export class DungeonHUD {
   visible(active: boolean) {
     this.current = active;
     this.bar.hidden = !active;
-    this.mapCanvas.hidden = !active;
+    this.mapDock.hidden = !active;
     get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
     document.body.classList.toggle('dungeon-hide', active);
     if (!active) {
@@ -174,10 +173,12 @@ export class DungeonHUD {
       id = r.biomeId as BiomeId;
     if (this.lab.tower !== this.mapped) {
       this.mapped = this.lab.tower;
-      if (this.mapped) this.map.reset(this.mapped, this.lab.sim.world.width, this.lab.sim.world.height);
+      const world = this.lab.sim.world;
+      if (this.mapped) this.map.reset(this.mapped, world.width, world.height, world);
+      this.mapFrame = 0;
     }
-    this.mapCanvas.hidden = !this.mapped;
-    if (this.mapped && ++this.mapFrame % 3 === 0)
+    this.mapDock.hidden = !this.mapped;
+    if (this.mapped && this.mapFrame++ % 3 === 0)
       this.map.draw(this.lab.camera, this.lab.wizard.player.x + 3, this.lab.wizard.player.y + 6);
     const depth = r.floor > 4 ? 'ABYSS ' + r.floor : 'DEPTH ' + r.floor + '/4';
     const terms = mutations(r.mutatorIds);

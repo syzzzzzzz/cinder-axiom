@@ -18,7 +18,7 @@ import { RunKitPicker } from '../ui/RunKitPicker';
 import type { RunTelemetry } from './RunTelemetry';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
 import type { LandmarkId } from '../gameplay/Landmarks';
-const runHint = 'A/D 移动 · W 或空格喷气 · 左键施法 · 在传送门旁按 E / ↓';
+const runHint = '沿提灯向前探索；靠近可互动的物件时会显示提示。';
 /** Validates run plans and owns dungeon entry, portals, ambient light and debug jumps. */
 export function createRunMode(
   session: GameSession,

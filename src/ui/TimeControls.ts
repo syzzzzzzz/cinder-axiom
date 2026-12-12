@@ -2,6 +2,10 @@ import type { GameSession } from '../game/GameSession';
 import { TIME_SCALES } from '../game/TimeScale';
 import './TimeControls.css';
 
+export function showsTimeControls(session: GameSession) {
+  return !session.isMenu() && !session.deathShown && (session.mode === 'SANDBOX' || session.debugBar);
+}
+
 /** The rate controller stays inside the existing playhead. No separate simulation or animation loop. */
 export function bindTimeControls(session: GameSession, stepOnce: () => void, toggle: () => void) {
   const strip = document.createElement('span');

@@ -104,12 +104,14 @@ export class WizardLab {
       !this.paint && !p.dead && !p.stains.stunTicks && (this.casting || this.fireTap),
       combat ?? (this.target.hp > 0 ? this.target : undefined),
     );
+    if (!combat) p.recoverFromTerrain(sim);
     playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts);
     this.fireTap = false;
   }
-  light(field: LightField, showTarget = true) {
+  light(field: LightField, showTarget = true, firstDescent = false) {
     const p = this.player;
-    p.lantern(field);
+    if (firstDescent && !p.dead) field.point(p.x + 3, p.y + 5, 255, 196, 116, 95);
+    else p.lantern(field);
     const t = this.target;
     if (showTarget && t.hp > 0) field.emit(t.x + 3, t.y + 3, 37, 108, 150);
     this.wands.forEachGlow((x, y, r, g, b) => field.emit(x, y, r, g, b));

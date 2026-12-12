@@ -1,6 +1,7 @@
 import type { Enemy } from './EnemyBody';
 import type { EnemyKind } from './WorldGen';
 import { diamond, hitWhite, orbit, warningFraction, windup } from './SpriteSignals';
+import { reducedMotion } from '../ui/MotionPreference';
 
 type Canvas = CanvasRenderingContext2D;
 type Tones = readonly [string, string, string, string];
@@ -178,6 +179,14 @@ export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[]
     if (e.stains.brittleTicks && p !== white) diamond(c, -2, -2, 1, 3, '#63bdef', '#cafaff');
     c.restore();
     const warn = corpse ? 0 : warningFraction(e);
-    if (warn) windup(c, x, y, Math.ceil(Math.max(e.width, e.height) / 2) + 2, warn, tick, e.elite ? 14 : 0);
+    if (!warn) continue;
+    const r = Math.ceil(Math.max(e.width, e.height) / 2) + 2;
+    windup(c, x, y, r, warn, tick, e.elite ? 14 : 0);
+    // Ground-independent high-contrast release indicator; never use red hue alone.
+    const top = y - r - (e.elite ? 17 : 7);
+    c.fillStyle = '#200f1b'; c.fillRect(x - 8, top - 1, 16, 4);
+    c.fillStyle = '#ff855d'; c.fillRect(x - 7, top, 14, 2);
+    c.fillStyle = reducedMotion() || warn < .82 ? '#ffe7a8' : '#fffdeb';
+    c.fillRect(x - 7, top, Math.max(1, Math.ceil(14 * warn)), 2);
   }
 }

@@ -217,13 +217,13 @@ export class WizardHUD {
     say(
       this.target,
       target.hp > 0
-        ? '训练靶 ' +
+        ? '试炼靶 ' +
             Math.ceil(target.hp) +
             ' HP · 湿 ' +
             Math.round(target.wet) +
             '%' +
             (target.lastHit ? ' · ' + target.lastHit : '')
-        : '训练靶已击倒',
+        : '试炼靶已击倒',
     );
     say(
       this.message,

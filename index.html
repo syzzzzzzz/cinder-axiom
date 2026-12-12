@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0c101a"><link rel="icon" href="data:,"><title>MiniNoita · 像素沙盒</title><link rel="stylesheet" href="/src/ui/hub.css"></head>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#0c101a"><link rel="icon" href="data:,"><title>熔序 / Cinder Axiom · 炼金地牢</title><link rel="stylesheet" href="/src/ui/hub.css"></head>
 <body data-mode="MENU"><main class="shell">
-<header class="top"><div><div class="eyebrow"><span class="logo" aria-hidden="true">✦</span> 像素实验室 <span class="tag">炼金档案 · 第五卷</span></div><h1>MiniNoita<span>.</span></h1><p>探索地下遗迹，让材料与环境成为你的工具。</p></div>
+<header class="top"><div><div class="eyebrow"><span class="logo" aria-hidden="true">✦</span> 地下炼金 <span class="tag">炼金档案 · 第五卷</span></div><h1>熔序<span> / Cinder Axiom</span></h1><p>探索地下遗迹，让材料与环境成为你的工具。</p></div>
 <div class="metrics" aria-label="实时统计"><div><b id="fps">—</b><span>FPS</span></div><div><b id="active">0</b><span>活跃区块</span></div><div title="细胞模拟、热扩散、风场为每模拟步；渲染为每显示帧的 CPU 耗时"><b id="phaseTiming">—</b><span>模拟 / 热扩散 / 风场 / 渲染 · ms</span></div></div></header>
 <section class="lab" aria-label="像素沙盒">
-<nav class="playhead" id="playhead"><span><b>✦</b> MININOITA <small id="hubModeLabel"></small> <em id="hubTainted" hidden>[SANDBOXED]</em></span><span class="playhead-tools"><span id="playheadFps" class="playhead-fps" aria-label="实时帧率"></span><details class="mix-control" data-audio-controls="hud"><summary>混音</summary></details><button id="hubDrawerToggle" hidden>工具 · Tab</button> <button id="hubPause">暂停 · Esc</button></span></nav>
+<nav class="playhead" id="playhead"><span><b>✦</b> 熔序 / Cinder Axiom <small id="hubModeLabel"></small> <em id="hubTainted" hidden>[SANDBOXED]</em></span><span class="playhead-tools"><span id="playheadFps" class="playhead-fps" aria-label="实时帧率"></span><details class="mix-control" data-audio-controls="hud"><summary>混音</summary></details><button id="hubDrawerToggle" hidden>工具 · Tab</button> <button id="hubPause">暂停 · Esc</button></span></nav>
 <div class="deck"><span><i></i> 模拟画布</span><span id="state">运行中 · 480 × 270</span></div>
 <div class="experiment">
  <label for="preset">实验场</label>
- <select id="preset"><option value="9" selected>炼金物理谜题</option><option value="8">地下肉鸽探险</option><option value="7">法师训练洞穴</option><option value="6">地下洞穴</option><option value="5">爆破试验场</option><option value="0">自由沙盒</option><option value="1">水油分层</option><option value="2">岩浆与冷凝</option><option value="3">金属与水导电</option><option value="4">酸蚀试验</option><option value="10">隔墙导热实验</option><option value="11">风场绕流实验</option></select>
+ <select id="preset"><option value="9" selected>炼金物理谜题</option><option value="8">地下肉鸽探险</option><option value="7">法杖试炼洞穴</option><option value="6">地下洞穴</option><option value="5">爆破试验场</option><option value="0">自由沙盒</option><option value="1">水油分层</option><option value="2">岩浆与冷凝</option><option value="3">金属与水导电</option><option value="4">酸蚀试验</option><option value="10">隔墙导热实验</option><option value="11">风场绕流实验</option></select>
  <button id="runLab" class="primary">重置谜题</button><button id="extraLab" hidden>点燃油层</button>
  <span id="labHint">选择一关，暂停时放置材料，运行中也可以补画。</span>
 </div>
@@ -16,7 +16,7 @@
 <div id="dungeonBar" class="dungeon-bar">
  <strong id="floorLabel">第 1 层 · 坍塌矿道</strong>
  <span id="runTally">金币 0 · 击杀 0 · 环境击杀 0</span><button type="button" id="portalHint" hidden>进入圣山 · E / ↓</button>
- <label for="runMode">模式</label><select id="runMode"><option value="standard">标准 4 层</option><option value="abyss">直入无尽深渊</option></select><label for="runSeed">种子</label><input id="runSeed" value="MININOITA-5B" maxlength="48" autocomplete="off" spellcheck="false"><button id="randomSeed" type="button">随机种子</button>
+ <label for="runMode">模式</label><select id="runMode"><option value="standard">标准 4 层</option><option value="abyss">直入无尽深渊</option></select><label for="runSeed">种子</label><input id="runSeed" value="" maxlength="48" autocomplete="off" spellcheck="false"><button id="randomSeed" type="button">随机种子</button>
 </div>
 <div class="abyss-options" id="abyssOptions" hidden><label for="startingBiome">起始生态</label><select id="startingBiome"></select><fieldset id="startingMutators"><legend>起始异变（留空随机）</legend></fieldset></div>
 <div class="light-controls" aria-label="光影调试">
@@ -66,7 +66,7 @@
 </div></details>
 <section id="modeHub" aria-label="主菜单">
 <details class="mix-control menu-mix" data-audio-controls="menu"><summary>曲库与混音</summary></details>
-<div class="hub-heading"><div class="archive-mark">✦ &nbsp; THE ALCHEMIST’S ARCHIVE &nbsp; / &nbsp; VOL. V</div><h2>MiniNoita<span>.</span></h2><p>地下炼金档案 <span id="releaseVersion"></span></p></div>
+<div class="hub-heading"><div class="archive-mark">✦ &nbsp; THE ALCHEMIST’S ARCHIVE &nbsp; / &nbsp; VOL. V</div><h2>熔序<span>Cinder Axiom</span></h2><p>地下炼金档案 <span id="releaseVersion"></span></p></div>
 <div class="hub-console"><div class="hub-caption"><span>选择入口</span><span>FIELD DIRECTORY &nbsp; / &nbsp; 04</span></div>
 <div class="hub-cards" id="hubCards">
   <button data-page="run" aria-pressed="true"><small>Ⅰ / DESCENT</small><strong>地下探险</strong></button>
@@ -95,7 +95,11 @@
 <div id="hubTrials" hidden></div><div id="hubLabs" hidden></div><div id="hubRecommend"></div><button type="button" data-gpu-benchmark>一键运行 10 秒本机 GPU 认证</button></div></section>
 <canvas id="profilerHUD" width="660" height="248" aria-label="F1 帧性能：最近 120 个显示帧" hidden></canvas>
 <button id="gpuBenchF1" type="button" data-gpu-benchmark>10 秒本机 GPU 认证</button>
-<canvas id="tacticalMap" width="152" height="92" aria-label="已探索的三层小地图"></canvas>
+<figure id="tacticalMapDock" hidden>
+<canvas id="tacticalMap" width="152" height="92"
+  aria-label="探索地图：白色为当前位置，绿色为出口与补给，橙色为炼金密库；箭头仅指方向"></canvas>
+<figcaption aria-hidden="true"><span>◇ 你</span><span>◈ 出口 / 补给</span><span>◆ 密库</span></figcaption>
+</figure>
 <div class="wizard-hud" id="wizardHUD" aria-label="法师状态">
  <div class="stat"><span>生命</span><meter id="playerHp" min="0" max="100" value="100"></meter><output id="hpText">100</output></div>
  <div class="stat"><span>耐力</span><meter id="playerStamina" min="0" max="100" value="100"></meter><output id="staminaText">100</output></div>
@@ -110,7 +114,7 @@
  <div class="buttons"><button id="rerollReward" type="button">刷新奖励 · 4 金</button><button id="descendFloor" class="primary" type="button">继续下潜</button><button id="finishRun" class="primary" type="button" hidden>携核心凯旋通关</button><button id="enterAbyss" type="button" hidden>踏入无尽深渊</button><button id="replayRun" type="button" hidden>同种子重开</button></div>
  </div>
 </div>
-<div id="death" class="wizard-death" hidden><strong>训练结束</strong><span id="deathCause"></span><button type="button" id="respawn">重开训练</button></div>
+<div id="death" class="wizard-death" hidden><strong>探险结束</strong><span id="deathCause"></span><button type="button" id="respawn">重新下潜</button></div>
 </div>
 <div id="cfMobileMount"></div>
 <div class="puzzle-panel" id="puzzlePanel" aria-label="谜题控制">
@@ -168,7 +172,7 @@
   <h3>环境异变</h3><div id="hubLiveMutators"></div>
 </aside>
 <section id="hubDeath" class="hub-pause" role="dialog" aria-modal="true" aria-labelledby="hubDeathTitle" hidden>
-  <div><small>ARCHIVE / INCIDENT REPORT</small><h2 id="hubDeathTitle">炼金实验事故报告</h2>
+  <div><small>ARCHIVE / INCIDENT REPORT</small><h2 id="hubDeathTitle">本次探险结束</h2>
     <p id="hubDeathCause"></p><p id="hubDeathBiome"></p><p id="hubDeathStats"></p>
     <code id="hubDeathSeedText"></code><button id="hubDeathSeed">复制种子</button>
     <button id="hubDeathRetry">[Shift+R] 同种子复仇</button>
@@ -179,7 +183,7 @@
 </section>
 </main>
 <dialog id="gpuBenchDialog" aria-labelledby="gpuBenchTitle">
-<small>ENGINE LAB / LOCAL GPU</small><h2 id="gpuBenchTitle">MiniNoita 硬件基准成绩卡</h2>
+<small>ENGINE LAB / LOCAL GPU</small><h2 id="gpuBenchTitle">熔序 / Cinder Axiom 硬件基准成绩卡</h2>
 <p>短版采样约 10 秒；慢设备可能无法完成。请保持标签页可见。不会上传数据。</p>
 <div id="gpuBenchSurface"></div>
 <output id="gpuBenchStatus" role="status"></output>

@@ -1,11 +1,12 @@
 import { GamepadControls } from '../input/GamepadControls';
 import { mountKeyBindings } from '../input/KeyBindings';
+import { bindLessonKeys } from '../gameplay/DungeonLesson';
 import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { mountTouchControls } from '../input/TouchControls';
 import { adjacentTimeScale, cameraShortcut } from './TimeScale';
-import { bindTimeControls } from '../ui/TimeControls';
+import { bindTimeControls, showsTimeControls } from '../ui/TimeControls';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
 import type { GameAudio } from './GameAudio';
@@ -36,6 +37,8 @@ export function createInputController(
 ) {
   const touch = mountTouchControls(session, hud, actions, ui.canvas, resize);
   const bindings = mountKeyBindings();
+  bindLessonKeys(action => document.body.classList.contains('touch-enabled')
+    ? (action === 'fill' ? '药瓶' : '施法') : bindings.get(action).replace(/^Key/, ''));
   const pad = new GamepadControls(bindings, action => {
     const w = session.wizard.wands, d = session.dungeon;
     if (action === 'pause') return session.pausedByMenu ? actions.resumeGame() : actions.showPauseMenu();
@@ -300,6 +303,7 @@ export function createInputController(
     }
     if (
       e.code === 'Tab' &&
+      (session.debugBar || hud.hub.drawerOpen) &&
       !e.shiftKey &&
       session.isDungeon() &&
       !session.pausedByMenu &&
@@ -317,7 +321,7 @@ export function createInputController(
       }
     }
     if (session.isMenu() || session.pausedByMenu || session.benchmarkActive) return;
-    const cameraKey = cameraShortcut(e.code, e.repeat);
+    const cameraKey = showsTimeControls(session) ? cameraShortcut(e.code, e.repeat) : undefined;
     if (cameraKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
         (!editing || (e.target instanceof Element && e.target.id === 'timeScale'))) {
       e.preventDefault();

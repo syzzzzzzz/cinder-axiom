@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
             long now = SystemClock.elapsedRealtime();
             if (now < exitDeadline) { finish(); return; }
             exitDeadline = now + 2000;
-            Toast.makeText(this, "再按一次返回键退出 MiniNoita", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "再按一次返回键退出熔序", Toast.LENGTH_SHORT).show();
     }
 
     @Override protected void onPause() {

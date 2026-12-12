@@ -143,6 +143,7 @@ export function createModeRouter(
     session.debugBar = typeof show === 'boolean' ? show : !session.debugBar;
     hud.hub.setDebug(session.debugBar);
     if (!session.debugBar) {
+      if (session.isDungeon()) session.setTimeScale(1);
       ui.debug.checked = false;
       session.overlayDirty = true;
     }

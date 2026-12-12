@@ -1,5 +1,6 @@
 import { measurePacing,passesPacing,type Pacing } from './MapPacing';
 import { enemyStats } from './EnemyBody';
+import { exitLanding, spawnRunway } from './DungeonLandings';
 import type { EnemyKind } from './WorldGen';
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, LAVA, LIQUID, POWDER, PRISM_CRYSTAL, CRYSTAL, SOLID, SPARK,
@@ -15,7 +16,7 @@ export interface MapValidationInput {
   landmark?: Rect;
   biomeDevices?: readonly Device[];
   spawn: Point;
-  exit: Point;
+  exit: Point & Partial<Rect>;
   secret: Point;
   secretWall: Rect & { side: -1 | 1 };
   breaches: readonly Rect[];
@@ -29,6 +30,8 @@ export interface MapValidationReport {
   pacingValid?:boolean;
   criticalPathReachable: boolean;
   spawnSafe: boolean;
+  /** Omitted only for abstract point-based navigation fixtures. Live maps always supply a portal rectangle. */
+  landing?: { spawn: ReturnType<typeof spawnRunway>; exitStandable: boolean };
   secretRoomSealed: boolean;
   breachClearanceValid: boolean;
   entitiesUnstuck: boolean;
@@ -204,7 +207,11 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
   afterNav?:(positions:readonly Point[])=>void): MapValidationReport {
   const nav = new Navigator(w,d.oneWayPlatforms);
   nav.run(d.spawn);
-  let criticalPathReachable = nav.near(d.exit);
+  const portal = typeof d.exit.width === 'number' && typeof d.exit.height === 'number'
+    ? { ...d.exit, width: d.exit.width, height: d.exit.height } : undefined;
+  const entry = portal ? { x: portal.x + portal.width / 2, y: portal.y + portal.height - H / 2 } : d.exit;
+  const landing = portal ? { spawn: spawnRunway(w, d.spawn), exitStandable: exitLanding(w, portal) } : undefined;
+  let criticalPathReachable = nav.near(entry);
   let openNav = nav;
   const opened: Rect[] = [];
   for (const door of d.biomeDevices??[]) {
@@ -216,9 +223,9 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
   }
   if(opened.length) {
     openNav=new Navigator(w,d.oneWayPlatforms,opened); openNav.run(d.spawn);
-    criticalPathReachable ||= openNav.near(d.exit);
+    criticalPathReachable ||= openNav.near(entry);
   }
-  const spawnSafe = safe(w,d.spawn,d);
+  const spawnSafe = safe(w,d.spawn,d) && (landing?.spawn.valid ?? true);
   const wall = d.secretWall;
   let intact = wall.width === T && wall.height >= 4*T;
   for (let y = wall.y; y < wall.y+wall.height && intact; y++) for (let x = wall.x; x < wall.x+T; x++) {
@@ -269,8 +276,8 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
     ? measurePacing(w,d.grammar.route,d.landmark,d.biomeId==='CRYSTAL_HALL',secretRoomSealed) : undefined;
   const pacingValid=!pacing||passesPacing(pacing);
   const valid=pacingValid && criticalPathReachable && spawnSafe && secretRoomSealed &&
-    breachClearanceValid && entitiesUnstuck;
-  return { pacing,pacingValid,valid,
+    breachClearanceValid && entitiesUnstuck && (landing?.exitStandable ?? true);
+  return { pacing,pacingValid,valid,landing,
     criticalPathReachable,spawnSafe,secretRoomSealed,breachClearanceValid,entitiesUnstuck,
     reachableStances: nav.positions.length };
 }
@@ -278,8 +285,8 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
 export { binaryBiomeTiles, computeBiomeMorphometrics } from './BiomeMorphometrics';
 
 /** Sample the real actor's reachable landings before furnishing a new terminal threshold. */
-export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point){
+export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point,all = false){
   const nav=new Navigator(w,boards);
   nav.run(spawn);
-  return nav.near(target)?[]:nav.positions;
+  return !all && nav.near(target) ? [] : nav.positions;
 }

@@ -21,3 +21,15 @@
 .al-marginalia p{color:#70561f;font-style:italic}
 .al-inscription{white-space:pre-line}
 @media(max-width:480px){.al-columns{grid-template-columns:1fr;gap:.4rem}}
+/* Stage-anchored lower dock stays to the opposite side from the upper map and vitals. */
+#stage > .al-toast {
+  position: absolute; inset: auto auto .55rem 50%; transform: translateX(-50%);
+  z-index: 8; max-height: 29%; overflow: hidden; animation: none;
+  width: min(248px, 58%); padding: .34rem .55rem;
+}
+#stage > .al-toast span {
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  body.touch-enabled[data-mode=ROGUELIKE] #stage > .al-toast { bottom: min(18%, 59px); }
+}

@@ -1,9 +1,11 @@
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, ICE, SAND, SPARK, SOLID, POWDER, LIQUID, phase, WATER, WOOD, ignition } from '../core/materials';
+import { AIR, ICE, SAND, LIQUID, phase, WATER, ignition } from '../core/materials';
 import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
+import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose } from './PlayerCollision';
+export { pixelAABBBlocked, registerOneWayPlatforms } from './PlayerCollision';
 
 export interface PlayerInput {
   left: boolean;
@@ -12,42 +14,6 @@ export interface PlayerInput {
   touchAxis?: number;
   dive?: boolean;
 }
-const eps = 1e-6;
-type Platform = { x: number; y: number; width: number; height: number };
-// Sparse wood-only index; destroying a board immediately invalidates its collision.
-const platforms = new WeakMap<SimulationEngine['world'], Map<number, number>>();
-export function registerOneWayPlatforms(world: SimulationEngine['world'], rects: readonly Platform[]) {
-  const cells = new Map<number, number>();
-  for (const r of rects)
-    for (let y = r.y; y < r.y + r.height; y++)
-      for (let x = r.x; x < r.x + r.width; x++) cells.set(y * world.width + x, r.y);
-  platforms.set(world, cells);
-}
-export function pixelAABBBlocked(
-  s: SimulationEngine,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  previousBottom?: number,
-) {
-  const oneWay = platforms.get(s.world);
-  const r = Math.ceil(x + width - eps),
-    b = Math.ceil(y + height - eps);
-  if (x < -eps || y < -eps || r > s.world.width || b > s.world.height) return true;
-  for (let j = Math.floor(y + eps); j < b; j++)
-    for (let i = Math.floor(x + eps); i < r; i++) {
-      const idx = j * s.world.width + i,
-        m = s.world.mat[idx];
-      if (m === WOOD && previousBottom !== undefined && oneWay) {
-        const surface = oneWay.get(idx);
-        if (surface !== undefined && previousBottom > surface + eps) continue;
-      }
-      if (m !== AIR && m !== SPARK && (phase[m] === SOLID || phase[m] === POWDER)) return true;
-    }
-  return false;
-}
-
 export class Player {
   bloodPact = false;
   readonly width = 6;
@@ -64,6 +30,8 @@ export class Player {
   grounded = false;
   jetting = false;
   private dropping = false;
+  private safeX = 0;
+  private safeY = 0;
   private dashTicks = 0;
   private dashCooldown = 0;
   private dashDirection = 1;
@@ -137,8 +105,8 @@ export class Player {
     return this.invulnerable && this.immunity % 6 < 3;
   }
   reset(x: number, y: number) {
-    this.x = x;
-    this.y = y;
+    this.x = this.safeX = x;
+    this.y = this.safeY = y;
     this.vx = this.vy = this.stunTicks = this.immunity = this.ticks = 0;
     this.dashTicks = this.dashCooldown = this.kickCooldown = 0;
     this.plunge = this.dropping = false;
@@ -192,12 +160,29 @@ export class Player {
   private blocked(s: SimulationEngine, x: number, y: number) {
     return pixelAABBBlocked(s, x, y, this.width, this.height, this.dropping ? Infinity : this.y + this.height);
   }
+  /** Called before movement and after late terrain commits. Normal ticks do not run a search. */
+  recoverFromTerrain(s: SimulationEngine) {
+    if (this.dead) return false;
+    if (!this.blocked(s, this.x, this.y)) {
+      // Keep a recent standable anchor outside the few cells that can change in a single tick.
+      if (!Number.isFinite(this.safeX + this.safeY) ||
+          this.grounded && Math.abs(this.x - this.safeX) + Math.abs(this.y - this.safeY) >= 12) {
+        this.safeX = this.x; this.safeY = this.y;
+      }
+      return false;
+    }
+    const pose = recoverPlayerPose(s, this, this.safeX, this.safeY);
+    if ((pose.x - this.x) * this.vx < 0) this.vx = 0;
+    if ((pose.y - this.y) * this.vy < 0) this.vy = 0;
+    if (pose.y < this.y) this.fallDistance = 0;
+    this.x = pose.x; this.y = pose.y;
+    this.grounded = this.blocked(s, this.x, this.y + 0.16);
+    return true;
+  }
   // Move only loose sand in contact with the body, preserving every grain and its cell state.
   private clearSand(s: SimulationEngine, x: number, y: number, dir: number) {
-    const l = Math.floor(x + eps),
-      r = Math.ceil(x + this.width - eps),
-      t = Math.max(0, Math.floor(y + eps)),
-      b = Math.min(s.world.height, Math.ceil(y + this.height - eps));
+    const l = Math.floor(x), r = lastTouchedPixel(x, this.width) + 1;
+    const t = Math.max(0, Math.floor(y)), b = Math.min(s.world.height, lastTouchedPixel(y, this.height) + 1);
     for (let j = t; j < b; j++)
       for (let i = Math.max(0, l); i < Math.min(s.world.width, r); i++) {
         const k = j * s.world.width + i;
@@ -243,6 +228,7 @@ export class Player {
     const dir = this.stunTicks ? 0 : (Number(input.right) - Number(input.left)) || input.touchAxis || 0;
     if (dir) this.facing = Math.sign(dir);
     this.clearSand(s, this.x, this.y, this.facing);
+    this.recoverFromTerrain(s);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
     let water = 0, liquid = 0;
@@ -258,7 +244,7 @@ export class Player {
     if (this.jetting) {
       this.stamina -= 1;
       const px = Math.floor(this.x + this.width / 2),
-        py = Math.ceil(this.y + this.height - eps);
+        py = lastTouchedPixel(this.y, this.height) + 1;
       if (py < s.world.height && px >= 0 && px < s.world.width) {
         s.airflow.wake(px, py, -this.vx * 0.22, 1.2);
         if (this.ticks % 2 === 1)
@@ -319,7 +305,9 @@ export class Player {
       const ny = this.y + (this.vy ? dy / n : 0);
       if (!this.blocked(s, this.x, ny)) this.y = ny;
       else if (this.vy) {
-        const snapped = this.vy > 0 ? Math.floor(ny + this.height) - this.height : Math.ceil(ny);
+        const snapped = this.vy > 0
+          ? lastTouchedPixel(ny, this.height) - this.height
+          : Math.floor(ny) + 1;
         if (!this.blocked(s, this.x, snapped)) this.y = snapped;
         if (this.plunge && this.vy > 0) {
           this.plunge = false;

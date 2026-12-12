@@ -14,7 +14,7 @@ export function mountTelemetrySettings(client: TelemetryClient, host: HTMLElemen
   btn.type = 'button'; btn.textContent = '导出本地统计 JSON';
   btn.onclick = () => {
     const url = URL.createObjectURL(new Blob([client.exportJSON()], { type: 'application/json' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'MiniNoita-local-stats.json'; a.click();
+    const a = document.createElement('a'); a.href = url; a.download = 'Cinder-Axiom-local-stats.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const status = document.createElement('p');

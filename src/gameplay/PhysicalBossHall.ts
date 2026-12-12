@@ -4,6 +4,7 @@ import type { TowerLayout } from './TowerGen';
 import { paintDungeonBackdrop, brushes, ink } from './DungeonBackdrop';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import { registerOneWayPlatforms } from './Player';
+import { assertBossLandings } from './DungeonLandings';
 
 export const nodeX = [644, 800, 956], nodeY = 704;
 export const poolX = 776, poolY = 764;
@@ -73,6 +74,7 @@ export function generatePhysicalBossHall(s: SimulationEngine, seed: string, dept
   }
   poolFixture(s);
   paintDungeonMasonry(w, t.biomeId);
+  assertBossLandings(w, t.spawn, Object.values(portals));
   registerOneWayPlatforms(w, t.oneWayPlatforms);
   s.dirty.curr.rect(0, 0, 1599, 959);
   return t;

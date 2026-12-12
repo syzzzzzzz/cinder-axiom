@@ -30,7 +30,8 @@ import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
 import type { LandmarkId } from './Landmarks';
 import { DungeonCombat } from './DungeonCombat';
-export const DEFAULT_DUNGEON_SEED = 'MININOITA-5B';
+import { drawDungeonFeedback, noteDungeonGold, resetDungeonFeedback, stepDungeonFeedback } from './DungeonFeedback';
+export const DEFAULT_DUNGEON_SEED = 'CINDER-AXIOM-01';
 type StartOptions = { large: true; direct?: boolean; biomeId?: string; mutatorIds?: readonly string[] };
 export class DungeonLab {
   onScrollPicked?: (id: string) => void;
@@ -67,7 +68,6 @@ export class DungeonLab {
   private fixtures!: DungeonFixtures;
   effects: ReturnType<typeof applyMutators> | null = null;
   private readonly opened = new Set<number>();
-  private recentChest = 0;
   constructor(
     readonly sim: SimulationEngine,
     readonly wizard: WizardLab,
@@ -181,7 +181,7 @@ export class DungeonLab {
     );
     this.bindCombatNotifications();
     this.countedKills = this.countedEnv = this.countedGold = this.picked = 0;
-    this.opened.clear(); this.recentChest = 0;
+    this.opened.clear();
     this.wizard.stop(); this.wizard.paint = false;
     const f = test && !this.tower?.macro && !this.tower?.grammar ? this.tower?.testSpot : undefined;
     const spawn = f ?? this.layout.spawn;
@@ -192,6 +192,7 @@ export class DungeonLab {
     p.rogueFairness = true;
     p.floodGates = this.tower?.weakPoints ?? [];
     if (keepHealth) { p.hp = health; p.cursedVulnerable = curse; }
+    resetDungeonFeedback(this); stepDungeonFeedback(this, 0);
     this.wizard.wands.restock();
     this.camera.snap(this.sim.world, p.x + p.width / 2, p.y + p.height / 2); this.updateWindow();
   }
@@ -266,8 +267,7 @@ export class DungeonLab {
   step() {
     if (this.run.state !== 'playing') return;
     this.run.tick();
-    const p = this.wizard.player, burning = p.stains.burning > 0,
-      corroded = p.stains.corroded > 0;
+    const p = this.wizard.player;
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
     this.wizard.step(this.sim, this.boss ? [...targets,...this.boss.targets] : targets);
@@ -278,8 +278,6 @@ export class DungeonLab {
       machines.step(actors);
       this.chainKills += machines.chainKills - prior;
     }
-    if (!burning && p.stains.burning > 0) this.juice.notify('BURNING!', p.x + 3, p.y);
-    if (!corroded && p.stains.corroded > 0) this.juice.notify('CORRODED!', p.x + 3, p.y);
     this.enemies.step(this.sim, p, this.camera, this.run.biomeId);
     this.backdraftKills += this.enemies.backdraftKills - this.trackedBackdraft;
     this.trackedBackdraft = this.enemies.backdraftKills;
@@ -292,7 +290,7 @@ export class DungeonLab {
       this.camera.y,
       this.run.mutatorIds.includes('PERPETUAL_DARKNESS'),
     );
-    if (this.recentChest > 0) this.recentChest--;
+    p.recoverFromTerrain(this.sim);
     const k = this.enemies.kills - this.countedKills,
       env = this.enemies.envKills - this.countedEnv,
       g = this.enemies.gold - this.countedGold;
@@ -304,6 +302,7 @@ export class DungeonLab {
       this.picked += g;
       if (this.run.perks.lifesteal && env && !p.dead) p.hp = Math.min(100, p.hp + 4 * env);
     }
+    stepDungeonFeedback(this, g);
     this.discoveries.observe(this.sim.world,p,this.tower);
     if (p.dead) {
       this.wizard.stop();
@@ -359,9 +358,9 @@ export class DungeonLab {
           this.onAudioCue?.('chest',this.wizard.player.x,this.wizard.player.y);
         });
       }
-      if (this.gear.nearby || VaultScene.nearby(this)) return VaultScene.collect(this);
+      if (VaultScene.nearby(this)) return VaultScene.collect(this);
       const index = this.chestNearby;
-      if (index < 0) return false;
+      if (index < 0) return this.gear.nearby ? VaultScene.collect(this) : false;
       this.opened.add(index);
       const chest = this.tower?.chests[index];
       this.onAudioCue?.('chest',chest?.x ?? this.wizard.player.x,chest?.y ?? this.wizard.player.y);
@@ -369,9 +368,9 @@ export class DungeonLab {
       const room = tower?.grammar?.secretRoom ?? (tower?.macro ? tower.rooms[tower.macro.secret] : undefined);
       if (room && chest && chest.x >= room.x && chest.y >= room.y &&
         chest.x < room.x + room.width && chest.y < room.y + room.height) this.gear.treasure(chest.x,chest.y);
-      this.run.addLoot(8 + this.run.floor * 2, 0, 0);
+      const reward = 8 + this.run.floor * 2;
+      this.run.addLoot(reward, 0, 0); noteDungeonGold(this, reward);
       this.picked++;
-      this.recentChest = 95;
       return true;
     }
     this.wizard.stop();
@@ -381,7 +380,8 @@ export class DungeonLab {
     return which === 'victory' ? this.finishStandard() : which === 'abyss' ? this.enterAbyss() : true;
   }
   light(field: LightField) {
-    this.wizard.light(field, false);
+    const firstLight = this.run.floor === 1 && !this.run.mutatorIds.includes('PERPETUAL_DARKNESS');
+    this.wizard.light(field, false, firstLight);
     if(this.tower?.plaque)field.emit(this.tower.plaque.x,this.tower.plaque.y,45,26,9);
     this.contraptions?.light(field);
     this.biomeContraptions?.light(field);
@@ -400,11 +400,9 @@ export class DungeonLab {
     });
   }
   get ambient() {
-    return this.run.mutatorIds.includes('PERPETUAL_DARKNESS')
-      ? 0.04
-      : this.tower
-        ? BIOMES[this.tower.biomeId].ambient
-        : 0.29;
+    if (this.run.mutatorIds.includes('PERPETUAL_DARKNESS')) return .04;
+    const base = this.tower ? BIOMES[this.tower.biomeId].ambient : .29;
+    return this.run.floor === 1 ? Math.max(.31, base + .035) : base;
   }
   release() {
     this.wizard.player.rogueFairness = false;
@@ -421,7 +419,7 @@ export class DungeonLab {
     this.boss = undefined; this.cursed = this.challenge = undefined;
     this.tower = null; this.opened.clear(); this.juice.reset();
     this.enemies.reset([]); this.fixtures = undefined!;
-    this.layout = undefined!;
+    this.layout = undefined!; resetDungeonFeedback(this);
   }
   accidentReport() { return dungeonAccidentReport(this); }
   draw(c: CanvasRenderingContext2D, aim: boolean, t: number, ox = this.camera.x, oy = this.camera.y) {
@@ -441,8 +439,9 @@ export class DungeonLab {
       this.boss.draw(c);
       if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t);
     } else drawDungeonExit(c,this.layout.exit,this.run.floor,t);
-    drawDungeonPrompt(this,c,ox,oy,this.recentChest > 0);
+    drawDungeonPrompt(this,c,ox,oy);
     this.juice.draw(c, ox, oy, this.camera.width, this.camera.height);
+    drawDungeonFeedback(this,c,ox,oy);
     const pulse = this.wizard.player.heartbeat;
     if (pulse > 0) this.juice.heartbeat(c, ox, oy, this.camera.width, this.camera.height, pulse);
     c.restore();

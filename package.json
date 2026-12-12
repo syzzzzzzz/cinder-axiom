@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && node scripts/phase14-fields-build.mjs",
     "preview": "vite preview",
     "test": "tsc -p tsconfig.test.json && node tests/setup.cjs && node --test",
+    "verify:first-hour": "node scripts/verify-first-hour.mjs",
     "verify:puzzles": "tsc -p tsconfig.test.json && node tests/setup.cjs && node scripts/verify-puzzles.cjs",
     "check:hygiene": "node scripts/lint-hygiene.cjs",
     "verify": "node scripts/verify.mjs",

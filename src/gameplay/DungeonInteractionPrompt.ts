@@ -6,18 +6,15 @@ import { deathEpitaph } from '../lore/DeathEpitaph';
 import { drawDungeonVault } from './DungeonVaultPlacement';
 export { VaultScene } from './DungeonVaultPlacement';
 
-export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox: number, oy: number,
-  recentlyOpened: boolean) {
+export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox: number, oy: number) {
     drawDungeonVault(d,c);
-    if (!d.boss && (d.overExit || d.chestNearby >= 0 || recentlyOpened)) {
+    if (!d.boss && (d.overExit || d.chestNearby >= 0)) {
       const p = d.wizard.player,
         l = d.overExit
           ? d.run.floor === 4
             ? '[E / ↓] 拾取炼金核心'
             : '[E / ↓] 进入圣山'
-          : recentlyOpened
-            ? '发现散落金币'
-            : '[E / ↓] 打开宝箱',
+          : '[E / ↓] 打开宝箱',
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),
         py = Math.max(oy + 15, p.y - 9);
       c.font = '8px system-ui';

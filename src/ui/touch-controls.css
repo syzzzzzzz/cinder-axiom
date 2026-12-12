@@ -67,9 +67,9 @@ body:not(.touch-enabled) #touch-controls, #touch-controls[data-mode=off],
   }
   #touch-orientation button { border: 0; border-radius: 50%; background: transparent; pointer-events: auto; }
 }
-.touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMap {
+.touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock {
   top: calc(50px + env(safe-area-inset-top, 0px)); right: 6px;
-  width: min(16vw, 112px); height: auto; aspect-ratio: 152/92;
+  width: clamp(100px, 16vw, 112px);
 }
 .touch-enabled:has(#touch-controls[data-mode=play]) #playhead { visibility: hidden; }
 .touch-enabled:has(#touch-controls[data-mode=tools]) #playhead .playhead-tools { margin-right: 160px; }
@@ -158,7 +158,7 @@ body:has(.touch-designer[open]) { overflow: hidden; }
     position: absolute; top: calc(24dvh - 28px); inset-inline: 0; height: 28px;
     font-size: .66rem; overflow: hidden;
   }
-  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMap { top: 5px; }
+  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock { top: 5px; }
 }
 #touch-tool-drawer {
   position: fixed; z-index: 21; left: max(6px, env(safe-area-inset-left));

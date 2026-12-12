@@ -17,3 +17,34 @@ test('tactical map fog persists after leaving a room and clears on floor change'
  a.ok(seen.some(c=>c[0]==='#a4ffcc'));a.ok(seen.some(c=>c[0]==='#edd38a'));
  t.reset(layout,1600,960);a.equal(t.isExplored(1510,900),false);
 });
+
+test('live map raster reveals real walls/corridors and refreshes broken terrain without revealing fog',()=>{
+ const {AIR,STONE}=require('../.test-build/core/materials');
+ const rasters=[], goals=[], stamps=[];
+ const fake=()=>({
+   width:16,height:16,
+   getContext(){return {
+     fillRect(...area){stamps.push([this.fillStyle,...area]);},drawImage(){},
+     setLineDash(){},clip(){},beginPath(){},rect(){},save(){},restore(){},strokeRect(){},moveTo(){},lineTo(){},
+     stroke(){goals.push(this.strokeStyle);},
+     createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
+     putImageData(image){rasters.push(new Uint8ClampedArray(image.data));},
+   };},
+   ownerDocument:{createElement:()=>fake()},
+ });
+ const map=new TacticalMap(fake());
+ const w=64, mat=new Uint8Array(w*w).fill(STONE);
+ for(let y=0;y<17;y++) for(let x=0;x<17;x++) mat[y*w+x]=AIR;
+ map.reset({rooms:[],pools:[],weakPoints:[],exit:{x:57,y:50},vault:{target:{x:35,y:30}}},w,w,{mat});
+ map.draw({x:0,y:0,width:20,height:20},8,8);
+ const px=(x,y)=>[...rasters.at(-1).slice((y*16+x)*4,(y*16+x)*4+4)];
+ a.deepEqual(px(1,1),[160,183,190,255]); // passable
+ a.deepEqual(px(6,6),[39,47,64,255]); // solid including its edge
+ a.deepEqual(px(13,13),[12,17,29,255]); // unknown: no material information
+ a.ok(goals.includes('#a4ffcc')&&goals.includes('#ffb873')); // bearings only
+ a.ok(!stamps.some(r=>r[0]==='#a4ffcc'||r[0]==='#ffb873'));
+ for(let y=24;y<28;y++) for(let x=24;x<28;x++) mat[y*w+x]=AIR;
+ for(let i=0;i<5;i++) map.draw({x:0,y:0,width:20,height:20},8,8);
+ a.deepEqual(px(6,6),[160,183,190,255]); // runtime destruction appears
+ a.deepEqual(px(13,13),[12,17,29,255]);
+});

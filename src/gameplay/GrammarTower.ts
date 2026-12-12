@@ -12,10 +12,11 @@ import { decorateDungeon,paintDungeonBackdrop } from './DungeonDecor';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import { decorateLandmark } from './LandmarkScenography';
 import { appendCanopyLamps } from './CanopyLamps';
-import { pixelAABBBlocked, registerOneWayPlatforms } from './Player';
+import { registerOneWayPlatforms } from './Player';
 import { lineBranch, installBlueprint, reachableRoom, inRoom, type InstalledRoom } from './GrammarBlueprints';
 import { binaryBiomeTiles,computeBiomeMorphometrics,validateDungeonMap,type MapValidationInput } from './MapValidator';
 import { finishTerminalWalk,groundExit } from './TerminalWalk';
+import { buildSpawnRunway } from './DungeonLandings';
 type Point={x:number;y:number};
 type Draft=TowerLayout & MapValidationInput & {tileGrid:string[][];secret:Point;blueprintIds:string[];
   blueprintPlacement?:InstalledRoom;blueprintFallback?:string};
@@ -99,6 +100,7 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
   if(placed?.id==='BACKDRAFT_TRAP_A')rect((placed.x+9)*16,(placed.y+9)*16,96,4,M.WOOD);
   out.pools=materializeNaturalFluids(w,g,biome,surge,out.weakPoints,seed,true);
   w.lockOuterShell(32,48);
+  const runway = buildSpawnRunway(w, spawn, (g.spawn.y + 1) * 16);
   if(out.chests.length){
     branchRoom.x=out.chests[0].x-10;branchRoom.y=out.chests[0].y-10;
   }
@@ -107,7 +109,9 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
     s.chamber,s.wall,...out.entities,...out.chests,...g.devices,out.exit,
     {x:spawn.x-100,y:spawn.y-100,width:200,height:200},...out.weakPoints.map(v=>({...v,height:88}))];
   const landingWalk=finishTerminalWalk(w,out,s);
-  avoid.push(...landingWalk);
+  avoid.push(runway, ...landingWalk);
+  const apron = groundExit(w,out);
+  if (apron) avoid.push(apron);
   if(art){
     for(const mob of out.enemies){
       const [width,height]=enemyStats[mob.kind],extra=mob.elite?2:0;
@@ -141,14 +145,6 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
   for(let x=1;x<=38;x++)w.bgColorRGBA[(s.wall.y+18+(x>21?4:0))*1600+s.wall.x-x]=0xff335776;
   groundExit(w,out);
   registerOneWayPlatforms(w,out.oneWayPlatforms);
-  // A grammar marker is a tile centre; Player.reset expects the top left of a 6×12 body.
-  // Correct only overlapping spawns, without clearing a single terrain/material pixel.
-  if (pixelAABBBlocked(sim, spawn.x, spawn.y, 6, 12)) {
-    for (let up = 1; up <= 16; up++) {
-      if (pixelAABBBlocked(sim, spawn.x, spawn.y - up, 6, 12)) continue;
-      spawn.y -= up; break;
-    }
-  }
   sim.dirty.curr.rect(0,0,1599,959);sim.changed=true;
   if(placed){
     let accessible=false;
