@@ -8,7 +8,12 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--enable-unsafe-swiftshader'],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+
+  const dims = process.env.CONTINUE_VIEWPORT?.split('x').map(Number), mobile = !!dims;
+  const [width, height] = dims ?? [1280, 900];
+  assert.ok(Number.isInteger(width) && Number.isInteger(height) && width >= 325 && height >= 350);
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile,
+    deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
@@ -37,7 +42,18 @@ try {
       gold: d.run.gold, program: d.wizard.wands.slots[0].program,
       rigid: d.sim.explosions.rigid?.bodies.map(b => [b.id, b.n, b.x, b.y, b.vx, b.vy]) };
   });
-  await page.keyboard.press('Escape');
+  async function mobileTap(locator) {
+    await locator.waitFor({ state:'visible', timeout:15000 });
+    await locator.scrollIntoViewIfNeeded();
+    const b = await locator.boundingBox();
+    assert.ok(b && b.width > 0 && b.height > 0);
+    await page.touchscreen.tap(b.x + b.width/2, b.y + b.height/2);
+  }
+  if (mobile) {
+    const pause = page.locator('#hubPauseLayer');
+    if (!await pause.isVisible()) await mobileTap(page.locator('#touch-controls [data-touch-id="pause"]'));
+    await pause.waitFor({ state:'visible' });
+  } else await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
     const b = document.getElementById('hubContinue');
     return b && !b.hidden && b.textContent === '继续探险';
@@ -45,7 +61,7 @@ try {
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => !!window.__GAME_API__);
   const button = page.locator('#hubContinue');
-  await button.click({ timeout: 15000 }).catch(async e => {
+  await (mobile ? mobileTap(button) : button.click({ timeout: 15000 })).catch(async e => {
     const diagnostics = await page.evaluate(() => {
       const b = document.getElementById('hubContinue'), h = document.getElementById('modeHub');
       return { button: b?.outerHTML, hubVisible: !h?.hidden, saveStatus: document.getElementById('hubSaveStatus')?.textContent };
@@ -65,7 +81,7 @@ try {
   });
   assert.deepEqual(actual, expected);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ expected, actual, renderer: 'Chromium software', errors }));
+  console.log(JSON.stringify({ viewport: [width, height], mobile, expected, actual, renderer: 'Chromium software', errors }));
 } finally {
   await browser?.close();
   server.httpServer.close();

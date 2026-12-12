@@ -1,3 +1,4 @@
+import { reducedMotion } from '../ui/MotionPreference';
 import type { Enemy } from './EnemyBody';
 import type { EnemyKind } from './WorldGen';
 
@@ -10,6 +11,7 @@ const secondFrame = new WeakSet<object>();
 export function hitWhite(actor: object, health: number, recent = false) {
   const previous = hp.get(actor);
   if (previous !== health) hp.set(actor, health);
+  if (reducedMotion()) { secondFrame.delete(actor); return false; }
   if (previous === undefined ? recent : health < previous) {
     secondFrame.add(actor);
     return true;
@@ -44,7 +46,7 @@ export function windup(c: CanvasRenderingContext2D, x: number, y: number,
   const top = y - r - 8 * size - offset;
   for (let j = 0; j < 2; j++) {
     const pad = 1 - j;
-    c.fillStyle = !j ? '#23101f' : (tick & 4) ? '#ff693d' : '#fff893';
+    c.fillStyle = !j ? '#23101f' : (reducedMotion() || (tick & 4)) ? '#ff693d' : '#fff893';
     for (let i = 0; i < n; i++) {
       if (i % (n / 4) >= n / 4 - 2) continue;
       const a = tau * i / n + tick * .043;

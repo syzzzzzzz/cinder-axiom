@@ -237,3 +237,64 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
 - Final gate: 639/639 tests, no failures/skips, 8/8 puzzles,
   clean hygiene/typecheck/boundary/build. GameApp.ts remains 106 lines.
   No shader or external-media changes.
+
+## 16.4 · Accessible controls, explicit privacy, cross-layout E2E
+
+- Desktop: remappable and persisted input, safe reserved/duplicate keys,
+  releases on key-up/blur, analog Gamepad API, action edges and neutral
+  re-arm on unplug/visibility changes. Trusted browser key Q after remap
+  moved x=120→112.73; actual pointer casting raised 0→1 cast, and both
+  released. Accessibility toggles persist and synchronize between main
+  and pause menus. Reduced motion suppresses screen displacement, zoom,
+  strong white strobes and cosmetic hit-stop without hiding real windups.
+  Controller regression emulates standard Gamepad API, not a real pad.
+- Both 844×390 and 390×844 actual Chromium touch: 14/14 play controls
+  fully on-screen, individually hittable and no bounding-box overlap.
+  Three concurrent pointers moved x=1036→1043.75, flew y=500→491.36
+  and fired one cast. Real roll, dive/landing, kick and active plaque
+  read/archival passed. Real pause/resume, dungeon sandbox paint and
+  return, 113 free-sandbox deposited pixels and 2.162× pinch without
+  accidental strokes. Three lost pointer captures and real touch cancel
+  clear held state. Simulated native-pause bridge cleared controls; a
+  physical Android OS app switch remains unverified.
+- All three desktop/landscape/portrait browser reloads used the actual
+  Continue control (desktop click or touch). The same 1600×960 run came
+  back at tick 2, 69 HP, 43 gold, identical program and flying body
+  id 1 (30 px) with exact pose/velocity. Zero page errors. The test seeds
+  a known save fixture but does not bypass the router, IndexedDB, or
+  player action to resume it.
+- Privacy on a fresh HTTP profile: **0** capability HEAD/POST requests
+  by default. Opt-in/revoke before discovery scheduling: 0 stale
+  requests. Held capability discovery aborted; 0 queued POST deliveries
+  from that attempt. Two explicitly opted-in POST attempts also aborted
+  on revoke; all endpoints intercepted locally, no external dataset.
+  Reloaded exported journal: 0 events. See
+  [privacy evidence](phase16-telemetry.json).
+- All desktop/mobile data, exact fixture trajectories and limits are in
+  [cross-layout evidence](phase-16-e2e.json). Chromium renders via
+  SwiftShader; this is not an Android or Windows hardware claim.
+- [Naming and license checklist](../docs/BRAND-AND-LICENSE-CHECKLIST.md)
+  inventories 66 dependency records and documents package/signature/
+  offline-origin migration. No package/version, applicationId, asset,
+  deployed origin, or project license changed.
+- Final gate: **647/647 tests**, zero failures/skips, **8/8 puzzles**,
+  hygiene, TypeScript, zero-allowance boundary, production build, GLSL
+  integer-vector guard and four-tier 1px readback: every blocked sample
+  0, every open sample positive. GameApp.ts 106 lines. Zero new external
+  image/audio/font files since fa0f85e.
+
+## Closure · Revised Phase 14 through 16.4
+
+Phase 13 remains frozen at fa0f85e. The three committed delivery ranges:
+
+- 14.0–14.5: 3710f2a, 19fa24d, b43c0fe, 67ecff8, 072dd6d, 8c38542.
+- 15.1–15.3: 2567d2d, 2530f86, eb071eb.
+- 16.1–16.3: f5cbe43, 70d9855, caa3e93; 16.4 is this commit.
+
+See the [eight measured Phase 14 gates](PHASE-14-DELIVERY-LOG.md#phase-14-closure-eight-experiment-groups),
+[matching RC motion controls](phase16-motion-summary.json),
+[unfaded spatial PCM proof](phase-16-audio-audit.json), and
+[desktop and mobile E2E](phase-16-e2e.json). Build and software/browser
+validation are complete; product name and LICENSE remain for the owner.
+Windows D3D11 (2080 Ti / 4060), a physical gamepad and Android phone
+stay explicitly outside the hardware certification.

@@ -1,3 +1,5 @@
+import { GamepadControls } from '../input/GamepadControls';
+import { mountKeyBindings } from '../input/KeyBindings';
 import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
@@ -33,6 +35,19 @@ export function createInputController(
   captureProbe?: (x: number, y: number) => boolean,
 ) {
   const touch = mountTouchControls(session, hud, actions, ui.canvas, resize);
+  const bindings = mountKeyBindings();
+  const pad = new GamepadControls(bindings, action => {
+    const w = session.wizard.wands, d = session.dungeon;
+    if (action === 'pause') return session.pausedByMenu ? actions.resumeGame() : actions.showPauseMenu();
+    if (action === 'prev' || action === 'next') {
+      hud.wizardHUD.select((w.selected + w.slots.length + (action === 'prev' ? -1 : 1)) % w.slots.length);
+    } else if (session.isDungeon()) {
+      if (action === 'interact') {
+        if (!session.lore.key('KeyE', false)) actions.enterPortal();
+      } else if (action === 'roll') d.triggerDash();
+      else DungeonCombat.handle(d, action === 'kick' ? 'KeyF' : 'KeyX');
+    }
+  });
   let lx = 0,
     ly = 0,
     eraser = false,
@@ -194,7 +209,7 @@ export function createInputController(
     session.brush.pointer = -1;
     session.brush.hover = false;
     session.overlayDirty = true;
-    session.wizard.casting = false;
+    session.wizard.casting = pad.casting || bindings.down('cast');
   }
   ui.canvas.onpointerup = end;
   ui.canvas.onpointercancel = end;
@@ -207,6 +222,8 @@ export function createInputController(
   };
   ui.canvas.oncontextmenu = (e) => e.preventDefault();
   function stopInput() {
+    bindings.clear();
+    pad.clear(session.wizard, false);
     touch.reset();
     if (session.brush.pointer >= 0 && ui.canvas.hasPointerCapture(session.brush.pointer))
       ui.canvas.releasePointerCapture(session.brush.pointer);
@@ -237,7 +254,10 @@ export function createInputController(
     const editing =
       e.target instanceof HTMLElement &&
       (e.target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName));
-    if(!editing && !e.ctrlKey && !e.metaKey && !e.altKey && session.lore.key(e.code,e.repeat)){
+    const playing = session.isWizard() && !session.pausedByMenu && !session.pendingStarter &&
+      (!session.isDungeon() || session.dungeon.run.state === 'playing');
+    const code = playing ? bindings.resolve(e.code) : e.code;
+    if(!editing && !e.ctrlKey && !e.metaKey && !e.altKey && session.lore.key(code,e.repeat)){
       e.preventDefault();return;
     }
     if (e.code === 'KeyR' && !editing && !e.ctrlKey && !e.metaKey && !e.altKey &&
@@ -326,11 +346,11 @@ export function createInputController(
     }
     if (session.isWizard()) {
       if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused && !e.repeat &&
-        DungeonCombat.handle(session.dungeon, e.code)) {
+        DungeonCombat.handle(session.dungeon, code)) {
         e.preventDefault();
         return;
       }
-      if (session.isDungeon() && ['ShiftLeft', 'ShiftRight'].includes(e.code) && !e.repeat) {
+      if (session.isDungeon() && ['ShiftLeft', 'ShiftRight'].includes(code) && !e.repeat) {
         e.preventDefault();
         if (!hud.hub.drawerOpen) {
           if (session.paused) actions.toggle();
@@ -340,10 +360,10 @@ export function createInputController(
       }
       if (
         session.isDungeon() &&
-        (e.code === 'KeyE' || e.code === 'KeyS' || e.code === 'ArrowDown')
+        (code === 'KeyE' || code === 'KeyS' || code === 'ArrowDown')
       ) {
         if (session.dungeon.overExit || session.dungeon.chestNearby >= 0 || session.dungeon.nearContract ||
-            (e.code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
+            (code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
               supportsBossInteraction(session.dungeon)))) {
           e.preventDefault();
           actions.enterPortal();
@@ -354,21 +374,30 @@ export function createInputController(
         if (!e.repeat && e.key >= '1' && e.key <= '3') hud.wizardHUD.select(Number(e.key) - 1);
         return;
       }
-      const move = movement(e.code);
+      const move = movement(code);
       if (
         move &&
         !(
-          e.code === 'Space' &&
+          code === 'Space' &&
           e.target instanceof HTMLButtonElement &&
           e.target.matches(':focus-visible')
         )
       ) {
         e.preventDefault();
+        if (e.repeat) return;
+        bindings.press(e.code, move);
         session.wizard.input[move] = true;
         if (session.paused) actions.toggle();
         return;
       }
       if (e.repeat) return;
+      if (code === 'KeyC' && playing && !session.wizard.paint && !hud.hub.drawerOpen) {
+        e.preventDefault();
+        bindings.press(e.code, 'cast');
+        session.wizard.casting = session.wizard.fireTap = true;
+        if (session.paused) actions.toggle();
+        return;
+      }
       if (e.code === 'KeyR') {
         actions.loadLab();
         if (session.paused) actions.toggle();
@@ -391,10 +420,21 @@ export function createInputController(
     } else if (e.key >= '1' && e.key <= '5') ui.select(Number(e.key) - 1);
   });
   window.addEventListener('keyup', (e) => {
-    const move = movement(e.code);
-    if (move) session.wizard.input[move] = false;
+    const held = bindings.release(e.code);
+    if (held === 'cast') session.wizard.casting = pad.casting || session.brush.pointer >= 0;
+    else if (held) session.wizard.input[held] = held === 'thrust' && pad.thrust;
   });
-  window.addEventListener('blur', () => session.wizard.stop());
-
-  return { stopInput, frame: touch.frame };
+  window.addEventListener('blur', stopInput);
+  window.addEventListener('gamepaddisconnected', e =>
+    pad.clear(session.wizard,session.brush.pointer>=0,e.gamepad.index));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
+  function frame() {
+    touch.frame();
+    const enabled = !session.benchmarkActive && !session.isMenu() && !session.pendingStarter &&
+      !document.hidden && document.hasFocus() && !document.querySelector('dialog[open]');
+    const play = enabled && !session.paused && session.isWizard() && !session.wizard.paint &&
+      (!session.isDungeon() || (session.dungeon.run.state === 'playing' && !hud.hub.drawerOpen));
+    pad.poll(session.wizard, session.brush.pointer >= 0, play, enabled && session.pausedByMenu);
+  }
+  return { stopInput, frame };
 }

@@ -1,3 +1,4 @@
+import { reducedMotion } from '../ui/MotionPreference';
 import { sensoryOf } from './SensoryDirector';
 import type { GameSession } from './GameSession';
 import type { WebGLRenderer } from '../render/WebGLRenderer';
@@ -36,6 +37,6 @@ export class PresentationOptics {
     r.postShock[0] = (this.x - v.x) / v.width;
     r.postShock[1] = (this.y - v.y) / v.height;
     r.postShock[2] = (6 + age * 4) / v.height;
-    r.postShock[3] = age < 16 ? this.amplitude * (1 - age / 16) : 0;
+    r.postShock[3] = !reducedMotion() && age < 16 ? this.amplitude * (1 - age / 16) : 0;
   }
 }

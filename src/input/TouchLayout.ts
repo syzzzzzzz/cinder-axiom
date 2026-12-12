@@ -1,7 +1,7 @@
 export const TOUCH_LAYOUT_KEY = 'mininoita_touch_layout_v1';
 export const KEY_NAMES = {
   stick: '移动', cast: '施法', jump: '悬浮', interact: '互动', wand1: '杖一', wand2: '杖二',
-  wand3: '杖三', flask: '药瓶', dash: '闪避', erase: '橡皮',
+  wand3: '杖三', flask: '药瓶', dash: '翻滚', dive: '下砸', kick: '踢击', sandbox: '沙盒', erase: '橡皮',
   pause: '暂停', codex: '图鉴', inspect: '检视', drawer: '工具',
 };
 export type KeyId = keyof typeof KEY_NAMES;
@@ -70,6 +70,9 @@ export function geometry(id: KeyId, width: number, height: number, config: Touch
   const positions: Record<KeyId, [number, number]> = {
     stick: [size / 2 + 12, height - (portrait ? unit * 2.4 : unit * 1.6)],
     cast: [width - size / 2 - 12, height - unit * 2.0],
+    kick: [width - unit * 3.12, height - unit * 1.68],
+    dive: [width - unit * 3.12, height - unit * 2.83],
+    sandbox: [width - unit * 3.5, size / 2 + 4],
     jump: [width - size / 2 - 18, height - unit * .66],
     interact: [width - unit * 2.05, height - unit * 1.5],
     dash: [width - unit * 1.8, height - unit * 3.3], erase: [width - unit * 1.8, y0],

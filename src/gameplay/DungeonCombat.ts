@@ -1,3 +1,4 @@
+import { reducedMotion } from '../ui/MotionPreference';
 import { drawBattleMarks, markEnvironmentalKill, resetBattleMarks } from './BattleMarks';
 import { drawFirstLesson, placeFirstLesson } from './DungeonLesson';
 import type { DungeonLab } from './DungeonLab';
@@ -37,7 +38,7 @@ function bossWaves(d: DungeonLab, c: CanvasRenderingContext2D) {
   c.lineWidth = 1;
   for (let n = 0; n < j.bossWaves; n++) {
     const t = j.bossAge - n * 3, r = 8 + 10 * t;
-    c.globalAlpha = Math.max(0.12, .82 - t * .075);
+    c.globalAlpha = Math.max(0.12, .82 - t * .075) * (reducedMotion() ? .34 : 1);
     for (let k = 0; k < 3; k++) {
       c.strokeStyle = k === 0 ? '#a3edff' : k === 1 ? '#d7aeff' : '#ffc77a';
       c.beginPath();

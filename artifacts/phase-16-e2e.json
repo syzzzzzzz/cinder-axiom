@@ -1,0 +1,1019 @@
+{
+  "passed": true,
+  "renderer": "Chromium SwiftShader software",
+  "physicalAndroidVerified": false,
+  "realGamepadVerified": false,
+  "windowsD3D11Verified": false,
+  "desktop": {
+    "viewport": [
+      1280,
+      900
+    ],
+    "before": {
+      "x": 120,
+      "y": 212,
+      "ticks": 5,
+      "casts": 0,
+      "left": false,
+      "casting": false
+    },
+    "during": {
+      "x": 112.72785228488578,
+      "y": 212,
+      "ticks": 12,
+      "casts": 0,
+      "left": true,
+      "casting": false
+    },
+    "after": {
+      "x": 102.92491212966193,
+      "y": 212,
+      "ticks": 52,
+      "casts": 1,
+      "left": false,
+      "casting": false
+    },
+    "stored": {
+      "motion": "on",
+      "patterns": "1",
+      "bindings": "{\"left\":\"KeyQ\",\"right\":\"KeyD\",\"thrust\":\"KeyW\",\"interact\":\"KeyE\",\"cast\":\"KeyC\",\"roll\":\"ShiftLeft\",\"slam\":\"KeyX\",\"kick\":\"KeyF\",\"fill\":\"KeyG\",\"throw\":\"KeyT\",\"pour\":\"KeyV\"}"
+    },
+    "errors": [],
+    "renderer": "Chromium SwiftShader software"
+  },
+  "touch": {
+    "passed": true,
+    "seed": "GRAMMAR-BLIND-14",
+    "browser": "143.0.7499.4",
+    "landscape": {
+      "width": 844,
+      "height": 390,
+      "renderer": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "plaque": {
+        "x": 1048,
+        "y": 505,
+        "biome": "MINES"
+      },
+      "title": "勘探残牌 · 编号 014",
+      "controls": [
+        {
+          "id": "stick",
+          "x": 12,
+          "y": 273.59375,
+          "w": 76,
+          "h": 76,
+          "hit": true
+        },
+        {
+          "id": "cast",
+          "x": 768,
+          "y": 260,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "jump",
+          "x": 774,
+          "y": 331.65625,
+          "w": 52,
+          "h": 52,
+          "hit": true
+        },
+        {
+          "id": "interact",
+          "x": 721.546875,
+          "y": 294.5,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "wand1",
+          "x": 292.734375,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "wand2",
+          "x": 341.734375,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "flask",
+          "x": 439.734375,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "dash",
+          "x": 729.796875,
+          "y": 202.296875,
+          "w": 52,
+          "h": 52,
+          "hit": true
+        },
+        {
+          "id": "dive",
+          "x": 669.109375,
+          "y": 229.328125,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "kick",
+          "x": 669.109375,
+          "y": 285.671875,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "sandbox",
+          "x": 650.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 797.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 748.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "inspect",
+          "x": 699.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "tools": [
+        {
+          "id": "sandbox",
+          "x": 650.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "erase",
+          "x": 733.796875,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 797.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 748.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "before": {
+        "ticks": 4,
+        "x": 1036,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 0,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "kick": {
+        "ticks": 4,
+        "x": 1036,
+        "y": 500,
+        "roll": false,
+        "kick": true,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 0,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "active": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0.8632010943912449,
+        "thrust": true,
+        "jet": true,
+        "casting": true,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "released": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": true,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "dive": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": true,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "landed": {
+        "ticks": 14,
+        "x": 1045.3559327547782,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "roll": {
+        "ticks": 14,
+        "x": 1045.3559327547782,
+        "y": 500,
+        "roll": true,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "resume": {
+        "ticks": 23,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "painted": {
+        "ticks": 26,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "tools"
+      },
+      "backToPlay": true,
+      "losses": [
+        17,
+        15,
+        16
+      ],
+      "resumed": {
+        "ticks": 28,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "play"
+      },
+      "bridgePaused": {
+        "ticks": 28,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "off"
+      },
+      "freeTools": [
+        {
+          "id": "erase",
+          "x": 733.796875,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 797.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 748.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "drawer",
+          "x": 792,
+          "y": 339,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "deposited": 113,
+      "zoom": 2.1621621621621623
+    },
+    "portrait": {
+      "width": 390,
+      "height": 844,
+      "renderer": {
+        "unmaskedVendor": "Google Inc. (Google)",
+        "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardwareAccelerated": false
+      },
+      "plaque": {
+        "x": 1048,
+        "y": 505,
+        "biome": "MINES"
+      },
+      "title": "勘探残牌 · 编号 014",
+      "controls": [
+        {
+          "id": "stick",
+          "x": 12,
+          "y": 688.390625,
+          "w": 76,
+          "h": 76,
+          "hit": true
+        },
+        {
+          "id": "cast",
+          "x": 314,
+          "y": 714,
+          "w": 64,
+          "h": 64,
+          "hit": true
+        },
+        {
+          "id": "jump",
+          "x": 320,
+          "y": 785.65625,
+          "w": 52,
+          "h": 52,
+          "hit": true
+        },
+        {
+          "id": "interact",
+          "x": 267.546875,
+          "y": 748.5,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "wand1",
+          "x": 44.890625,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "wand2",
+          "x": 93.890625,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "flask",
+          "x": 191.890625,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "dash",
+          "x": 275.796875,
+          "y": 656.296875,
+          "w": 52,
+          "h": 52,
+          "hit": true
+        },
+        {
+          "id": "dive",
+          "x": 215.109375,
+          "y": 683.328125,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "kick",
+          "x": 215.109375,
+          "y": 739.671875,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "sandbox",
+          "x": 196.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 343.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 294.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "inspect",
+          "x": 245.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "tools": [
+        {
+          "id": "sandbox",
+          "x": 196.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "erase",
+          "x": 279.796875,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 343.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 294.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "before": {
+        "ticks": 4,
+        "x": 1036,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 0,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "kick": {
+        "ticks": 4,
+        "x": 1036,
+        "y": 500,
+        "roll": false,
+        "kick": true,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 0,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "active": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0.8632010943912449,
+        "thrust": true,
+        "jet": true,
+        "casting": true,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "released": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": true,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "dive": {
+        "ticks": 12,
+        "x": 1043.7464072217294,
+        "y": 491.3599999999998,
+        "roll": false,
+        "kick": false,
+        "dive": true,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": false,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "landed": {
+        "ticks": 14,
+        "x": 1045.3559327547782,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "roll": {
+        "ticks": 14,
+        "x": 1045.3559327547782,
+        "y": 500,
+        "roll": true,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "resume": {
+        "ticks": 23,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": false,
+        "controls": "play"
+      },
+      "painted": {
+        "ticks": 26,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "tools"
+      },
+      "backToPlay": true,
+      "losses": [
+        17,
+        15,
+        16
+      ],
+      "resumed": {
+        "ticks": 28,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "play"
+      },
+      "bridgePaused": {
+        "ticks": 28,
+        "x": 1058.8871827547785,
+        "y": 500,
+        "roll": false,
+        "kick": false,
+        "dive": false,
+        "axis": 0,
+        "thrust": false,
+        "jet": false,
+        "casting": false,
+        "casts": 1,
+        "tap": false,
+        "grounded": true,
+        "sandboxed": true,
+        "controls": "off"
+      },
+      "freeTools": [
+        {
+          "id": "erase",
+          "x": 279.796875,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "pause",
+          "x": 343.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "codex",
+          "x": 294.5,
+          "y": 4,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "id": "drawer",
+          "x": 338,
+          "y": 793,
+          "w": 44,
+          "h": 44,
+          "hit": true
+        }
+      ],
+      "deposited": 113,
+      "zoom": 2.1621621621621623
+    },
+    "errors": []
+  },
+  "continuations": [
+    {
+      "viewport": [
+        1280,
+        900
+      ],
+      "mobile": false,
+      "expected": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "actual": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "renderer": "Chromium software",
+      "errors": []
+    },
+    {
+      "viewport": [
+        844,
+        390
+      ],
+      "mobile": true,
+      "expected": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "actual": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "renderer": "Chromium software",
+      "errors": []
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "mobile": true,
+      "expected": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "actual": {
+        "tick": 2,
+        "seed": "PHASE15-BROWSER-COLD",
+        "width": 1600,
+        "hp": 69,
+        "gold": 43,
+        "program": [
+          "ON_TIMER",
+          "SPARK_BOLT",
+          "REVERSE",
+          "BRINE_ORB"
+        ],
+        "rigid": [
+          [
+            1,
+            30,
+            170.99999999999997,
+            157.94909999999993,
+            0,
+            0.2991
+          ]
+        ]
+      },
+      "renderer": "Chromium software",
+      "errors": []
+    }
+  ],
+  "telemetry": {
+    "freshRequests": 0,
+    "deferredRevokedRequests": 0,
+    "heldDiscoveryPosts": 0,
+    "interceptedHeads": 2,
+    "interceptedPosts": [
+      "run_start",
+      "run_abandoned"
+    ],
+    "abortErrors": [
+      "HEAD",
+      "POST",
+      "POST"
+    ],
+    "reloadedEvents": 0,
+    "errors": []
+  },
+  "lifecycleNote": "A synthetic Android pause event and actual touch cancellation were tested, not OS backgrounding."
+}

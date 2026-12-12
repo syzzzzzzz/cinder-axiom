@@ -1,0 +1,17 @@
+{
+  "freshRequests": 0,
+  "deferredRevokedRequests": 0,
+  "heldDiscoveryPosts": 0,
+  "interceptedHeads": 2,
+  "interceptedPosts": [
+    "run_start",
+    "run_abandoned"
+  ],
+  "abortErrors": [
+    "HEAD",
+    "POST",
+    "POST"
+  ],
+  "reloadedEvents": 0,
+  "errors": []
+}

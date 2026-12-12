@@ -1,3 +1,4 @@
+import { DungeonCombat } from '../gameplay/DungeonCombat';
 import type { GameHud } from '../game/GameHud';
 import type { GameSession } from '../game/GameSession';
 import type { RuntimeActions } from '../game/RuntimeActions';
@@ -74,10 +75,18 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (id === 'pause') actions.showPauseMenu();
     if (id === 'codex') document.querySelector<HTMLButtonElement>('[data-open-compendium]')?.click();
     if (id === 'inspect') document.querySelector<HTMLButtonElement>('[aria-controls="wandInspector"]')?.click();
-    if (id === 'dash') {
+    if (id === 'sandbox') {
+      if (s.isDungeon()) hud.hub.setDrawer(!hud.hub.drawerOpen);
+      else if (s.training) hud.wizardHUD.setPaint(!s.wizard.paint);
+    }
+    if (id === 'dash' || id === 'kick' || id === 'dive') {
       if (s.paused) actions.toggle();
       if (state.axis) s.wizard.player.facing = Math.sign(state.axis);
-      if (s.isDungeon()) s.dungeon.triggerDash(); else s.wizard.player.triggerDash();
+      if (id === 'dash') {
+        if (s.isDungeon()) s.dungeon.triggerDash(); else s.wizard.player.triggerDash();
+      } else if (s.isDungeon()) DungeonCombat.handle(s.dungeon, id === 'kick' ? 'KeyF' : 'KeyX');
+      else if (id === 'dive') s.wizard.player.triggerDive(s.sim);
+      else s.wizard.player.triggerKick(s.sim);
     }
     if (id === 'drawer') {
       keys.drawer.setAttribute('aria-expanded', String(document.body.classList.toggle('touch-tools-open')));
@@ -143,6 +152,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     }
     if (role === 'cast') {
       clearTimeout(castTimer);
+      if (e.type !== 'pointerup') s.wizard.fireTap = false;
       if (e.type === 'pointerup' && !liveCast && mode() === 'play') s.wizard.fireTap = true;
       liveCast = false;
     }
@@ -157,6 +167,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   for (const name of ['pointerup','pointercancel','lostpointercapture'] as const)
     window.addEventListener(name,end,true);
   window.addEventListener('blur', reset);
+  window.addEventListener('pagehide', reset);
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   window.addEventListener('mininoita:native-pause', () => {
     reset(); s.wizard.stop();
@@ -171,6 +182,13 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (m === 'off') return;
     const w = s.wizard;
     if (state.fingers.size) sync();
+    hide(keys.sandbox, !s.isWizard());
+    hide(keys.drawer, s.isDungeon());
+    const label = m === 'tools' ? '返回' : s.training ? '画笔' : '沙盒';
+    if (keys.sandbox.textContent !== label) {
+      keys.sandbox.textContent = label;
+      keys.sandbox.setAttribute('aria-label', label);
+    }
     hide(keys.interact, !nearInteraction(s)); hide(keys.flask, !s.isDungeon());
     hide(keys.wand3, w.wands.slots.length < 3); hide(keys.inspect, m !== 'play');
     if (m === 'play' && s.isDungeon()) {

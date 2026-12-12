@@ -4,10 +4,11 @@ export function mountTelemetrySettings(client: TelemetryClient, host: HTMLElemen
   const panel = document.createElement('details'), title = document.createElement('summary');
   title.textContent = '试玩统计与隐私设置';
   const text = document.createElement('p');
-  text.textContent = '仅保存最近 256 条游戏事件。支持统计的部署会上报匿名选择、死亡和跑分；不含姓名或地图种子。';
+  text.textContent = '默认关闭。开启后，本机保留最近 256 条事件，并向支持统计的本站发送匿名选择、死亡和跑分。' +
+    '不含姓名或地图种子。关闭后停止发送、清除本机记录，不能撤回已送达的数据。';
   const label = document.createElement('label'), input = document.createElement('input');
   input.type = 'checkbox'; input.checked = client.enabled;
-  label.append(input, ' 记录匿名试玩统计（关闭会清除本地记录）');
+  label.append(input, ' 允许记录并发送匿名试玩统计');
   input.addEventListener('change', () => client.setEnabled(input.checked));
   const btn = document.createElement('button');
   btn.type = 'button'; btn.textContent = '导出本地统计 JSON';
@@ -18,10 +19,13 @@ export function mountTelemetrySettings(client: TelemetryClient, host: HTMLElemen
   };
   const status = document.createElement('p');
   const sync = () => {
+    input.checked = client.enabled;
     status.textContent = !client.enabled ? '统计已关闭' :
+      client.transport === 'checking' ? '正在确认本站是否支持统计…' :
       client.transport === 'connected' ? '已连接本站匿名接收端' : '本地记录 · 未连接接收端';
   };
-  panel.addEventListener('toggle', sync); input.addEventListener('change', sync);
+  client.subscribe(sync);
+  panel.addEventListener('toggle', sync);
   panel.append(title, text, label, status, btn); host.append(panel); sync();
   return panel;
 }

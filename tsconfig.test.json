@@ -50,6 +50,8 @@
     "src/game/TimeScale.ts",
     "src/game/DungeonCheckpoint.ts",
     "src/game/SensoryDirector.ts",
+    "src/input/KeyBindings.ts",
+    "src/input/GamepadControls.ts",
     "src/render/Camera2D.ts",
     "src/puzzle/**/*.ts"
   ]

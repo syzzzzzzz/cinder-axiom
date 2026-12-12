@@ -88,6 +88,9 @@
 <div class="cf-menu-head"><strong>选择对照实验</strong><label>实验种子
 <input id="cfSeedInput" value="7B" maxlength="48" spellcheck="false" autocomplete="off"></label></div>
 <p>只改变一个因素，再用同种子从第 0 步重跑。</p><div id="cfMenuCases"></div></section>
+<details class="mix-control" id="visualPrefsMain"><summary>辅助显示</summary>
+<label><input type="checkbox" data-motion-pref> 减少晃动与闪白</label>
+<label><input type="checkbox" data-pattern-pref> 启用辅助材质纹样</label></details>
 <div id="hubTelemetry"></div>
 <div id="hubTrials" hidden></div><div id="hubLabs" hidden></div><div id="hubRecommend"></div><button type="button" data-gpu-benchmark>一键运行 10 秒本机 GPU 认证</button></div></section>
 <canvas id="profilerHUD" width="660" height="248" aria-label="F1 帧性能：最近 120 个显示帧" hidden></canvas>
@@ -149,7 +152,11 @@
 </section>
 <details class="abyss-dev" id="abyssDev"><summary>洞穴测试工具</summary><label for="jumpDepth">深度</label><input id="jumpDepth" type="number" min="1" max="999" value="6"><label for="jumpBiome">生态</label><select id="jumpBiome"></select><label for="jumpMutator">异变</label><select id="jumpMutator"></select><button id="jumpBtn" type="button">空降测试点</button><button id="testFireball" type="button">试射火球</button><output id="jumpStatus" role="status"></output></details>
 <footer><span id="controlHelp">空格 启动／暂停 · R 重置 · F1 验证／参考演示</span><span id="engine">WebGL2 / 固定 60 Hz</span></footer>
-<section class="hub-pause" id="hubPauseLayer" role="dialog" aria-modal="true" aria-labelledby="hubPauseTitle" hidden><div><small>FIELD NOTES / PAUSE</small><h2 id="hubPauseTitle">时间暂停</h2><button id="hubResume" class="primary">继续游玩</button><button id="hubRestart">重开当前关卡</button><label for="hubVolume">主音量 <output id="hubVolumeText"></output></label><input id="hubVolume" type="range" min="0" max="100" value="48"><section data-audio-controls="pause" aria-label="独立混音"></section><button id="hubHome">返回主菜单</button></div></section>
+<section class="hub-pause" id="hubPauseLayer" role="dialog" aria-modal="true" aria-labelledby="hubPauseTitle" hidden><div><small>FIELD NOTES / PAUSE</small><h2 id="hubPauseTitle">时间暂停</h2><button id="hubResume" class="primary">继续游玩</button><button id="hubRestart">重开当前关卡</button><label for="hubVolume">主音量 <output id="hubVolumeText"></output></label><input id="hubVolume" type="range" min="0" max="100" value="48"><section data-audio-controls="pause" aria-label="独立混音"></section>
+<details class="mix-control" id="visualPrefsPause">
+<summary>辅助显示</summary>
+<label><input type="checkbox" data-motion-pref> 减少晃动与闪白</label>
+<label><input type="checkbox" data-pattern-pref> 启用辅助材质纹样</label></details><button id="hubHome">返回主菜单</button></div></section>
 <aside id="hubDrawer" aria-label="上帝工具箱" hidden>
   <header><small>FIELD TOOLS / TAB</small><button id="hubDrawerClose" aria-label="收起工具箱">×</button></header>
   <h2>上帝工具箱</h2><p>选材质后拖画，选敌人后点按生成。</p>

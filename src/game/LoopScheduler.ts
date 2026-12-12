@@ -1,3 +1,4 @@
+import { reducedMotion } from '../ui/MotionPreference';
 import { createProfilerHUD } from '../ui/ProfilerHUD';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -48,7 +49,7 @@ export function createLoopScheduler(
   }
   function shouldStop() {
     return (
-      session.paused || document.hidden || (session.isDungeon() && session.dungeon.juice.hitStopped)
+      session.paused || document.hidden || (session.isDungeon() && !reducedMotion() && session.dungeon.juice.hitStopped)
     );
   }
   function frame(now: number) {
@@ -82,7 +83,7 @@ export function createLoopScheduler(
     }
     const rate = session.isMenu() ? 1 : session.timeScale;
     const bossAge = session.isDungeon() ? session.dungeon.enemies.deaths.bossAge : -1;
-    const effRate = rate * (juice?.deathScale ?? 1) * (bossAge >= 0 && bossAge < 9 ? 0.25 : 1);
+    const effRate = reducedMotion() ? rate : rate * (juice?.deathScale ?? 1) * (bossAge >= 0 && bossAge < 9 ? .25 : 1);
     clock.advance(snapDisplayDelta(delta, effRate), effRate, shouldStop, sampleTick);
     const drawStart = performance.now();
     view.render(now, delta, tickBefore, hud);

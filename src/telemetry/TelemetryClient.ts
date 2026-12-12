@@ -16,8 +16,9 @@ export interface Ports {
   uuid(): string;
   get(key: string): string | null;
   store(key: string, value: string): void;
-  discover(): Promise<boolean>;
-  post(event: Event): void;
+  remove(key: string): void;
+  discover(signal: AbortSignal): Promise<boolean>;
+  post(event: Event, signal: AbortSignal): void;
 }
 const pref = 'mininoita.telemetry.enabled';
 const journal = 'mininoita.telemetry.events.v1';
@@ -35,7 +36,15 @@ function family(s: string) {
   return 'other';
 }
 export class TelemetryClient {
-  enabled: boolean;
+  private consent = false;
+  get enabled() { return this.consent; }
+  private controller?: AbortController;
+  private readonly listeners = new Set<() => void>();
+  subscribe(fn: () => void) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  private sync() { for (const fn of this.listeners) fn(); }
   transport: 'local' | 'checking' | 'connected' = 'local';
   private records: Event[] = [];
   private queue: Event[] = [];
@@ -51,36 +60,60 @@ export class TelemetryClient {
   private playing = false;
   private visible = true;
   constructor(private p: Ports) {
-    this.enabled = p.get(pref) !== 'off';
+    // Missing/malformed and old implicit defaults are never consent.
+    this.consent = p.get(pref) === 'on';
+    if (!this.enabled) {
+      if (p.get(journal) !== null) p.remove(journal);
+      return;
+    }
     try {
       const rows = JSON.parse(p.get(journal) || '[]');
-      if (Array.isArray(rows) && this.enabled) this.records = rows.slice(-256);
+      if (Array.isArray(rows)) this.records = rows.slice(-256);
     } catch { /* Corrupt or disabled storage does not affect the game. */ }
-    if (this.enabled) this.connect();
+    this.connect();
   }
   private connect() {
     const token = ++this.generation;
+    const { signal } = this.controller = new AbortController();
+    const current = () => token === this.generation && this.enabled && !signal.aborted;
     this.transport = 'checking';
-    void Promise.resolve().then(() => this.p.discover()).catch(() => false).then(ok => {
-      if (token !== this.generation || !this.enabled) return;
+    this.sync();
+    void Promise.resolve().then(() => current() && this.p.discover(signal)).catch(() => false).then(ok => {
+      if (!current()) return;
       this.transport = ok ? 'connected' : 'local';
       const waiting = this.queue.splice(0);
-      if (ok) for (const row of waiting) this.send(row);
+      if (ok) for (const row of waiting) {
+        if (!current()) break;
+        this.send(row);
+      }
+      this.sync();
     });
   }
   private send(row: Event) {
-    try { this.p.post(row); } catch { /* Local journal remains available. */ }
+    const signal = this.controller?.signal;
+    if (!this.enabled || !signal || signal.aborted) return;
+    try { this.p.post(row, signal); } catch { /* Local journal remains available. */ }
   }
   setEnabled(on: boolean) {
     if (on === this.enabled) return;
-    this.enabled = on;
-    this.p.store(pref, on ? 'on' : 'off');
-    if (on) { this.connect(); return; }
+    this.consent = on === true;
+    this.p.store(pref, this.enabled ? 'on' : 'off');
+    if (this.enabled) this.connect();
+    else this.revoke();
+  }
+  // Other tabs may revoke this session, but cannot start it or replay its journal.
+  revoke() {
+    this.consent = false;
     ++this.generation;
+    const old = this.controller;
+    this.controller = undefined;
     this.transport = 'local';
-    this.records = []; this.queue = []; this.run = ''; this.session = ''; this.lastDeath = null;
-    this.since = null;
-    this.p.store(journal, '[]');
+    this.records = []; this.queue = []; this.session = '';
+    this.discard();
+    this.active = 0; this.stats = counters(); this.depth = 1; this.biome = 'MINES';
+    this.p.remove(journal);
+    old?.abort();
+    this.sync();
   }
   exportJSON() { return JSON.stringify({ version: 1, events: this.records }, null, 2); }
   private emit(type: string, id: string, fields: Fields) {
@@ -107,6 +140,7 @@ export class TelemetryClient {
     this.lastDeath = null; this.emit('run_start', this.run, f);
   }
   location(depth: number, biome: string) {
+    if (!this.enabled) return;
     if (Number.isFinite(depth)) this.depth = Math.max(1, Math.trunc(depth));
     if (biomes.has(biome)) this.biome = biome;
   }
@@ -167,19 +201,27 @@ export function createBrowserTelemetry() {
     },
     get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     store: (k, v) => { try { localStorage.setItem(k, v); } catch { /* restricted storage */ } },
-    discover: async () => {
+    remove: k => { try { localStorage.removeItem(k); } catch { /* restricted storage */ } },
+    discover: async signal => {
       if (!/^https?:$/.test(location.protocol)) return false;
-      const res = await fetch('/', { method: 'HEAD', redirect: 'error',
+      const res = await fetch('/', { signal, method: 'HEAD', redirect: 'error',
         credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
       return res.ok && res.headers.get('X-MiniNoita-Telemetry') === '1';
     },
-    post: row => {
+    post: (row, signal) => {
       const body = JSON.stringify(row);
       const url = '/api/telemetry';
-      void fetch(url, { method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error',
-        referrerPolicy: 'origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body,
+      void fetch(url, { signal, method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error',
+        referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, keepalive: true, body,
       }).catch(() => { /* best effort; do not retry stale player events */ });
     },
+  });
+  window.addEventListener('storage', e => {
+    if (client.enabled && (e.key === null || (e.key === pref && e.newValue !== 'on'))) client.revoke();
+  });
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted || !client.enabled) return;
+    try { if (localStorage.getItem(pref) !== 'on') client.revoke(); } catch { client.revoke(); }
   });
   const visible = () => client.setVisible(!document.hidden);
   visible();

@@ -1,3 +1,4 @@
+import { bindVisualPreferences } from '../ui/MotionPreference';
 import { setTerrainStyle } from '../render/TerrainTexture';
 import type { GameSession } from './GameSession';
 
@@ -13,5 +14,6 @@ export function bindTerrainDisplay(session: GameSession, input: HTMLInputElement
     install();
     redraw();
   };
+  bindVisualPreferences(document, input);
   return install;
 }

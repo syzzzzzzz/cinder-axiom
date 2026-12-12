@@ -1,3 +1,4 @@
+import { presentationZoom, screenShake } from '../ui/MotionPreference';
 import { PresentationOptics } from './PresentationOptics';
 import { bindTerrainDisplay } from './TerrainDisplay';
 import { ElectromagneticOverlay } from '../ui/ElectromagneticOverlay';
@@ -171,8 +172,7 @@ export function createSceneView(session: GameSession) {
     lightBudget.reset();
     renderer?.invalidate();
     session.overlayDirty = lightInvalid = geometryDirty = fieldDirty = true;
-    lastCameraX = lastCameraY = -1;
-    actorCtx.clearRect(0, 0, session.viewport.width, session.viewport.height);
+    lastCameraX = lastCameraY = -1; actorCtx.clearRect(0, 0, session.viewport.width, session.viewport.height);
   }
   function resizeViewport(w: number, h: number) {
     ui.get('stage').style.setProperty('--viewport-ratio', w + ' / ' + h);
@@ -226,7 +226,7 @@ export function createSceneView(session: GameSession) {
           0,
           Math.min(
             session.sim.world.width - session.viewport.width,
-            Math.round(session.dungeon.camera.x + (juice?.shakeX ?? 0)),
+            Math.round(session.dungeon.camera.x + screenShake(juice?.shakeX)),
           ),
         )
       : session.menuCamera.x;
@@ -235,13 +235,13 @@ export function createSceneView(session: GameSession) {
           0,
           Math.min(
             session.sim.world.height - session.viewport.height,
-            Math.round(session.dungeon.camera.y + (juice?.shakeY ?? 0)),
+            Math.round(session.dungeon.camera.y + screenShake(juice?.shakeY)),
           ),
         )
       : session.menuCamera.y;
     session.viewport.x = ox;
     session.viewport.y = oy;
-    setZoom(juice?.deathZoom ?? 1);
+    setZoom(presentationZoom(juice?.deathZoom));
     const movedCamera = ox !== lastCameraX || oy !== lastCameraY;
     if (movedCamera) {
       opticalEpoch++;

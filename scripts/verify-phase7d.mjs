@@ -36,6 +36,12 @@ try{
   await page.goto(url);
   await page.waitForFunction(()=>typeof window.__GAME_API__?.chooseStarter==='function',null,{timeout:60000});
   const api=(name,...args)=>page.evaluate(([k,v])=>window.__GAME_API__[k](...v),[name,args]);
+  const privacy = page.locator('#hubTelemetry details');
+  await privacy.locator('summary').click();
+  const optIn = privacy.getByRole('checkbox');
+  assert.equal(await optIn.isChecked(), false);
+  await optIn.check();
+  await privacy.locator('summary').click();
   await api('setLightingBackend','legacy');
   report.graphics=await api('getRendererInfo');
   assert.equal(report.graphics.hardwareAccelerated,false);
