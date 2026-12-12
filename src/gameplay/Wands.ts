@@ -146,6 +146,10 @@ export class Wands {
     y = Math.floor(y);
     if (x >= 0 && y >= 0) this.fx.add(x, y, r, g, b, life);
   }
+  visitTrails(put:(x:number,y:number,vx:number,vy:number)=>void){
+    for(let i=0;i<Math.min(16,this.moving.length);i++){const f=this.moving[i];put(f.x,f.y,f.vx,f.vy);}
+    for(const f of this.programs.active)if(!f.held)put(f.x,f.y,f.vx,f.vy);
+  }
   forEachGlow(fn: (x: number, y: number, r: number, g: number, b: number) => void) {
     this.fx.emit(fn);
     for(const f of this.programs.active)fn(Math.floor(f.x),Math.floor(f.y),132,241,255);

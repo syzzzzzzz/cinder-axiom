@@ -94,12 +94,12 @@ export function createRunMode(
     const r = readRunRecords();
     hud.hub.setRecords(r.bestAbyssDepth, r.cleanWins);
   }
-  function enterDepth() {
+  function enterDepth(preserveStructures = false) {
     hud.hub.setSandboxed(session.dungeon.run.isSandboxed);
     hud.hub.setMutators(session.dungeon.run.mutatorIds);
     updateRecords();
     setDungeonAmbient();
-    view.invalidateScene();
+    view.invalidateScene(false, preserveStructures);
     actions.showWorldState();
     hud.wizardHUD.sync();
     hud.dungeonHUD.update();
@@ -168,7 +168,7 @@ export function createRunMode(
     hud.labRun.textContent = '开始下潜';
     hud.extra.hidden = true;
     events.clearTotals();
-    enterDepth();
+    enterDepth(true);
     if (frame.paused && !session.paused) actions.toggle();
     return true;
   }

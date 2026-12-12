@@ -1,3 +1,4 @@
+import { visualTexel, type TerrainStyle } from './TerrainTexture';
 import {
   AIR,
   ACID,
@@ -19,7 +20,11 @@ import type { GridWorld } from '../core/GridWorld';
 const rgba = (r: number, g: number, b: number) => 0xff000000 | (b << 16) | (g << 8) | r;
 /** Same terrain texels in both render paths. The liquid glint reads the actual
  * free surface each frame, so carving open a basin never leaves a static sheen. */
-export function terrainAlbedo(w: GridWorld, i: number, x: number, y: number): number {
+export function terrainAlbedo(w: GridWorld, i: number, x: number, y: number, style?: TerrainStyle): number {
+  const base = materialAlbedo(w, i, x, y);
+  return style ? visualTexel(w, style, i, x, y, base) : base;
+}
+function materialAlbedo(w: GridWorld, i: number, x: number, y: number): number {
   const material = w.mat[i],
     color = w.colorRGBA[i],
     bg = w.bgColorRGBA[i],

@@ -1,3 +1,4 @@
+import { terrainStyle } from './TerrainTexture';
 import { AIR, BURNING, ELECTRIC, W, H, MATERIAL_COUNT, cssColor } from '../core/materials';
 import type { GridWorld } from '../core/GridWorld';
 import { checkDimensions } from '../core/GridDimensions';
@@ -67,11 +68,11 @@ export class CanvasRenderer {
     c.fillRect(0, 0, W, H);
     if (this.pixels && this.words && this.world) {
       const dest = this.words,
-        w = this.world;
+        w = this.world, style = terrainStyle(w);
       for (let y = 0; y < H; y++)
         for (let x = 0, j = y * W, i = (oy + y) * this.width + ox; x < W; x++, j++, i++) {
           dest[j] =
-            x + ox < w.width && y + oy < w.height ? terrainAlbedo(w, i, x + ox, y + oy) : 0xff1b100c;
+            x + ox < w.width && y + oy < w.height ? terrainAlbedo(w, i, x + ox, y + oy, style) : 0xff1b100c;
         }
       c.putImageData(this.pixels, 0, 0);
       return;

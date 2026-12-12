@@ -81,7 +81,8 @@ export function createLoopScheduler(
       actions.showWorldState();
     }
     const rate = session.isMenu() ? 1 : session.timeScale;
-    const effRate = rate * (juice?.deathScale ?? 1);
+    const bossAge = session.isDungeon() ? session.dungeon.enemies.deaths.bossAge : -1;
+    const effRate = rate * (juice?.deathScale ?? 1) * (bossAge >= 0 && bossAge < 9 ? 0.25 : 1);
     clock.advance(snapDisplayDelta(delta, effRate), effRate, shouldStop, sampleTick);
     const drawStart = performance.now();
     view.render(now, delta, tickBefore, hud);

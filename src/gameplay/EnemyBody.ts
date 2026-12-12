@@ -1,5 +1,6 @@
 import { traits, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
+import { emitBattleDamage } from './BattleMarks';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
@@ -44,6 +45,7 @@ export class Enemy {
   enrage = false;
   turn = 0;
   fatalSource = '';
+  fatalProjectile?: string;
   brittleExecution = false;
   wetConductor = false;
   magneticAnchorTicks = 0;
@@ -121,11 +123,14 @@ export class Enemy {
         ['FIREBALL', 'CHAIN_LIGHTNING', '电击', '火焰', '熔岩', '环境电弧', '环境爆燃'].includes(hit))
     )
       this.burst = true;
+    const priorHp = this.hp;
     this.hp = Math.max(0, this.hp - n);
+    emitBattleDamage(this, priorHp - this.hp, source, !!crit);
     this.flash = 4;
     if (this.dead) {
       this.env = !direct;
       this.fatalSource = source;
+      this.fatalProjectile = projectile;
       this.brittleExecution = fracture === 2;
     }
   }

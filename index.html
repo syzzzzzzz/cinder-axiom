@@ -33,6 +33,7 @@
  <label for="ambient">环境光 <output id="ambientValue">39%</output></label><input id="ambient" type="range" min="0" max="100" value="39" aria-label="环境光强度">
  <label for="rays">射线</label><select id="rays"><option value="16">16 条</option><option value="24" selected>24 条</option><option value="32">32 条</option></select>
  <label class="heat"><input id="heat" type="checkbox" checked> 热浪</label>
+ <label class="heat"><input id="terrainPatterns" type="checkbox"> 辅助纹样</label>
  <label class="heat"><input id="multiBounceGI" type="checkbox" checked> 彩色反弹光</label>
 </div>
 <div class="stage" id="stage"><canvas id="world" width="480" height="270" aria-label="像素模拟画布：拖动画出所选材质"></canvas><canvas id="compatLight" width="480" height="270" aria-hidden="true"></canvas><canvas id="scienceCanvas" width="480" height="270" aria-hidden="true" hidden></canvas><canvas id="particles" width="480" height="270" aria-hidden="true"></canvas><canvas id="structuralFX" width="480" height="270" aria-hidden="true"></canvas><canvas id="actors" width="480" height="270" aria-hidden="true"></canvas><canvas id="overlay" width="480" height="270" aria-hidden="true"></canvas><p id="notice" role="status" hidden></p>

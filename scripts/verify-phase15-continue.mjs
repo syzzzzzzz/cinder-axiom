@@ -23,9 +23,19 @@ try {
     d.wizard.player.hp = 69;
     const ok = d.wizard.wands.installProgram(0, ['ON_TIMER', 'SPARK_BOLT', 'REVERSE', 'BRINE_ORB']);
     if (!ok) throw Error('Program install rejected');
+    const world = d.sim.world, body = d.sim.explosions.rigid;
+    if (!body) throw Error('Expected live structural system');
+    const indices = new Int32Array(30);
+    for (let j = 0, n = 0; j < 5; j++) for (let i = 0; i < 6; i++) {
+      const x = d.layout.spawn.x + 48 + i, y = d.layout.spawn.y - 57 + j;
+      world.set(x, y, 1); // stable STONE wire ID, diagnostic fragment is not part of the map.
+      indices[n++] = world.width * y + x;
+    }
+    if (body.extract(indices, 0, 0, 0, indices.length) < 0) throw Error('Body diagnostic could not detach');
     api.stepTicks(2);
     return { tick: d.sim.ticks, seed: d.run.seed, width: d.sim.world.width, hp: d.wizard.player.hp,
-      gold: d.run.gold, program: d.wizard.wands.slots[0].program };
+      gold: d.run.gold, program: d.wizard.wands.slots[0].program,
+      rigid: d.sim.explosions.rigid?.bodies.map(b => [b.id, b.n, b.x, b.y, b.vx, b.vy]) };
   });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
@@ -50,7 +60,8 @@ try {
   const actual = await page.evaluate(() => {
     const d = window.__MININOITA__.dungeon;
     return { tick: d.sim.ticks, seed: d.run.seed, width: d.sim.world.width, hp: d.wizard.player.hp,
-      gold: d.run.gold, program: d.wizard.wands.slots[0].program };
+      gold: d.run.gold, program: d.wizard.wands.slots[0].program,
+      rigid: d.sim.explosions.rigid?.bodies.map(b => [b.id, b.n, b.x, b.y, b.vx, b.vy]) };
   });
   assert.deepEqual(actual, expected);
   assert.deepEqual(errors, []);

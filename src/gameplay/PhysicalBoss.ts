@@ -1,3 +1,4 @@
+import { drawBossBody } from './BossSprites';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { LightField } from '../render/LightField';
 import type { BossCrucible } from './BossCrucible';
@@ -161,19 +162,8 @@ export class PhysicalBoss {
       c.stroke(); c.beginPath(); c.arc(d.aimX, d.aimY, 15 + d.warn / 3, 0, 2 * Math.PI); c.stroke();
     }
     c.translate(800, 620);
-    for (let i = -36; i <= 36; i += 3) {
-      const r = Math.floor(Math.sqrt(38 ** 2 - i ** 2));
-      c.fillStyle = i < -20 ? '#698695' : i < 10 ? '#353456' : '#252033';
-      c.fillRect(-r, i, 2 * r, 3);
-    }
-    c.fillStyle = this.phase === 3 ? '#ff8848' : '#87f3f2';
-    c.fillRect(-19, -8, 38, 16); c.fillRect(-10, -16, 20, 32);
-    for (let i = 0; i < 8; i++) {
-      c.rotate(Math.PI / 4);
-      c.fillStyle = this.phase === 3 ? '#b36a5a' : '#88a5ca';
-      c.fillRect(-8, -35, 16, this.phase === 3 ? 4 : 13);
-      c.fillStyle = '#393851'; c.fillRect(-3, -33, 6, 4);
-    }
+    const warn = this.phase === 2 && !this.storm.shard ? Math.max(0, 45 - d.stormTicks % 90) : 0;
+    drawBossBody(c, this, d.lastTick, true, this.storm.bz, warn);
     c.restore();
   }
   snapshot() {

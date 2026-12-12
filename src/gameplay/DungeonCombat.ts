@@ -1,3 +1,4 @@
+import { drawBattleMarks, markEnvironmentalKill, resetBattleMarks } from './BattleMarks';
 import { drawFirstLesson, placeFirstLesson } from './DungeonLesson';
 import type { DungeonLab } from './DungeonLab';
 import { slamTargets } from './CombatVerbs';
@@ -7,13 +8,15 @@ import { clearPocketFlights, drawPocketBottles, fillPocketBottle, kickPocketBott
 
 const supplies = new WeakMap<DungeonLab, EnvironmentalSupplies>();
 function floor(d: DungeonLab) {
-  clearPocketFlights(d);
+  clearPocketFlights(d); resetBattleMarks(d.sim);
   placeFirstLesson(d);
   bind(d, new EnvironmentalSupplies());
 }
 function bind(d: DungeonLab, loot: EnvironmentalSupplies) {
   supplies.set(d, loot);
-  d.enemies.onEnvironmentReward = (x, y) => loot.drop(x, y);
+  d.enemies.onEnvironmentReward = (x, y, multiplier = 2) => {
+    loot.drop(x, y); markEnvironmentalKill(d.sim, x, y, multiplier);
+  };
   d.wizard.player.onSlam = (x, y, r) => {
     slamTargets(d.sim, x, y, r, d.enemies.targets);
     d.juice.impact('blast', x, y, 19);
@@ -27,10 +30,28 @@ function step(d: DungeonLab) {
     d.juice.notify('炼金补给 +生命 / 法力', p.x, p.y);
   }
 }
+function bossWaves(d: DungeonLab, c: CanvasRenderingContext2D) {
+  const j = d.enemies.deaths;
+  if (j.bossAge < 0) return;
+  c.save();
+  c.lineWidth = 1;
+  for (let n = 0; n < j.bossWaves; n++) {
+    const t = j.bossAge - n * 3, r = 8 + 10 * t;
+    c.globalAlpha = Math.max(0.12, .82 - t * .075);
+    for (let k = 0; k < 3; k++) {
+      c.strokeStyle = k === 0 ? '#a3edff' : k === 1 ? '#d7aeff' : '#ffc77a';
+      c.beginPath();
+      const a = k * Math.PI * 2 / 3 + t * .09;
+      c.arc(j.bossX + k - 1, j.bossY, r + k * 2, a, a + 1.84);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
 function draw(d: DungeonLab, c: CanvasRenderingContext2D) {
-  supplies.get(d)?.draw(c);
+  supplies.get(d)?.draw(c); drawBattleMarks(d.sim, c);
   drawPocketBottles(d, c);
-  drawFirstLesson(d, c);
+  drawFirstLesson(d, c); bossWaves(d, c);
 }
 function handle(d: DungeonLab, code: string) {
   if (d.run.state !== 'playing') return false;

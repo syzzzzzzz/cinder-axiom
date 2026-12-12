@@ -1,3 +1,4 @@
+import { terrainStyle } from './TerrainTexture';
 import { AIR, BURNING, ELECTRIC, WATER, OIL, MERCURY, CARBON_BLACK, W, H, SIZE,
   thermalEmission, meta as materialMeta } from '../core/materials';
 import { CarbonTargets } from './CarbonTargets';
@@ -135,7 +136,7 @@ export class LightField {
     this.oy = Math.max(0, Math.min(Math.max(0, this.world.height - H), Math.floor(originY)));
     const w = this.world,
       a = this.albedo,
-      m = this.meta;
+      m = this.meta, style = terrainStyle(w);
     this.hot = false;
     this.hasReflectors = false;
     this.carbon.begin(this.ox,this.oy,W,H);
@@ -154,7 +155,7 @@ export class LightField {
         if (mat===WATER || mat===OIL || mat===MERCURY) this.hasReflectors=true;
         if (mat===CARBON_BLACK) this.carbon.add(k/4);
         const f = w.flags[i],
-          lit = terrainAlbedo(w, i, x + this.ox, y + this.oy),
+          lit = terrainAlbedo(w, i, x + this.ox, y + this.oy, style),
           meta = w.lightMetaRGBA[i];
         a[k] = lit;
         a[k + 1] = lit >>> 8;

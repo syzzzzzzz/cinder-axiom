@@ -1,4 +1,5 @@
 import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
+import { deathJournal } from '../gameplay/EnemyDeaths';
 import { DungeonLab } from '../gameplay/DungeonLab';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { EnvironmentalSupplies } from '../gameplay/EnvironmentalSupplies';
@@ -88,6 +89,7 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   insist(d instanceof DungeonLab && d.sim === sim && typeof d.run.seed === 'string' &&
     d.run.seed.length <= 48 && d.run.state === 'playing' && Number.isSafeInteger(d.run.floor) &&
     d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
+  d.enemies.deaths ??= deathJournal();
   const p = d.wizard.player;
   insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
     p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= 100, 'invalid player');

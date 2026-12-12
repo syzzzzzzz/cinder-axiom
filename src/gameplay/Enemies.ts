@@ -1,3 +1,4 @@
+import { admitBoss, admitEnemy, advanceDeaths, deathJournal, drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
 import { preparePhysicalContact } from './EnemyPhysicalContact';
 import { pushActor } from './WaveImpulse';
 import { emitDiscovery } from '../progression/DiscoverySignals';
@@ -18,9 +19,11 @@ import { advanceBolts, BoltPool } from './EnemyBolts';
 import { BiomePredators, predator, airborne } from './BiomePredators';
 export { Enemy, enemyLineOfSight };
 export class Enemies {
+  deaths = deathJournal();
   private specialists=new BiomePredators();
   private tactical = new TacticalEnemies();
   dropBossGold(x: number, y: number) {
+    if (!admitBoss(this.deaths, x, y)) return;
     for (let n = 0; n < 4; n++) this.pickups.drop(x, y, 6, 2, 2);
   }
   private worldWidth = 0;
@@ -36,7 +39,7 @@ export class Enemies {
   private pickups = new Pickups();
   onDropGear?: (x: number, y: number, elite: boolean) => void;
   onNotice?: (text: import('../ui/JuiceEffects').Notice, x: number, y: number) => void;
-  onEnvironmentReward?: (x: number, y: number) => void;
+  onEnvironmentReward?: (x: number, y: number, multiplier?: 2 | 3) => void;
   onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number) => void;
   private notices: {
     x: number;
@@ -49,28 +52,18 @@ export class Enemies {
   private blastTick = -1;
   private nk = 0;
   private ne = 0;
-  get kills() {
-    return this.nk;
-  }
-  get envKills() {
-    return this.ne;
-  }
-  get gold() {
-    return this.pickups.gold;
-  }
-  get coinCount() {
-    return this.pickups.count;
-  }
-  get targets() {
-    return this.mobs.filter((e) => !e.dead);
-  }
+  get kills() { return this.nk; }
+  get envKills() { return this.ne; }
+  get gold() { return this.pickups.gold; }
+  get coinCount() { return this.pickups.count; }
+  get targets() { return this.mobs.filter((e) => !e.dead); }
   get audioTargets(): readonly Enemy[] { return this.mobs; }
   spawnOne(s: SimulationEngine, kind: string, x: number, y: number, elite = false) {
     if (
       !Object.prototype.hasOwnProperty.call(enemyStats, kind) ||
       !Number.isFinite(x) ||
       !Number.isFinite(y) ||
-      this.mobs.length >= 256
+      this.mobs.length + this.deaths.active.length >= DEATH_LIMIT
     )
       return false;
     const e = new Enemy(kind as Kind, Math.floor(x), Math.floor(y), elite, this.depth);
@@ -87,6 +80,8 @@ export class Enemies {
     return true;
   }
   reset(spawns: readonly (Spawn & { elite?: boolean })[], seed = '5B', depth = 1) {
+    if (spawns.length > DEATH_LIMIT) throw new RangeError('enemy admission capacity');
+    this.deaths = deathJournal();
     this.depth = Math.max(1, Math.floor(depth));
     this.mobs = spawns.map((v) => new Enemy(v.kind, v.x, v.y, !!v.elite, this.depth));
     this.pickups.reset(seed);
@@ -328,6 +323,7 @@ export class Enemies {
       }
       if (!e.dead) continue;
       if (e.brittleExecution) emitDiscovery(s.world,'T07');
+      admitEnemy(this.deaths, e);
       this.nk++;
       this.onDropGear?.(e.x + e.width / 2, e.y + e.height / 2, e.elite);
       if (e.kind === 'OIL_SLIME') oilScatter(s, e, () => this.rand());
@@ -346,7 +342,7 @@ export class Enemies {
         e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y);
       if (e.env) {
         this.ne++;
-        this.onEnvironmentReward?.(x, y);
+        this.onEnvironmentReward?.(x, y, breach ? 3 : 2);
         this.onNotice?.(breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD', x, y);
         this.notices.push({
           x,
@@ -392,6 +388,7 @@ export class Enemies {
     for (const e of this.mobs) if (e.sacBurst) this.tactical.burst(s, e, this.mobs, p);
     this.tactical.advance(s, p); this.specialists.step();
     this.finish(s, p);
+    advanceDeaths(this.deaths, s);
     advanceBolts(s, p, this.bolts, this.tick, this.boltPool);
     this.pickups.step(s, p);
     let live = 0;
@@ -408,6 +405,7 @@ export class Enemies {
     for (const b of this.bolts) if (b.fire) fn(b.x, b.y, 247, 103, 37);
   }
   draw(ctx: CanvasRenderingContext2D, t: number) {
+    drawDeaths(this.deaths, ctx, t);
     drawEnemySprites(ctx, t, this.mobs);
     this.tactical.draw(ctx); this.specialists.draw(ctx);
     for (const b of this.bolts) {

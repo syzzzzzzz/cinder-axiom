@@ -135,3 +135,40 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
 - Final gate: 613/613 tests, no failures/skips, all eight puzzles,
   hygiene/typecheck/kernel boundary with 0 allowances and build each passed.
   GameApp.ts 106 lines; no external art/media or shader changes.
+
+## 16.1 · Procedural actors, material markings, and physical death effects
+
+- Phase 16 art/audio spec was written before production changes.
+  The player has a motion-derived gait, arm/aim and recoil poses, seven
+  constrained cloak nodes, and bounded move/shot trails. Same cast frame
+  is bright without altering hitboxes. Jump stretch 1.191×, landing
+  compression 0.840×; opposite actual wind readings move the cape tip
+  x=41 versus x=57, and a 1px wall stops it.
+- Fixed 480×80 Chromium Canvas2D A/B at identical ticks and 13 creature
+  positions: active changing actor regions 0→13; pixels that differ from
+  their initial pose 0→728; occupied union 702→1,110. Actual charge/fuse
+  signal frames show 156 outlined warning-glyph pixels versus 0 before.
+  Two presented white hit frames, four elite glyphs and both Boss
+  silhouettes are covered separately.
+- All 54 non-air material tokens have deterministic visible microtexture;
+  six ecosystem relief palettes and eight geometric accessibility motifs
+  remain distinct. Profile toggles change albedo, not raw density/opacity
+  or material state. Actual HP deltas and x2/x3 reward events use a bounded
+  custom pixel-digit overlay, with no font asset.
+- Nine physical death tests cover swept ballistic contact before bursting,
+  secondary damage from ice shards, downward liquid and upward acid gas,
+  delayed hot ash/embers, crush momentum and rock/smoke, and Boss's three
+  pulses, 32 real crystals and 48 collectible coins. A jam retains all 256
+  actor/packet slots plus its separate boss reserve without overwriting
+  cells. The Boss finish runs nine ticks at 0.25× (~0.6 s in normal play);
+  input is still sampled.
+- Expanded the real Continue smoke beyond the previous no-body fixture:
+  refresh and menu reload now retain in-flight body id 1, 30 material
+  pixels, exact pose and vx/vy at tick 2. The resume presentation no longer
+  rebinds structural state destructively. This is Chromium software,
+  not desktop GPU or Android hardware certification.
+- Final gate: 634/634 tests, zero failed/skipped, 8/8 puzzles,
+  zero-allowance boundary, hygiene, typecheck and build. GLSL vector
+  guard and Chromium SwiftShader linear wall tests also passed on all
+  four profiles (12 placements, zero closed samples); real Windows and
+  valid GPU timer rows were not certified.

@@ -1,3 +1,4 @@
+import { drawBossBody } from './BossSprites';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -229,7 +230,7 @@ export class BossCrucible {
     this.ownBlast=true;
     try {s.explodeFromSpell(this.x,Math.round(this.y),22,2.4);}
     finally {this.ownBlast=false;}
-    for(let n=0;n<32;n++){
+    if(!this.onDefeated)for(let n=0;n<32;n++){
       const a=n*IM/32,x=this.x+Math.round(Math.cos(a)*19),y=Math.round(this.y+Math.sin(a)*19);
       if(this.cell(x,y)!==M.AIR) continue;
       s.brush(x,y,0,M.CRYSTAL);
@@ -247,29 +248,8 @@ export class BossCrucible {
   draw(c:CanvasRenderingContext2D,ox=0,oy=0) {
     if(this.dead) return;
     c.save();c.translate(this.x-ox,this.y-oy);c.rotate(this.tilt+(this.falling?Math.sin(this.tick/7)*0.04:0));
-    const shell=this.shellHp>0, pulse=this.telegraphTicks>0;
-    for(let y=-37;y<=37;y+=3){
-      const h=Math.floor(Math.sqrt(Math.max(0,38*38-y*y))/2)*2;
-      c.fillStyle=y<-19?'#9a6772':y<14?'#513d56':'#342b42';
-      c.fillRect(-h,y,h*2,3);
-    }
-    for(let j=0;j<8;j++){
-      const a=IM*j/8, x=Math.round(Math.cos(a)*27), y=Math.round(Math.sin(a)*27);
-      c.fillStyle=shell?'#ba795e':'#704555'; c.fillRect(x-6,y-6,12,12);
-      c.fillStyle='#503b48'; c.fillRect(x-3,y-3,6,6);
-    }
-    // Chipped shell plates recede as the separate shell bar is stripped.
-    const plates=Math.ceil(this.shellHp/50);
-    for(let i=0;i<plates;i++) {
-      const a=IM*i/6+0.12, px=Math.round(Math.cos(a)*32), py=Math.round(Math.sin(a)*32);
-      c.fillStyle='#7c5874'; c.fillRect(px-3,py-6,8,10);
-      c.fillStyle='#e8ac70'; c.fillRect(px-3,py-6,5,2);
-    }
-    c.fillStyle='#241e30'; c.fillRect(-22,-13,44,26);
-    c.fillStyle=pulse?'#ff493b':shell?'#db7941':this.overloadTicks?'#96dced':'#e94838';
-    c.fillRect(-17,-8,34,16);
-    for(let i=-13;i<17;i+=7){c.fillStyle='#6b3941'; c.fillRect(i,-9,3,18);}
-    if(pulse) {
+    drawBossBody(c, this, this.tick, false);
+    if(this.telegraphTicks) {
       const a=Math.atan2(this.aimY-this.y,this.aimX-this.x)-this.tilt;
       const len=40+Math.floor((42-this.telegraphTicks)/4);
       c.fillStyle=this.telegraphTicks%8<4?'#ff392a':'#ff9770';

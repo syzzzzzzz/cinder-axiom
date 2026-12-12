@@ -1,3 +1,4 @@
+import { bindTerrainDisplay } from './TerrainDisplay';
 import { ElectromagneticOverlay } from '../ui/ElectromagneticOverlay';
 import { bindThermal } from './BrowserThermal';
 import type { QualityProfile } from '../perf/QualityProfiles';
@@ -138,19 +139,23 @@ export function createSceneView(session: GameSession) {
     boundWorld = session.sim.world,
     opticalEpoch = 0,
     lightUploadTick = -1;
-  function invalidateScene(retainProbes = false) {
+  const terrainPresentation = bindTerrainDisplay(session, ui.get('terrainPatterns'), () => {
+    fallback?.draw(session.viewport.x, session.viewport.y);
+    lightInvalid = geometryDirty = fieldDirty = true;
+  });
+  function invalidateScene(retainProbes = false, preserveStructures = false) {
+    terrainPresentation();
     emOverlay.reset();
     if (!session.isMenu() && bindThermal(session.sim.world)) fallback?.setWorld(session.sim.world);
     session.observeDiscoveries();
     // Every interactive sandbox uses the same support listener; menu art and puzzle
     // fixtures retain their own static boundary conditions. No body scan runs at bind.
-    session.structures.bind(session.isDungeon() || session.mode === 'SANDBOX', true);
+    if (!preserveStructures) session.structures.bind(session.isDungeon() || session.mode === 'SANDBOX', true);
     field.setRigidSource(session.structures.bodies);
     discoveries.reset();
     if (retainProbes) probes.resetHistory(session.sim.ticks, session.sim.world);
     else probes.clear();
-    opticalEpoch++;
-    lightUploadTick = -1;
+    opticalEpoch++; lightUploadTick = -1;
     session.scriptedCast = null;
     session.viewport.x = session.isDungeon() ? session.dungeon.camera.x : 0;
     session.viewport.y = session.isDungeon() ? session.dungeon.camera.y : 0;
@@ -239,8 +244,7 @@ export function createSceneView(session: GameSession) {
     const movedCamera = ox !== lastCameraX || oy !== lastCameraY;
     if (movedCamera) {
       opticalEpoch++;
-      lastCameraX = ox;
-      lastCameraY = oy;
+      lastCameraX = ox; lastCameraY = oy;
       renderer?.invalidate();
       session.overlayDirty = fieldDirty = true;
     }

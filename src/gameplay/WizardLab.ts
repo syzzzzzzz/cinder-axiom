@@ -1,3 +1,5 @@
+import { playerPuppet, resetPuppet } from './PlayerPuppet';
+import { drawPlayer } from './PlayerVisual';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { dummySpawn, wizardSpawn } from '../core/WizardPreset';
 import { W, H } from '../core/materials';
@@ -41,21 +43,6 @@ export class PracticeTarget {
   }
 }
 
-const witch = [
-  '  111 ',
-  ' 1111 ',
-  ' 11111',
-  ' 12221',
-  ' 12231',
-  '  2211',
-  ' 1441 ',
-  ' 14415',
-  ' 14415',
-  ' 11115',
-  ' 11 1 ',
-  ' 1  1 ',
-];
-const robe = ['#112738', '#5941a2', '#e7bc97', '#ffe5b2', '#8269d6', '#f1ac58'];
 const dummy = [
   '  111  ',
   ' 11111 ',
@@ -70,7 +57,7 @@ const dummy = [
   ' 22222 ',
 ];
 const wood = ['#121923', '#ae6845', '#745540', '#6cc1d8', '#ffe98d', '#ffba6a'];
-const dust = ['#ffd784', '#ffae67', '#9de5ff', '#87d697'];
+
 
 export class WizardLab {
   readonly player = new Player();
@@ -90,6 +77,7 @@ export class WizardLab {
     this.player.staminaMax = 100;
     this.player.fireWard = this.player.insulated = false;
     this.player.reset(wizardSpawn.x, wizardSpawn.y);
+    resetPuppet(this.player);
     this.wands.reset();
     this.target.clear();
     this.stop();
@@ -106,6 +94,7 @@ export class WizardLab {
     this.player.bloodPact = this.wands.rogue && this.wands.slots.some((w) => w.amplifier === 'BLOOD');
     this.player.step(sim, this.input);
     const p = this.player;
+    const casts=this.wands.casts;
     this.wands.step(
       sim,
       p.x + p.width * 0.5,
@@ -115,6 +104,7 @@ export class WizardLab {
       !this.paint && !p.dead && !p.stains.stunTicks && (this.casting || this.fireTap),
       combat ?? (this.target.hp > 0 ? this.target : undefined),
     );
+    playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts);
     this.fireTap = false;
   }
   light(field: LightField, showTarget = true) {
@@ -147,29 +137,7 @@ export class WizardLab {
       c.fillStyle = t.wet > 15 ? '#74d9f4' : '#88c19a';
       c.fillRect(t.x - 3, t.y - 4, Math.round((t.hp * 13) / 100), 1);
     }
-    if (!p.dead && !p.flashing) {
-      const x0 = Math.floor(p.x),
-        y0 = Math.floor(p.y),
-        right = this.aimX >= p.x + 3;
-      for (let y = 0; y < witch.length; y++)
-        for (let x = 0; x < 6; x++) {
-          const v = witch[y][x];
-          if (v === ' ') continue;
-          c.fillStyle = robe[Number(v)];
-          c.fillRect(x0 + (right ? x : 5 - x), y0 + y, 1, 1);
-        }
-      if (p.stains.burning > 0) {
-        c.fillStyle = dust[frame % 2];
-        c.fillRect(x0 + ((frame >> 1) % 5), y0 - 1, 1, 2);
-      } else if (p.stains.wet > 20) {
-        c.fillStyle = dust[2];
-        c.fillRect(x0 + ((frame >> 3) % 5), y0 + 12, 1, 1);
-      }
-      if (this.input.thrust && p.stamina > 1) {
-        c.fillStyle = dust[frame % 2];
-        c.fillRect(x0 + 2 + (frame % 2), y0 + 11, 1, 2);
-      }
-    }
+    drawPlayer(c,p,frame);
     this.wands.forEachGlow((x, y, r, g, b) => {
       c.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
       c.fillRect(x, y, 1, 1);

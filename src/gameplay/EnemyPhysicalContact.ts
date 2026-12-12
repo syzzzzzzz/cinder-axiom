@@ -1,3 +1,4 @@
+import { bindBattleActor } from './BattleMarks';
 import { stepElite } from './EliteTraits';
 import { AIR, BRINE, MAGNET, MERCURY, STICKY_TAR } from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -7,6 +8,7 @@ import { magneticHit, spreadCritical, type Critical } from './PhysicalCriticals'
 const conductive = (m: number) => m === MERCURY || m === BRINE;
 export function preparePhysicalContact(s: SimulationEngine, e: Enemy, tick: number,
   notice?: (kind: Critical, x: number, y: number) => void) {
+  bindBattleActor(s, e);
   const w = s.world, x = Math.floor(e.x + e.width / 2), y = Math.floor(e.y + e.height / 2);
   const foot = Math.floor(e.y + e.height);
   const at = (y: number) => x < 0 || y < 0 || x >= w.width || y >= w.height ? AIR : w.mat[y * w.width + x];

@@ -1,113 +1,183 @@
 import type { Enemy } from './EnemyBody';
-import type { EnemyKind as Kind } from './WorldGen';
-const art: Record<Kind, string[]> = {
-  ARC_DRONE:['cc......cc','aaacccbaaa','..abbcba..','...aooa...','....cb....','...c..c...','..c....c..'],
-  GAS_STALKER:['...aaa...','..abbba..','.acbboca.','abbcbbbba','.aabbbba.','..ababa..','.ab...ba.','aa.....aa'],
-  ICE_CHARGER:['b........bbb','ab......bcca','aabccccbcoaa','.abbcccbbbba','..abbbbbbaa.',
-    '..acbbbcaa..','.aba..aba...','aaa...aaa...'],
-  PRISM_TURRET:['.....c.....','....cbc....','...cbbbc...','..cbccbbc..','.cbccocbbc.','..cbccbbc..','...cbbbc...',
-    '....aaa....','....aba....','...ababa...','..accbcca..','.aaaaaaaaa.'],
-  CRYSTAL_SPIRIT:['...cc...','..cbbc..','.cbccbc.','cbbocbbc','.cbbcbc.','..cbbc..','...cc...','..c..c..','.c....c.'],
-  MASON_GOLEM: [
-    '....aaaa....','...acbcca...','...abooaa...','..aabbbbaa..','aabccccccbaa','abbbabbbabba','acbaabbbabca',
-    'aabaacccabaa','....abba....','...abaaaba..','...abbaaba..','..accaaacca.','..aaaaaaaaa.',
-  ],
-  FROST_MOTH: ['a.........a','acb.....bca','accc.a.ccca','.bbbcocbbb.','..accbccca.','..ab.b.ba..','.....a.....'],
-  ACID_CARRIER: ['....ccc....','...bcccb...','..bcccccb..','.abcccccbba','abbbaabbboa','abbbaaaabbb','.aabaabaab.',
-    'aa.aa.aa.aa'],
-  MIST_DAMPENER: ['..aaaa..', '.abbcba.', 'abcoocba', 'acbbbbca', '.abbbba.', '..acba..', '.abbaab.', 'aa....aa'],
-  OIL_SLIME: ['..aaaa..', '.abbbba.', 'abbbbboa', 'abbobbba', 'abbbbcca', '.accccaa', 'aa....aa'],
-  FIRE_WISP: ['...a...', '..aba..', '.abb.a.', 'abbcbba', 'aboobba', '.abbba.', '..a.a..'],
-  STONE_TURRET: [
-    '..aaaaaa..',
-    '.abbbbcba.',
-    '.abcccbba.',
-    'aaaoooaaaa',
-    'abbbbbbbba',
-    '.abbbbcba.',
-    '..acccca..',
-    '..abbbba..',
-    '.abccbbba.',
-    '.abbbbcca.',
-    'aabbbbbbaa',
-    'aaaaaaaaaa',
-  ],
-  POWDER_BEETLE: ['..a..a..', '.abbbba.', 'abccbcba', 'abbccbbo', '.abbbba.', 'aa.aa.aa'],
-};
-const colors: Record<Kind, string[]> = {
-  ARC_DRONE:['#203a58','#639fbd','#79eaff','#ffffff'],
-  GAS_STALKER:['#243226','#356241','#9fc741','#ffd85e'],
-  ICE_CHARGER:['#304661','#67859e','#b8e8ef','#fcce80'],
-  PRISM_TURRET:['#382d5f','#775ba3','#bc99ff','#dcffef'],
-  CRYSTAL_SPIRIT:['#292345','#725ea1','#a8beff','#edffec'],
-  MASON_GOLEM: ['#403c3b', '#8c6247', '#b18d68', '#ffb665'],
-  FROST_MOTH: ['#394267', '#639bb8', '#97e5ef', '#f3eecb'],
-  ACID_CARRIER: ['#323936', '#66804f', '#b3db58', '#faad54'],
-  MIST_DAMPENER: ['#275562', '#4c9cbb', '#9be9e1', '#ffecc4'],
-  OIL_SLIME: ['#443248', '#745886', '#ab854e', '#f4df88'],
-  FIRE_WISP: ['#d44a46', '#ff9e43', '#fff39c', '#ffeac9'],
-  STONE_TURRET: ['#434456', '#777d86', '#a9b2aa', '#ff6953'],
-  POWDER_BEETLE: ['#4b3644', '#91705f', '#d74f48', '#fff59d'],
-};
+import type { EnemyKind } from './WorldGen';
+import { diamond, hitWhite, orbit, warningFraction, windup } from './SpriteSignals';
 
-/** Draw world-space sprites before projectiles, pickups, and warning overlays. */
-export function drawEnemySprites(ctx: CanvasRenderingContext2D, t: number, mobs: readonly Enemy[]) {
-  for (const e of mobs) {
-    const a = art[e.kind],
-      pal = colors[e.kind];
-    if (e.elite) {
-      ctx.save();
-      ctx.translate(Math.floor(e.x), Math.floor(e.y));
-      ctx.strokeStyle = 'rgba(209,113,255,.85)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(
-        e.width / 2,
-        e.height / 2,
-        e.width / 2 + 2,
-        e.height / 2 + 2 + Math.sin(t * 0.1),
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-      ctx.scale(e.width / a[0].length, e.height / a.length);
+type Canvas = CanvasRenderingContext2D;
+type Tones = readonly [string, string, string, string];
+const white: Tones = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'];
+const tones: Record<EnemyKind, Tones> = {
+  ARC_DRONE: ['#203a58', '#639fbd', '#79eaff', '#fffecb'],
+  GAS_STALKER: ['#243226', '#49723e', '#9fc741', '#ffd85e'],
+  ICE_CHARGER: ['#304661', '#67859e', '#b8e8ef', '#fcce80'],
+  PRISM_TURRET: ['#382d5f', '#775ba3', '#bc99ff', '#dcffef'],
+  CRYSTAL_SPIRIT: ['#292345', '#725ea1', '#a8beff', '#edffec'],
+  MASON_GOLEM: ['#403c3b', '#986c58', '#ccb18a', '#ffb665'],
+  FROST_MOTH: ['#394267', '#639bb8', '#97e5ef', '#f3eecb'],
+  ACID_CARRIER: ['#323936', '#66804f', '#c5ee58', '#faad54'],
+  MIST_DAMPENER: ['#275562', '#4c9cbb', '#9be9e1', '#ffecc4'],
+  OIL_SLIME: ['#361d47', '#633f81', '#aa85d7', '#f4df88'],
+  FIRE_WISP: ['#ba3045', '#ff8240', '#fff39c', '#ffeac9'],
+  STONE_TURRET: ['#34334e', '#777d86', '#a9b2aa', '#ff6953'],
+  POWDER_BEETLE: ['#241832', '#594355', '#d74f48', '#fff59d'],
+};
+const halo = ['#e1aaff', '#ff9349', '#83fbfb', '#ffdc84'];
+const tau = Math.PI * 2;
+
+function elite(c: Canvas, e: Enemy, t: number) {
+  const id = e.trait === '自燃体' ? 1 : e.trait === '导电体' ? 2 : e.trait === '电解水银核' ? 3 : 0;
+  const r = Math.ceil(e.width / 2) + 2;
+  c.fillStyle = halo[id];
+  for (let j = 0; j < 20; j++) {
+    const a = j * tau / 20 + t * .04;
+    c.fillRect(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * (e.height / 2 + 2)), j % 5 ? 1 : 2, 1);
+  }
+  // Affix glyphs: cuirass, flame, bolt, droplet. Keep clear of the label above the head.
+  const x = -r - 5;
+  c.fillStyle = '#171226'; c.fillRect(x - 1, -4, 7, 9);
+  c.fillStyle = halo[id];
+  if (id === 0) {
+    c.fillRect(x, -2, 5, 4); c.fillRect(x + 1, 2, 3, 1);
+    c.fillStyle = '#171226'; c.fillRect(x + 2, -2, 1, 3);
+  } else if (id === 1) {
+    c.fillRect(x, -1, 1, 4); c.fillRect(x + 2, -3, 1, 6); c.fillRect(x + 3, 0, 2, 3); c.fillRect(x, 2, 5, 1);
+  } else if (id === 2) {
+    for (let j = 0; j < 7; j++) c.fillRect(x + 3 - (j % 4), j - 3, 2, 1);
+    c.fillRect(x + 1, 0, 3, 1);
+  } else {
+    diamond(c, x + 2, 1, 2, 3, halo[id], '#fffcdc'); c.fillRect(x + 2, -3, 1, 2);
+  }
+}
+
+function flyers(c: Canvas, e: Enemy, p: Tones, t: number, b: number) {
+  const y = b - 1;
+  if (e.kind === 'CRYSTAL_SPIRIT') {
+    orbit(c, 0, y, t * .09, 6, 4, p[1], p[2], false);
+    diamond(c, 0, y, 4, 5, p[0], p[1]);
+    diamond(c, 0, y, 2, 4, p[1], p[2]);
+    orbit(c, 0, y, t * .09, 6, 4, p[1], p[2], true);
+  } else if (e.kind === 'FIRE_WISP') {
+    for (let j = -2; j <= 2; j++) {
+      const h = 3 + Math.floor(1.6 * Math.cos(j + .24 * t)) + 2 - Math.abs(j);
+      c.fillStyle = p[0]; c.fillRect(j, y - h, 1, h + 3);
+      c.fillStyle = p[1]; c.fillRect(j, y - h + 2, 1, h);
     }
-    a.forEach((line, y) => {
-      for (let x = 0; x < line.length; x++) {
-        const i = 'abco'.indexOf(line[x]);
-        if (i < 0) continue;
-        ctx.fillStyle = e.flash
-          ? '#fff4da'
-          : (e.fuse >= 0 || e.charge > 0) &&
-              i === 2 &&
-              Math.floor(e.tick / (e.fuse >= 0 ? Math.max(2, Math.ceil(e.fuse / 14)) : 4)) % 2
-            ? '#fff190'
-            : e.stains.brittleTicks && i === 2 ? '#a8e7ef'
-            : e.stains.tarTicks && i === 1 ? '#422e29' : pal[i];
-        ctx.fillRect(
-          (e.elite ? 0 : Math.floor(e.x)) + (e.lastSide === -1 ? line.length - 1 - x : x),
-          (e.elite ? 0 : Math.floor(e.y)) + y,
-          1,
-          1,
-        );
-      }
-    });
-    if (e.charge && (e.kind === 'MASON_GOLEM' || e.kind === 'FROST_MOTH' || e.kind === 'ACID_CARRIER')) {
-      const x = e.elite ? 0 : Math.floor(e.x), y = e.elite ? 0 : Math.floor(e.y);
-      if (e.kind === 'MASON_GOLEM') {
-        const hand = x + (e.lastSide > 0 ? 9 : -2), lift = Math.floor(e.charge / 12);
-        ctx.fillStyle = '#a97049'; ctx.fillRect(hand, y + 1 - lift, 5 + lift, 4 + lift);
-        ctx.fillStyle = '#e2aa72'; ctx.fillRect(hand + 1, y + 1 - lift, 3, 1);
-      } else if (e.kind === 'FROST_MOTH') {
-        ctx.fillStyle = e.charge % 6 < 3 ? '#bcfbff' : '#61aacb';
-        ctx.fillRect(x - 1, y + 1, 4, 2); ctx.fillRect(x + 8, y + 1, 4, 2);
+    diamond(c, 0, y, 2, 3, p[1], p[2]);
+  } else {
+    for (let d = -1; d <= 1; d += 2) {
+      const flap = Math.round(Math.sin(t * .36) * 2);
+      if (e.kind === 'FROST_MOTH') {
+        for (let j = 1; j < 6; j++) {
+          c.fillStyle = j === 5 ? p[0] : p[1];
+          c.fillRect(j * d, y - Math.round(j * (.65 + flap * .3)), 1, 2 + (j >> 1));
+          c.fillStyle = p[2]; c.fillRect(j * d, y - Math.round(j * (.65 + flap * .3)), 1, 1);
+        }
+        c.fillRect(d * 2, y + 2, 1, 2);
       } else {
-        const swell = Math.floor(e.charge / 12);
-        ctx.fillStyle = e.charge % 8 < 4 ? '#d0f96d' : '#76b446';
-        ctx.fillRect(x + 3 - swell, y - swell, 5 + 2 * swell, 4 + swell);
+        c.fillStyle = p[0]; c.fillRect(d * 4 - 1, y - 2, 3, 4);
+        c.fillStyle = p[2]; c.fillRect(d * 4 - 2, y - 2, 4, 1);
+        c.fillRect(d * 4, y + 2, 1, 3 + flap);
       }
     }
-    if (e.elite) ctx.restore();
+    c.fillStyle = p[0]; c.fillRect(-2, y - 2, 5, 5);
+    c.fillStyle = p[1]; c.fillRect(-1, y - 2, 3, 2);
+  }
+  c.fillStyle = p[3]; c.fillRect(0, y, 2, 1);
+}
+
+function soft(c: Canvas, e: Enemy, p: Tones, t: number, b: number) {
+  const slime = e.kind === 'OIL_SLIME', mist = e.kind === 'MIST_DAMPENER';
+  const y = slime ? (e.charge ? 1 : b) : -1 - b;
+  for (let j = -3; j <= 3; j += 2) {
+    for (let k = 0; k < 4; k++) {
+      const x = j + Math.round(Math.sin(t * .19 + j + k * .55));
+      c.fillStyle = k === 3 ? p[2] : p[0]; c.fillRect(x, k + (slime ? 0 : 1), 2, 1);
+    }
+  }
+  c.fillStyle = p[0]; c.fillRect(-4, y - 2, 8, 5); c.fillRect(-2, y - 3, 5, 1);
+  c.fillStyle = e.stains.tarTicks && p !== white ? '#422e29' : p[1]; c.fillRect(-3, y - 2, 6, 4);
+  c.fillStyle = p[2]; c.fillRect(-2, y - 2, 3, 1); c.fillRect(-3, y - 1, 1, 1);
+  if (!slime) {
+    c.fillRect(-5, y, 2, 2);
+    c.fillRect(mist ? 3 : -4, y - 4, mist ? 2 : 1, 4);
+    if (mist) c.fillRect(-5, y - 3, 2, 3);
+  }
+  c.fillStyle = p[3]; c.fillRect(1, y, 2, 1);
+}
+
+function armor(c: Canvas, e: Enemy, p: Tones, t: number, b: number) {
+  const golem = e.kind === 'MASON_GOLEM', prism = e.kind === 'PRISM_TURRET';
+  const h = Math.floor(e.height / 2), lift = Math.floor(e.charge / 11);
+  for (let d = -1; d <= 1; d += 2) {
+    const stride = golem && Math.abs(e.vx) > .04 ? Math.round(d * Math.sin(t * .32)) : 0;
+    c.fillStyle = p[0]; c.fillRect(d * 3 - 2 + stride, 1, 4, h - 1);
+    c.fillStyle = p[1]; c.fillRect(d * 3 - 2 + stride, 2, 3, 2);
+    if (golem) {
+      const hand = d === 1 ? -lift : b;
+      c.fillStyle = p[0]; c.fillRect(d * 5 - 2, hand - 2, 4, 6);
+      c.fillStyle = p[2]; c.fillRect(d * 5 - 2, hand - 2, 3, 1);
+    }
+  }
+  c.fillStyle = p[0]; c.fillRect(-4, -3 + b, 8, 6);
+  c.fillStyle = p[1]; c.fillRect(-3, -3 + b, 6, 4);
+  if (prism) {
+    diamond(c, 0, -2 + b, 5, 6, p[1], p[2]);
+    orbit(c, 0, -2 + b, t * .05, 7, 3, p[1], p[3], true);
+  } else {
+    c.fillStyle = p[0]; c.fillRect(-3, b - 6, 6, 5);
+    c.fillStyle = p[2]; c.fillRect(-3, b - 6, 6, 1); c.fillRect(-4, b - 1, 8, 1);
+    if (!golem) c.fillRect(2, b - 4, 3 + lift, 2);
+  }
+  c.fillStyle = p[3]; c.fillRect(-1, b - 3, 2 + (lift & 1), 1 + Number(!!lift));
+}
+
+function carapace(c: Canvas, e: Enemy, p: Tones, t: number, b: number) {
+  const acid = e.kind === 'ACID_CARRIER', ice = e.kind === 'ICE_CHARGER';
+  const width = ice ? 11 : acid ? 9 : 7;
+  for (let i = 0; i < 3; i++) {
+    const stride = Math.round(Math.sin(t * (.16 + Math.min(.2, Math.abs(e.vx))) + i * 2));
+    const x = i * 3 - 4;
+    c.fillStyle = p[0]; c.fillRect(x, 0, 2, 3); c.fillRect(x + stride, 3, 2, 1);
+    c.fillStyle = p[1]; c.fillRect(x, 1, 1, 2);
+  }
+  c.fillStyle = p[0]; c.fillRect(-width >> 1, -2 + b, width + 1, 4);
+  c.fillStyle = p[1]; c.fillRect(-width >> 1, -2 + b, width, 2);
+  if (ice) {
+    for (let j = 0; j < 4; j++) diamond(c, j * 3 - 5, b - 2, 1, 4 - (j & 1), p[1], p[2]);
+    c.fillStyle = p[2]; c.fillRect(4, -1, 3, 1); c.fillRect(6, -3, 1, 2);
+  } else if (acid) {
+    const swell = Math.floor(e.charge / 12);
+    diamond(c, -1, -2 + b, 4 + swell, 4 + swell, p[1], p[2]);
+    c.fillStyle = p[3]; c.fillRect(-2, b - 4, 2, 1);
+  } else {
+    c.fillStyle = p[1]; c.fillRect(-3, b - 3, 4, 2);
+    c.fillStyle = e.fuse > 0 && e.tick % Math.max(2, e.fuse >> 3) < 2 ? p[3] : p[2];
+    c.fillRect(-2, b - 3, 2, 2);
+  }
+  c.fillStyle = p[3]; c.fillRect(width >> 1, b - 1, 1, 1);
+}
+
+export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[], corpse = false) {
+  for (let i = 0; i < mobs.length; i++) {
+    const e = mobs[i];
+    if (e.dead && !corpse) continue;
+    const x = Math.floor(e.x + e.width / 2), y = Math.floor(e.y + e.height / 2);
+    const t = tick + e.width * 17 + e.height * 7 + e.kind.charCodeAt(0);
+    const b = Number(Math.sin(t * .14) > 0);
+    const p = !corpse && hitWhite(e, e.hp, e.flash > 0) ? white : tones[e.kind];
+    c.save();
+    c.translate(x, y);
+    if (e.elite && !corpse) elite(c, e, t);
+    const scale = e.elite ? 1.2 : 1;
+    c.scale(e.lastSide < 0 ? -scale : scale, scale);
+    switch (e.kind) {
+      case 'FIRE_WISP': case 'FROST_MOTH': case 'ARC_DRONE': case 'CRYSTAL_SPIRIT': flyers(c, e, p, t, b); break;
+      case 'OIL_SLIME': case 'GAS_STALKER': case 'MIST_DAMPENER': soft(c, e, p, t, b); break;
+      case 'MASON_GOLEM': case 'PRISM_TURRET': case 'STONE_TURRET': armor(c, e, p, t, b); break;
+      default: carapace(c, e, p, t, b);
+    }
+    if (e.stains.brittleTicks && p !== white) diamond(c, -2, -2, 1, 3, '#63bdef', '#cafaff');
+    c.restore();
+    const warn = corpse ? 0 : warningFraction(e);
+    if (warn) windup(c, x, y, Math.ceil(Math.max(e.width, e.height) / 2) + 2, warn, tick, e.elite ? 14 : 0);
   }
 }
