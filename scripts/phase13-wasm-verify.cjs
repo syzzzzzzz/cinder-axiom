@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { createHash } = require('node:crypto');
 const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
 const { Rects } = require('../.test-build/core/DirtyChunkManager');
-const { selectThermalKernel } = require('../.test-build/physics/WasmThermal');
+const { selectThermalKernel, thermalArena } = require('../.test-build/physics/WasmThermal');
 const { configureDepthGradient } = require('../.test-build/gameplay/BiomeClimate');
 const M = require('../.test-build/core/materials');
 const { seedSteadyStress, stepSteadyStress } = require('../.test-build/ui/SteadyStress');
@@ -72,6 +72,44 @@ function oracle(w, r) {
   return { out, events };
 }
 
+function residentLanes(mode) {
+  const w = new SimulationEngine(480, 270).world, r = new Rects(w.width, w.height);
+  w.mat[0] = M.METAL; w.temp[0] = 310; w.tempFraction[0] = -.25; w.tempNext[0] = 7;
+  const b = selectThermalKernel(w, mode, modules[mode]);
+  const a = thermalArena(w);
+  assert.ok(a, b.reason);
+  const memory = a.memory.buffer;
+  assert.equal(a.mat[0], M.METAL); assert.equal(a.temp[0], 310);
+  assert.equal(a.frac[0], -.25); assert.equal(a.delta[0], 7);
+  r.rect(0, 0, 18, 2);
+  const run = () => b.tryFlux(w, r, k, undefined, 0, 0, w.width-1, w.height-1);
+  for (let i = 0; i < 8; i++) {
+    w.temp[i] += i;
+    assert.ok(run(), b.reason);
+    assert.equal(a.memory.buffer, memory, 'no growth or detach');
+    for (const lane of [w.mat, w.temp, w.tempFraction, w.tempNext]) assert.equal(lane.buffer, memory);
+    assert.equal(a.temp[i], w.temp[i]);
+  }
+  assert.equal(b.stats.copyOutBytes, 0);
+  assert.equal(b.stats.copyInBytes, k.byteLength + 8 * (16 + 8 * r.x0.length));
+  assert.ok(b.stats.ownershipBytes >= 11 * w.size);
+  const delta = w.tempNext.slice();
+  w.mat[2 * w.width + 18] = 255;
+  assert.equal(run(), false);
+  assert.match(b.reason, /descriptor: -7/);
+  assert.deepEqual(w.tempNext, delta);
+  w.mat[2 * w.width + 18] = 0;
+  const fresh = selectThermalKernel(w, mode, modules[mode]);
+  assert.ok(thermalArena(w));
+  w.resize(480, 270);
+  assert.equal(thermalArena(w), undefined, 'even same-size realloc invalidates all prior views');
+  assert.equal(fresh.tryFlux(w, r, k, undefined, 0, 0, w.width-1, w.height-1), false);
+  assert.match(fresh.reason, /stale thermal arena/);
+  assert.equal(memory.byteLength, b.stats.arenaBytes);
+  console.log(JSON.stringify({ mode, residentLanes:4, ownershipBytes:b.stats.ownershipBytes,
+    perStepRectAndBoundsBytes:16 + 8 * r.x0.length, copyOutBytes:0, staleArenaRejected:true }));
+}
+
 function differential(mode) {
   const s = new SimulationEngine(83, 49), w = s.world, r = new Rects(w.width, w.height);
   const backend = selectThermalKernel(w, mode, modules[mode]);
@@ -136,6 +174,7 @@ for (const mode of modes) {
   assert.equal(api.variant(),Number(mode === 'wasm-simd'));
   assert.equal(api.flux(1), -1);
   assert.equal(api.flux(api.arena_base()), -2);
+  residentLanes(mode);
   differential(mode);
 }
 const branches = ['ts', ...modes].map(scene);

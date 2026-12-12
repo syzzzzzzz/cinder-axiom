@@ -12,7 +12,8 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
   checkDimensions(w.width, w.height);
   if (typeof WebAssembly === 'undefined' || !WebAssembly.validate(bytes)) throw Error('unsupported Wasm');
   const module = new WebAssembly.Module(bytes);
-  const { memory, arena_base, abi_version, variant, flux } = new WebAssembly.Instance(module).exports;
+  const instance = new WebAssembly.Instance(module);
+  const { memory, arena_base, abi_version, variant, flux } = instance.exports;
   if (!(memory instanceof WebAssembly.Memory) || !(memory.buffer instanceof ArrayBuffer) ||
       typeof arena_base !== 'function' || typeof abi_version !== 'function' || typeof variant !== 'function' ||
       typeof flux !== 'function' || abi_version() !== ABI || variant() !== Number(mode === 'wasm-simd')) {
@@ -36,13 +37,13 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
     descriptor[17 + j*2] = lengths[j];
   }
   return {
-    base, memory, buffer, flux, descriptor, width: w.width, height: w.height,
+    base, memory, buffer, flux, descriptor, exports: instance.exports, width: w.width, height: w.height,
     mat: new Uint8Array(buffer, ptr[0], n), temp: new Int16Array(buffer, ptr[1], n),
     frac: new Float32Array(buffer, ptr[2], n), delta: new Float32Array(buffer, ptr[3], n),
     x0: new Int16Array(buffer, ptr[4], c), y0: new Int16Array(buffer, ptr[5], c),
     x1: new Int16Array(buffer, ptr[6], c), y1: new Int16Array(buffer, ptr[7], c),
     k: new Float32Array(buffer, ptr[8], pairs), faces: new Uint32Array(buffer, ptr[9], n*2),
-    coefficientsLoaded: false,
+    coefficients: undefined as Float32Array | undefined,
   };
 }
 
@@ -50,22 +51,33 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
 class ThermalKernel {
   readonly stats = {
     nativeCalls: 0, tsCalls: 0, setupMs: 0, preparationMs: 0, kernelMs: 0, commitMs: 0, failures: 0,
-    copyInBytes: 0, copyOutBytes: 0, faceEvents: 0, arenaBytes: 0,
+    sparseBypass: 0, ownershipBytes: 0, copyInBytes: 0, copyOutBytes: 0, faceEvents: 0, arenaBytes: 0,
   };
   private arena?: ReturnType<typeof setup>;
   private tsStart = 0;
   effective: ThermalMode = 'ts';
   reason = '';
 
-  constructor(w: GridWorld, readonly mode: ThermalMode, bytes?: Uint8Array<ArrayBuffer>) {
+  constructor(w: GridWorld, readonly mode: ThermalMode, bytes?: Uint8Array<ArrayBuffer>,
+    private readonly opportunistic = false) {
     if (mode === 'ts') return;
     const start = performance.now();
     try {
       if ((mode !== 'wasm-scalar' && mode !== 'wasm-simd') || !bytes) throw Error('mode or module missing');
-      this.arena = setup(mode, bytes, w);
-      this.stats.arenaBytes = this.arena.buffer.byteLength;
+      // Install only after allocation and migration succeed. Never grow after publishing views.
+      const a = setup(mode, bytes, w);
+      a.mat.set(w.mat); a.temp.set(w.temp); a.frac.set(w.tempFraction); a.delta.set(w.tempNext);
+      this.stats.ownershipBytes = w.size * 11;
+      this.stats.arenaBytes = a.buffer.byteLength;
+      w.mat = a.mat; w.temp = a.temp; w.tempFraction = a.frac; w.tempNext = a.delta;
+      this.arena = a;
     } catch (err) { this.disable(err); }
     this.stats.setupMs = performance.now() - start;
+  }
+  resident(w: GridWorld) {
+    const a = this.arena;
+    return a && w.mat === a.mat && w.temp === a.temp && w.tempFraction === a.frac && w.tempNext === a.delta
+      && a.memory.buffer === a.buffer && w.width === a.width && w.height === a.height ? a : undefined;
   }
   private disable(err: unknown) {
     this.arena = undefined;
@@ -77,31 +89,41 @@ class ThermalKernel {
   tryFlux(w: GridWorld, rect: Rects, k: Float32Array, sink: FluxSink | undefined,
     left: number, top: number, right: number, bottom: number) {
     const a = this.arena, stats = this.stats;
+    if (a && this.opportunistic && rect.count <= 24) {
+      stats.sparseBypass++;
+      this.effective = 'ts';
+      this.tsStart = performance.now();
+      return false;
+    }
     if (a) {
       let count: number;
+      let executing = false;
       try {
         const start = performance.now();
-        if (a.memory.buffer !== a.buffer || w.width !== a.width || w.height !== a.height) {
+        if (!this.resident(w) || rect.width !== w.width || rect.height !== w.height || a.k.length !== k.length) {
           throw Error('stale thermal arena');
         }
         const d = a.descriptor;
         d[7] = left; d[8] = top; d[9] = right; d[10] = bottom;
-        if (!a.coefficientsLoaded) {
-          a.k.set(k); a.coefficientsLoaded = true;
+        if (a.coefficients !== k) {
+          a.k.set(k); a.coefficients = k;
           stats.copyInBytes += k.byteLength;
         }
-        a.mat.set(w.mat); a.temp.set(w.temp); a.frac.set(w.tempFraction); a.delta.set(w.tempNext);
         a.x0.set(rect.x0); a.y0.set(rect.y0); a.x1.set(rect.x1); a.y1.set(rect.y1);
-        stats.copyInBytes += w.size * 11 + rect.x0.length * 8 + 16;
+        stats.copyInBytes += rect.x0.length * 8 + 16;
         const prepared = performance.now();
         stats.preparationMs += prepared - start;
+        executing = true;
         count = a.flux(a.base);
+        // ABI v2 returns negative codes only before the first write. Never replay a partial trap.
+        executing = !(Number.isInteger(count) && count < 0);
         stats.kernelMs += performance.now() - prepared;
         if (!Number.isInteger(count) || count < 0 || count > a.faces.length || a.memory.buffer !== a.buffer) {
           throw Error('thermal flux rejected descriptor: ' + count);
         }
       } catch (err) {
         this.disable(err);
+        if (executing) throw err;
         this.tsStart = performance.now();
         return false;
       }
@@ -112,9 +134,7 @@ class ThermalKernel {
         const difference = (w.temp[j] + w.tempFraction[j]) - (w.temp[i] + w.tempFraction[i]);
         sink.flux(i, j, difference * k[w.mat[i] * MATERIAL_COUNT + w.mat[j]]);
       }
-      w.tempNext.set(a.delta);
       stats.commitMs += performance.now() - begin;
-      stats.copyOutBytes += w.tempNext.byteLength;
       stats.faceEvents += count;
       stats.nativeCalls++;
       this.effective = this.mode;
@@ -132,9 +152,14 @@ class ThermalKernel {
 
 export function thermalKernel(w: GridWorld) { return kernels.get(w); }
 
+/** Additional kernels must share the fixed arena; do not grow its memory or retain views across resize. */
+export function thermalArena(w: GridWorld) { return kernels.get(w)?.resident(w); }
+
 /** Install trusted, bundled modules only. Calling this again replaces the arena at a fixed-step boundary. */
-export function selectThermalKernel(w: GridWorld, mode: ThermalMode, bytes?: Uint8Array<ArrayBuffer>) {
-  const backend = new ThermalKernel(w, mode, bytes);
+export function selectThermalKernel(
+  w: GridWorld, mode: ThermalMode, bytes?: Uint8Array<ArrayBuffer>, opportunistic = false,
+) {
+  const backend = new ThermalKernel(w, mode, bytes, opportunistic);
   kernels.set(w, backend);
   return backend;
 }

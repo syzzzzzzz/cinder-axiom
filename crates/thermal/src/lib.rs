@@ -143,7 +143,6 @@ pub unsafe extern "C" fn flux(base: usize) -> i32 {
     let field = Field {
         mat: read!(0,u8,n), temp: read!(1,i16,n), frac: read!(2,f32,n), k: read!(8,f32,stride*stride), stride,
     };
-    if field.mat.iter().any(|&m| m as usize >= stride) { return -7; }
     let (x0,y0,x1,y1) = (read!(4,i16,c), read!(5,i16,c), read!(6,i16,c), read!(7,i16,c));
     for z in 0..c {
         if x1[z] == -1 { continue; }
@@ -151,6 +150,13 @@ pub unsafe extern "C" fn flux(base: usize) -> i32 {
         if x0[z] < 0 || y0[z] < 0 || x1[z] < x0[z] || y1[z] < y0[z] ||
             (x0[z] as usize) < x.max(l) || x1[z] as usize > r.min(x+15) ||
             (y0[z] as usize) < y.max(t) || y1[z] as usize > b.min(y+15) { return -8; }
+        // Every seam neighbour is itself an active cell. Validate exactly this footprint
+        // before writing any deltas; a sparse island never needs a full-world scan.
+        for row in y0[z] as usize..=y1[z] as usize {
+            let first = row*w + x0[z] as usize;
+            let last = row*w + x1[z] as usize;
+            if field.mat[first..=last].iter().any(|&m| m as usize >= stride) { return -7; }
+        }
     }
     let mut log = Journal {
         labels: slice::from_raw_parts_mut(a[34] as *mut u32, 2*n),
