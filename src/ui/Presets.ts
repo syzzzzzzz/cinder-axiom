@@ -16,6 +16,7 @@ import {
 } from './PresetsArena';
 
 import { WIND_TUNNEL, seedWindTunnel, lightWindTunnel } from './WindTunnelShowcase';
+import { HYDROSTATIC_LAB, seedHydrostaticFixtures } from '../physics/HydrostaticFixtures';
 
 export const SHOWCASES = [
   {
@@ -62,6 +63,11 @@ export const SHOWCASES = [
     id: WIND_TUNNEL, key: 'REALISTIC_WIND_TUNNEL', title: '拟真风洞实验室', tag: '绕流 / 文丘里 / 烟线',
     hint: '运行后观察烟线绕过试件。可换型、拖拽喷口定角，分别打开风速箭头与静压云图。',
     action: '运行风洞实验', ambient: 35, seed: seedWindTunnel,
+  },
+  {
+    id: HYDROSTATIC_LAB, key: 'HYDROSTATIC_LAB', title: '连通器与水坝', tag: '静水压 / 溢流',
+    hint: '左侧两支管只从底部连通；右侧蓄水跨过堰顶。开关压力耦合做对照。',
+    action: '运行静水压实验', ambient: 38, seed: seedHydrostaticFixtures,
   },
 ] as const;
 

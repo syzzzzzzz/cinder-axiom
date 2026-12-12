@@ -1,3 +1,4 @@
+import { MassLedger } from './MassLedger';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { GridWorld } from '../core/GridWorld';
 import type { RigidBodySystem } from '../physics/RigidBody2D';
@@ -33,7 +34,23 @@ export class LabProbes {
   history(kind:ProbeKind,slot:number):ProbeRing{
     return (kind==='point'?this.points:kind==='line'?this.lines:this.regions)[slot-1];
   }
+  private ledger?: MassLedger;
+  private balanceSlot = 0;
+  beginMassLedger(slot: number) {
+    const r = this.history('region', slot), w = this.world;
+    if (!w || !r?.active) throw new Error('place a region before measuring mass');
+    this.ledger = new MassLedger(w, Math.min(r.x,r.x1), Math.min(r.y,r.y1), Math.max(r.x,r.x1), Math.max(r.y,r.y1));
+    this.balanceSlot = slot;
+    this.bind(w);
+  }
+  massBalance() {
+    if (!this.ledger) throw new Error('no active mass ledger');
+    if (this.world?.traceSwap !== this.exchange || this.world.traceConversion !== this.convert)
+      throw new Error('mass observation interrupted');
+    return this.ledger.report();
+  }
   private readonly exchange=(a:number,b:number)=>{
+    this.ledger?.exchange(a,b);
     const w=this.world!,x=a%w.width+.5,y=(a/w.width|0)+.5,xx=b%w.width+.5,yy=(b/w.width|0)+.5;
     for(let j=0;j<2;j++){
       const r=this.lines[j];if(!r.active)continue;
@@ -51,6 +68,7 @@ export class LabProbes {
     }
   };
   private readonly convert=(i:number,from:number,to:number)=>{
+    this.ledger?.convert(i,from,to);
     const w=this.world!,x=i%w.width,y=Math.floor(i/w.width);
     for(let j=0;j<2;j++){
       const r=this.regions[j];
@@ -60,6 +78,7 @@ export class LabProbes {
   };
   private bind(w?:GridWorld){
     if(this.world!==w&&this.world){
+      this.ledger=undefined;
       this.world.traceConversion=undefined;
       this.world.traceProcess=undefined;this.world.traceSwap=undefined;this.world.tracePacket=undefined;
     }
@@ -67,8 +86,9 @@ export class LabProbes {
     if(w){
       w.traceConversion=this.regions[0].active||this.regions[1].active?this.convert:undefined;
       w.traceProcess=this.count?this.process:undefined;
-      w.traceSwap=this.lines[0].active||this.lines[1].active?this.exchange:undefined;
-      w.tracePacket=w.traceSwap?this.particle:undefined;
+      const lines=this.lines[0].active||this.lines[1].active;
+      w.traceSwap=lines||this.ledger?this.exchange:undefined;
+      w.tracePacket=lines?this.particle:undefined;
     }
   }
   private placeAny(k:ProbeKind,id:number,x:number,y:number,bx:number,by:number,s:SimulationEngine){
@@ -78,6 +98,7 @@ export class LabProbes {
     if(Math.min(x,bx)<0||Math.min(y,by)<0||Math.max(x,bx)>=w.width||Math.max(y,by)>=w.height)return false;
     if(k==='line'&&x===bx&&y===by)return false;
     if(this.world&&this.world!==w)this.clear();
+    if(k==='region'&&id===this.balanceSlot)this.ledger=undefined;
     if(!r.active){this.active++;if(k==='point')this.pointsActive++;}
     r.active=true;r.x=x;r.y=y;r.x1=bx;r.y1=by;r.reset(++this.serial);r.previousTick=s.ticks;
     this.bind(w);this.refreshContext();this.geometryRevision++;this.revision++;return true;
@@ -96,6 +117,7 @@ export class LabProbes {
   remove(id:number){return this.removeProbe('point',id);}
   removeProbe(kind:ProbeKind,id:number){
     const r=this.history(kind,id);if(!r?.active)return false;
+    if(kind==='region'&&id===this.balanceSlot)this.ledger=undefined;
     r.active=false;this.active--;if(kind==='point')this.pointsActive--;
     r.reset(++this.serial);this.bind(this.active?this.world:undefined);
     this.geometryRevision++;this.revision++;return true;
@@ -105,7 +127,8 @@ export class LabProbes {
     this.active=this.pointsActive=0;this.bind();this.lastTick=-1;this.geometryRevision++;this.revision++;
   }
   resetHistory(tick:number,w?:GridWorld){
-    if(w&&this.active)this.bind(w);
+    this.ledger=undefined;
+    if(this.active)this.bind(w??this.world);
     for(const r of this.rings){
       r.reset(++this.serial);
       if(r.active)r.previousTick=tick;

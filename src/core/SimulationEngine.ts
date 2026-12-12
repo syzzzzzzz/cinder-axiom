@@ -1,3 +1,4 @@
+import { hydrostaticFor } from '../physics/HydrostaticPressure';
 import { stepProfiles } from './StepProfile';
 import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
@@ -7,14 +8,13 @@ import { seedWizardLab } from './WizardPreset';
 import { seedCave } from './CavePreset';
 import { seedFieldLab } from './FieldLabs';
 import {
-  AIR, STONE, SAND, WATER, WOOD, OIL, LAVA, ACID, SPARK, METAL, GUNPOWDER, GLASS, FIRE,
+  AIR, STONE, SAND, WATER, WOOD, OIL, LAVA, ACID, STEAM, SPARK, METAL, GUNPOWDER, GLASS, FIRE,
   W, H, LIQUID, POWDER, GAS, phase, mobilePhase, density, flow, MOVED, ignition, conducts,
 } from './materials';
 import { Chemistry } from './Chemistry';
 import { DETACHED } from './Acid';
 import { riseSteam } from './SteamFlow';
 import { gasSpace, gasDensity, gravityTarget } from './DensityMotion';
-import { STEAM } from './materials';
 import { ThermalEngine } from './ThermalEngine';
 import { WindEntrainment } from './WindEntrainment';
 import { driftGas } from './GasAdvection';
@@ -441,6 +441,7 @@ export class SimulationEngine {
               this.cell(x, y, d);
         }
       }
+    if (hydrostaticFor(w)?.step(this.dirty)) this.changed = true;
     if (probe) probe.caEnd = performance.now();
     this.breaches.update(this.ticks);
     this.dirty.advance();

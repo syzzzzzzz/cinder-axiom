@@ -11,6 +11,8 @@ import * as ui from '../ui/HUD';
 import { getShowcase, resolveShowcase, pulseShowcase } from '../ui/Presets';
 import { WIND_TUNNEL, seedWindTunnel, type TestSection } from '../ui/WindTunnelShowcase';
 import { gameState } from './RuntimeSnapshot';
+import { HYDROSTATIC_LAB } from '../physics/HydrostaticFixtures';
+import { hydrostaticFor, setHydrostatic } from '../physics/HydrostaticPressure';
 const hints = [
   '选择一个实验，或在画布上直接绘制。',
   '开始后水向下置换原油。等分层后点「点燃油层」。',
@@ -33,6 +35,11 @@ export function createSandboxMode(
     'transition' | 'showWorldState' | 'loadPuzzle' | 'beginRun' | 'toggle' | 'resetPuzzle' | 'tick'
   >,
 ) {
+  function showPressureControl() {
+    const enabled = !!hydrostaticFor(session.sim.world);
+    hud.extra.textContent = enabled ? '关闭压力耦合' : '开启压力耦合';
+    hud.extra.setAttribute('aria-pressed', String(enabled));
+  }
   function loadLab() {
     const p = Number(hud.preset.value);
     session.requestedIgnition = false;
@@ -84,6 +91,7 @@ export function createSandboxMode(
         seedWindTunnel(session.sim.world, section);
         view.windBench.start(section, !!options?.section);
       } else showcase.seed(session.sim.world);
+      if (p === HYDROSTATIC_LAB) setHydrostatic(session.sim.world, true);
       session.sim.dirty.curr.rect(0, 0, W - 1, H - 1);
     } else if (p !== 0) session.sim.lab(p);
     options?.prepare?.();
@@ -122,7 +130,12 @@ export function createSandboxMode(
     }
     view.ambient.value = showcase ? String(showcase.ambient) : p === 7 ? '25' : p === 6 ? '7' : '46';
     view.lightingUI();
-    hud.extra.hidden = p !== 1;
+    hud.extra.hidden = p !== 1 && p !== HYDROSTATIC_LAB;
+    if (p === HYDROSTATIC_LAB) showPressureControl();
+    else {
+      hud.extra.textContent = '点燃油层';
+      hud.extra.removeAttribute('aria-pressed');
+    }
     events.clearTotals();
     if (session.paused && !fieldLab && !showcase) actions.toggle();
     return gameState(session);
@@ -187,6 +200,12 @@ export function createSandboxMode(
       }
   }
   hud.extra.onclick = () => {
+    if (session.showcaseId === HYDROSTATIC_LAB) {
+      const w = session.sim.world;
+      setHydrostatic(w, !hydrostaticFor(w));
+      showPressureControl();
+      return;
+    }
     session.requestedIgnition = true;
     hud.hint.textContent = '等原油浮到表面后自动点燃。';
     tryIgnition();
@@ -205,6 +224,8 @@ export function createSandboxMode(
   ui.clear.onclick = () => {
     if (session.mode !== 'SANDBOX') return;
     session.showcaseId = 0;
+    setHydrostatic(session.sim.world, false);
+    hud.extra.hidden = true;
     session.sim.clear();
     view.invalidateScene();
     session.wizard.stop();

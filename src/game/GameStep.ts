@@ -7,6 +7,8 @@ import type { RuntimeActions } from './RuntimeActions';
 import { stepMenuScene } from '../ui/MenuScene';
 import * as ui from '../ui/HUD';
 import { tickShowcase } from '../ui/Presets';
+import { CHANNELS, HYDROSTATIC_LAB, readHydrostaticFixture } from '../physics/HydrostaticFixtures';
+import { hydrostaticFor } from '../physics/HydrostaticPressure';
 /** Advances the current mode one fixed 60 Hz tick; physics, actor and audio-event ordering is deterministic. */
 export function createGameStep(
   session: GameSession,
@@ -73,6 +75,12 @@ export function createGameStep(
       if (session.isMenu()) stepMenuScene(session.sim);
       if (session.showcaseId) tickShowcase(session.sim, session.showcaseId);
       session.sim.step();
+      if (session.showcaseId === HYDROSTATIC_LAB && session.sim.ticks % 30 === 0) {
+        const w = session.sim.world, p = hydrostaticFor(w), f = readHydrostaticFixture(w);
+        const head = p?.pressureAt(CHANNELS.damGauge, CHANNELS.bottom - 1);
+        const label = head === undefined ? '压力耦合已关闭' : '坝底静水压 ' + head.toFixed(1) + '（求解器单位）';
+        hud.hint.textContent = '双管高差 ' + f.difference + ' px · 接水池 ' + f.spill + ' 格 · ' + label;
+      }
     }
     session.structures.step(session.isWizard()?session.wizard.player:undefined,
       session.isDungeon()?session.dungeon.enemies.audioTargets:undefined);
