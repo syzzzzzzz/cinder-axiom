@@ -3,6 +3,7 @@ import { AIR, properties } from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { setCoupledOperator, type CoupledOperator } from '../core/CoupledTick';
 import { ElectricField } from './ElectricField';
+import { faradaicFor, setElectrochemistry } from './FaradaicChemistry';
 import type { ConductorOverlay } from './MagneticFieldEddy';
 import { MagneticField, type MagneticDipole } from './MagneticField';
 import { applyRigidField, deflectPlasma, LiquidFieldImpulse,
@@ -15,6 +16,7 @@ export const electromagneticFor = (w: GridWorld) => active.get(w);
 export function setElectromagnetism(w: GridWorld, enabled: boolean) {
   if (!enabled) {
     active.delete(w);
+    setElectrochemistry(w, false);
     setCoupledOperator(w);
     return undefined;
   }
@@ -109,6 +111,7 @@ export class ElectromagneticCoupling implements CoupledOperator, PlanarElectroma
   stepFields(s: SimulationEngine) {
     const bodies = s.explosions.rigid?.bodies ?? NO_BODIES;
     this.collectBodies(bodies);
+    faradaicFor(this.w)?.prepare(this.electric);
     this.electric.step();
     this.magnetic.step(s.ticks, this.electric, this.dipoles, this.overlay);
     if (!this.electric.isPowered && !this.magnetic.sources && !this.magnetic.totalHeat) {
@@ -131,5 +134,8 @@ export class ElectromagneticCoupling implements CoupledOperator, PlanarElectroma
       b.vx += this.magnetic.brakingX(i) / b.mass;
       b.vy += this.magnetic.brakingY(i) / b.mass;
     }
+  }
+  stepChemistry(s: SimulationEngine) {
+    faradaicFor(this.w)?.step(s, this.electric);
   }
 }

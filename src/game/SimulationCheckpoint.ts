@@ -4,6 +4,7 @@ import { MATERIAL_COUNT } from '../core/materials';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { hydrostaticFor, setHydrostatic } from '../physics/HydrostaticPressure';
 import { restoreElectromagnetic, snapshotElectromagnetic } from '../physics/ElectromagneticState';
+import { restoreFaradaic, snapshotFaradaic } from '../physics/FaradaicState';
 import { CAPACITY } from '../physics/ParticlePool';
 import { BODY_CAP, PIXEL_CAP, RigidBody2D } from '../physics/RigidBody2D';
 import { packGraph, unpackGraph, type GraphPolicy } from '../sim-core/CheckpointGraph';
@@ -75,6 +76,8 @@ export async function saveCheckpoint(
   const { descriptor, data } = packGraph({ sim, structures, runtime }, policy(height));
   const hydraulic = hydrostaticFor(sim.world), fields = snapshotElectromagnetic(sim.world);
   if (hydraulic) fields.push({ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() });
+  const faradaic = snapshotFaradaic(sim.world);
+  if (faradaic) fields.push(faradaic);
   return encodeSnapshot({
     width, height, tick: sim.ticks, inputSequence: runtime.inputSequence ?? 0, materialVersion: MATERIAL_VERSION,
     sections: [
@@ -172,6 +175,7 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   validatePools(sim, structures);
   validateSupport(sim, structures);
   if (hydraulic) setHydrostatic(sim.world, true)?.restorePressure(hydraulic.bytes);
-  restoreElectromagnetic(sim.world, fields, structures.bodies?.bodies);
+  restoreElectromagnetic(sim.world, fields.filter(s => s.id !== FIELD_SECTION.FARADAY), structures.bodies?.bodies);
+  restoreFaradaic(sim.world, fields.find(s => s.id === FIELD_SECTION.FARADAY));
   return root;
 }

@@ -7,6 +7,7 @@ import type { WindEntrainment } from './WindEntrainment';
 
 export interface CoupledOperator {
   stepFields(sim: SimulationEngine): void;
+  stepChemistry?(sim: SimulationEngine): void;
 }
 
 const operators = new WeakMap<SimulationEngine['world'], CoupledOperator>();
@@ -105,6 +106,7 @@ export function advanceTick(s: SimulationEngine, fields: FieldCadence, entrainme
     s.thermal.step(left, top, right, bottom, input ?? r);
     s.phaseMs.thermal = performance.now() - thermalStart;
     if (input) fields.pending.clear();
+    coupled.stepChemistry?.(s);
     terrain(s, r, left, top, right, bottom, true, probe);
     particles(s, probe);
   } else {

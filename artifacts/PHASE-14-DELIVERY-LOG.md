@@ -87,3 +87,24 @@ the new tickets only against this RFC's gates.
   `452b7a1d5bf2d7627702794e6e8b76179b1310368e0e9bec07413e13cbd0cd84`.
 - Full local gate: 557/557, 0 skipped; 8/8 puzzles; hygiene, tsc, zero-allowance
   kernel boundary and production build passed. GameApp.ts: 103 lines.
+
+## 14.4 · Deterministic electrolysis and passive galvanic loop
+
+- Fixed integer face-charge accumulation; only a connected bath with sufficient
+  local potential difference can pair cathode and anode charge. First water H₂
+  at tick 8, rising from y=13 to y=0. Real spark combustion converted two gas
+  parcels to steam with a pressure pulse. Trial: 19 water and 3 brine conversions,
+  0 below threshold; retained oxygen 288 quanta in the water trial. Each water
+  reaction debits 18 thirds-of-grid-mass quanta, issuing 2 H₂ + 16 oxygen
+  quanta. The cathode deposits a local coarse base excess, which can neutralize
+  contacting acid. Oxygen beyond local saturation is reported as escaping.
+- Cu/Fe in ion solution, no external terminals: wire current peak 0.01018217,
+  positive Joule microheat 0.0000207353, two actual iron pixels dissolved into
+  the brine carrier. Cut wire and same-metal controls: 0 current, heat, and
+  dissolution. Open voltage 0.78 with zero current; signed source work and
+  wire heat also verified in separate acid and brine fixtures.
+- Three distinct WASM Node processes, zero history/warmup, cold tick 17 →
+  tick 38 with electrolysis and induction active: exact SHA-256
+  `e02728aaa5f8e90137412e57b64923b192a37dbb98715ee58643501fc3801091`.
+- Full local gate: 563/563, 0 skipped; 8/8 puzzles; hygiene, type check,
+  zero-allowance kernel boundary and production build passed. GameApp.ts 103.
