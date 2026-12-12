@@ -25,6 +25,22 @@ npm run replay:headless -- 0x13254085 1000 --frame diagnostic.phs3
 - Vite dev/preview 启用 COOP/COEP；独立静态站和 Android WebView 的响应头仍归各自的宿主配置。
   当前头部和诊断功能不要求 SharedArrayBuffer，传统 TS 路径不因此被关闭。
 
+## 验收状态
+
+合入主分支仅代表这批代码可供阅读和复现，不代表 Phase 13 已通过完整验收，也不发布新版本。
+
+| 验收项 | 状态 |
+| --- | --- |
+| Linux 本地回归 | 500/500 测试、8/8 炼金谜题、代码规范检查与生产构建通过 |
+| 软件 WebGL2 冷墙 | 四档共 24 次读回，1px 墙背最大值为 0；不代表硬件性能 |
+| 原 GitHub Actions | [首次运行](https://github.com/syzzzzzzz/cinder-axiom/actions/runs/48936043467)：497 通过、1 失败、2 跳过；失败因缺少 NumPy，后续门禁未执行 |
+| GitHub Actions 修订 | 补齐 NumPy、Pillow 与 Mesa/EGL，并显式检查夹具；修订后的结果以 Actions 为准 |
+| 可恢复全世界快照、确定性事件队列 | 未实现；PHS3 诊断帧不支持恢复，同步观察回调不等于事件回放 |
+| Rust scalar/SIMD 与生产引擎逐帧一致性 | 尚未接入和验证；生产路径仍使用 TypeScript |
+| Windows D3D11 真机与目标设备性能 | 本批未验证；不得用 Linux 软件渲染结果代替 |
+
+本地可复现数据见[回归报告](../artifacts/phase13-headless-boundary-verification.json)。
+
 ## 下一道硬门：可恢复快照
 
 在已提交的固定步末尾采样，按下表分别规定保存、重建和拒绝策略。现在仅有容器读写/校验与诊断命名空间。

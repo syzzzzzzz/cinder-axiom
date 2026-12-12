@@ -28,6 +28,16 @@ jobs:
           test -x "$browser"
           printf 'CHROMIUM_PATH=%s\n' "$browser" >> "$GITHUB_ENV"
           command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+      - name: Install software EGL and Python readback dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri python3-numpy python3-pil
+          mkdir -p "$RUNNER_TEMP/fixture-bin"
+          ln -s /usr/bin/python3 "$RUNNER_TEMP/fixture-bin/python3"
+          printf '%s\n' "$RUNNER_TEMP/fixture-bin" >> "$GITHUB_PATH"
+      - name: Require native EGL and Python readback fixtures
+        run: python3 -c "import sys; sys.path.insert(0, 'scripts'); import numpy, PIL, egl_support"
       - run: npm run check:hygiene
       - run: npm test
       - run: npm run verify:puzzles
