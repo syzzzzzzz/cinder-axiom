@@ -1,8 +1,12 @@
 import * as M from '../core/materials';
 import type { DungeonLab } from './DungeonLab';
 
-interface Lesson { x: number; y: number; width: number }
+export interface Lesson { x: number; y: number; width: number }
 const lessons = new WeakMap<DungeonLab, Lesson>();
+export const lessonFor = (d: DungeonLab) => lessons.get(d);
+export function restoreLesson(d: DungeonLab, state: Lesson | undefined) {
+  if (state) lessons.set(d, state);
+}
 const WIDTH = 43;
 /** An open micro-room at a reachable, clear shoulder of the real starting platform. */
 export function placeFirstLesson(d: DungeonLab) {

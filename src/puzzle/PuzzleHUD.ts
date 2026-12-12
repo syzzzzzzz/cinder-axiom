@@ -57,7 +57,7 @@ export class PuzzleHUD {
   private scored = false;
   private stars = puzzleStars();
   constructor(
-    readonly manager: PuzzleManager,
+    public manager: PuzzleManager,
     load: (i: number) => void,
     toggle: () => void,
     reset: () => void,
@@ -75,7 +75,7 @@ export class PuzzleHUD {
     }
     this.run.onclick = toggle;
     get('puzzleReset').onclick = reset;
-    this.next.onclick = () => load(manager.level.id + 1);
+    this.next.onclick = () => load(this.manager.level.id + 1);
     this.demo.onclick = demo;
     this.radius.oninput = () => text(get('puzzleRadiusValue'), this.radius.value + ' px');
     get<HTMLButtonElement>('puzzleDebugToggle').onclick = () => this.toggleDebug();

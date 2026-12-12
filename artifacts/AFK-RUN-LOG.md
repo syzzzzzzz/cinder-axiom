@@ -93,3 +93,45 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
 - Gate: 599/599 tests, zero failures/skipped, 8/8 puzzles, hygiene,
   typecheck, kernel boundary with no allowances, and production build.
   GameApp.ts 103 lines; no shader or external-media changes.
+
+## 15.3 · Ordered spells, the Faraday boss, and true mid-run continuation
+
+- The shrine editor compiles 4–6 ordered slots with explicit hit/timer,
+  multi-cast and reversed polarity. Program state is tick/sequence/slot
+  ordered: a test fires a triple at tick 6 and its child at tick 18.
+  Two trigger layers, 16 actions and a 256-reservation global queue are
+  bounded; complete cast mana is paid on admission. Legacy kits and the
+  eight puzzle fixtures keep their original input semantics.
+- Real field payloads place magnetic anchors, solve local signed
+  induction and electrode currents, transfer rail momentum, deposit
+  liquid mercury/brine, and run galvanic particles. Wet electrode
+  fixture: 17.712185 solver heat and one hydrogen packet; galvanic
+  fixture: 0.035807 heat and one dissolved quantum. Polarity reverses
+  rigid momentum; dry/glass/wall controls reject or block as intended.
+- Phase 2 of the new Faraday boss cannot be entered with DPS: in
+  the 1600×960 hall, 110 ticks of repeated extreme damage leave the
+  shield intact. Correct eddy, Joule and rigid-impulse samples release
+  the three lock types at tick 160; electromagnetic pressure reversal
+  and the gas-only counter both work. Tested 58 actual electrolysis
+  bubbles, a 42-tick telegraph, and four status-specific elite traits.
+  First broad run caught the boss replacing an explicitly selected
+  Flooded debug fixture at Depth 8. Campaign boss routing and explicit
+  biome jumps are now separate, without weakening the original test.
+- Live host checkpoints wrap the existing checksummed PHS3 kernel bytes
+  with an independently checked host graph. No initial seed, old input
+  history or pre-load steps are passed to the cold OS process. At tick 10
+  a timer action, 11 mercury packets, actor occupancy and lore history
+  are pending; continuation at tick 43 matches both hashes:
+  host `8c72531109ea9de977a857e809d2f3eb2fed32302b463da73f70e2e4cb93fd10`,
+  kernel `5ec5ee729402ebb5d54980898fa1ccf0ef37a5e2a3916f1eafbe508cacfca371`.
+  Damaged bytes are rejected before swapping worlds. The test packet
+  shrank from 9,454,720 to 658,272 bytes after lossless compression.
+- Real Chromium software smoke: browser refresh and main-menu Continue
+  restored a 1600×960 run at tick 2 with 69 HP, 43 gold and the same
+  four-slot program. The old PHS3 constructor tags are retained in
+  production minification. IndexedDB single-slot replacement is
+  transactional; a failed write keeps the previous checkpoint.
+  Windows GPU and physical Android behavior are not certified.
+- Final gate: 613/613 tests, no failures/skips, all eight puzzles,
+  hygiene/typecheck/kernel boundary with 0 allowances and build each passed.
+  GameApp.ts 106 lines; no external art/media or shader changes.

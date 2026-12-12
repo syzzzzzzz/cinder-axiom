@@ -12,6 +12,15 @@ export interface LoreMessage {
 const earlyAbyss = ['DEPTH_5', 'DEPTH_6', 'DEPTH_7', 'DEPTH_8'] as const;
 const phases = ['PHASE_1', 'PHASE_2', 'PHASE_3'] as const;
 
+export interface LoreCheckpoint {
+  seen: string[];
+  epigraphs: string[];
+  queue: LoreMessage[];
+  depth: number;
+  biome?: BiomeId;
+  seedOffset: number;
+}
+
 export class LoreDirector {
   private readonly seen = new Set<string>();
   private readonly sessionEpigraphs = new Set<string>();
@@ -19,6 +28,24 @@ export class LoreDirector {
   private depth = 0;
   private biome?: BiomeId;
   private seedOffset = 0;
+
+  checkpoint(): LoreCheckpoint {
+    return { seen: [...this.seen], epigraphs: [...this.sessionEpigraphs], queue: this.queue.map(v => ({ ...v })),
+      depth: this.depth, biome: this.biome, seedOffset: this.seedOffset };
+  }
+  restore(data: LoreCheckpoint) {
+    if (!Number.isSafeInteger(data.depth) || data.depth < 0 || !Number.isSafeInteger(data.seedOffset) ||
+      data.seedOffset < 0 || data.seedOffset > 0xffffffff || !Array.isArray(data.queue) ||
+      !Array.isArray(data.seen) || !Array.isArray(data.epigraphs) || data.queue.length > 1024 ||
+      [...data.seen, ...data.epigraphs].some(v => typeof v !== 'string')) {
+      throw new RangeError('Invalid lore checkpoint');
+    }
+    this.seen.clear(); this.sessionEpigraphs.clear(); this.queue.length = 0;
+    for (const k of data.seen) this.seen.add(k);
+    for (const k of data.epigraphs) this.sessionEpigraphs.add(k);
+    for (const v of data.queue) this.queue.push({ ...v });
+    this.depth = data.depth; this.biome = data.biome; this.seedOffset = data.seedOffset;
+  }
 
   startRun(seed: number | string): void {
     this.seen.clear();

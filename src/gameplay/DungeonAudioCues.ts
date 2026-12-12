@@ -6,7 +6,7 @@ import type { Enemy } from './EnemyBody';
 
 export type DungeonCue = 'dash' | 'chest' | 'chain' | 'slam' | 'bossDefeat' | 'heavy';
 
-export function bossAudio(dungeon: DungeonLab, boss: BossCrucible) {
+export function bossAudio(dungeon: DungeonLab, boss: Pick<BossCrucible, 'onCue' | 'x' | 'y'>) {
   boss.onCue = (kind, x = boss.x, y = boss.y) => {
     if (kind === 'charge') dungeon.wizard.player.onDangerCue?.('attack');
     else if (kind === 'chain' || kind === 'slam') {

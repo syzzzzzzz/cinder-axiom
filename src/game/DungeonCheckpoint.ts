@@ -1,0 +1,124 @@
+import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
+import { DungeonLab } from '../gameplay/DungeonLab';
+import { DungeonCombat } from '../gameplay/DungeonCombat';
+import { EnvironmentalSupplies } from '../gameplay/EnvironmentalSupplies';
+import { lessonFor, restoreLesson, type Lesson } from '../gameplay/DungeonLesson';
+import { pocketBottleState } from '../gameplay/PocketBottle';
+import { applyMutators, type MutatorState } from '../gameplay/Mutators';
+import { generateMacroTower } from '../gameplay/MacroTower';
+import { generateBossCathedral } from '../gameplay/BossCathedral';
+import { registerOneWayPlatforms } from '../gameplay/Player';
+import { BossCrucible } from '../gameplay/BossCrucible';
+import { bindDungeonBoss, isPhysicalBossHall } from '../gameplay/DungeonBossHost';
+import { bindCritical } from '../gameplay/EnemyPhysicalContact';
+import type { LoreCheckpoint } from '../lore/LoreDirector';
+import { LoreDirector } from '../lore/LoreDirector';
+import { Wands, type SpellTarget } from '../gameplay/Wands';
+import { decodeSnapshot, encodeSnapshot } from '../sim-core/SnapshotCodec';
+import { loadCheckpoint, saveCheckpoint } from './SimulationCheckpoint';
+import { packDungeonGraph, unpackDungeonGraph } from './DungeonStateGraph';
+import { dungeonSaveTypes } from './DungeonSaveTypes';
+import { DungeonActorWake } from './DungeonActorWake';
+import type { GameStructures } from './GameStructures';
+import type { StartRunOptions } from './GameTypes';
+
+const KERNEL = 0x5501, HOST = 0x5502, LANES = 0x5503;
+const sections = [KERNEL, HOST, LANES];
+const VERSION = 1;
+type WandsState = ReturnType<Wands['exportRuntime']>;
+type Pocket = ReturnType<typeof pocketBottleState>;
+type DiscoveryIds = import('../progression/DiscoverySignals').DiscoveryId[];
+type FullHost = {
+  dungeon: DungeonLab;
+  actorCells: DungeonActorWake['positions'];
+  mutators?: MutatorState;
+  loot?: EnvironmentalSupplies;
+  lesson?: Lesson;
+  pocket: Pocket;
+  wand: WandsState;
+  lore: LoreCheckpoint;
+  options: StartRunOptions;
+  discoveries: DiscoveryIds;
+  paused: boolean;
+  requestedIgnition: boolean;
+};
+function insist(v: unknown, reason: string): asserts v {
+  if (!v) throw new RangeError('Dungeon save: ' + reason);
+}
+function targets(d: DungeonLab): readonly SpellTarget[] {
+  return [...d.enemies.audioTargets, ...d.contraptions?.targets ?? [], ...d.boss?.targets ?? []];
+}
+const position = (n: number) => Number.isFinite(n);
+
+export interface DungeonSaveInput {
+  dungeon: DungeonLab;
+  structures: GameStructures;
+  actorWake: DungeonActorWake;
+  lore: LoreCheckpoint;
+  options: StartRunOptions;
+  discoveries: DiscoveryIds;
+  paused: boolean;
+  requestedIgnition: boolean;
+}
+
+export async function storeDungeonFrame(input: DungeonSaveInput) {
+  const d = input.dungeon, sim = d.sim, w = sim.world, tick = sim.ticks;
+  insist(d.layout && d.run.state === 'playing' && !d.wizard.player.dead, 'live dungeon required');
+  const host: FullHost = {
+    dungeon: d, actorCells: input.actorWake.positions, mutators: d.effects?.checkpoint(),
+    loot: DungeonCombat.loot(d), lesson: lessonFor(d), pocket: pocketBottleState(d),
+    wand: d.wizard.wands.exportRuntime(targets(d)), lore: input.lore, options: input.options,
+    discoveries: input.discoveries, paused: input.paused, requestedIgnition: input.requestedIgnition,
+  };
+  const graph = packDungeonGraph(host, dungeonSaveTypes, { sim, w });
+  const kernel = await encodeKernelLane(await saveCheckpoint(sim, input.structures, {}, true));
+  return encodeSnapshot({ width: w.width, height: w.height, tick, inputSequence: 0, materialVersion: VERSION,
+    sections: [{ id: KERNEL, bytes: kernel }, { id: HOST, bytes: graph.descriptor },
+      { id: LANES, bytes: graph.data }] });
+}
+
+export async function restoreDungeonFrame(bytes: Uint8Array) {
+  const frame = await decodeSnapshot(bytes, { materialVersion: VERSION, requiredIds: sections });
+  insist(frame.sections.length === sections.length, 'unexpected sections');
+  const [kernel, graph, lanes] = frame.sections;
+  const { sim, structures } = await loadCheckpoint(await decodeKernelLane(kernel.bytes)), w = sim.world;
+  insist(frame.tick === sim.ticks && frame.width === w.width && frame.height === w.height, 'header mismatch');
+  const host = unpackDungeonGraph(graph.bytes, lanes.bytes, dungeonSaveTypes, { sim, w }) as FullHost;
+  const d = host?.dungeon;
+  insist(d instanceof DungeonLab && d.sim === sim && typeof d.run.seed === 'string' &&
+    d.run.seed.length <= 48 && d.run.state === 'playing' && Number.isSafeInteger(d.run.floor) &&
+    d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
+  const p = d.wizard.player;
+  insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
+    p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= 100, 'invalid player');
+  insist(host.actorCells instanceof Map && host.actorCells.size <= 256 && host.pocket &&
+    Array.isArray(host.pocket.held) && host.pocket.held.length <= 24 &&
+    typeof host.requestedIgnition === 'boolean' && typeof host.paused === 'boolean' &&
+    Array.isArray(host.discoveries), 'invalid host state');
+  const lore = new LoreDirector();
+  lore.restore(host.lore);
+  const wands = new Wands();
+  Object.assign(d.wizard, { wands });
+  d.towerFactory = generateMacroTower;
+  d.cathedralFactory = generateBossCathedral;
+  d.contraptions?.bindTargets();
+  d.biomeContraptions?.bindOptics();
+  if (d.boss instanceof BossCrucible) d.boss.bindTargets();
+  bindDungeonBoss(d);
+  wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);
+  d.effects = d.tower && host.mutators ?
+    applyMutators(sim, d.tower, isPhysicalBossHall(d.tower.title) ? [] : d.run.mutatorIds,
+      d.run.seed + ':' + d.run.floor, host.mutators) : null;
+  if (d.tower?.oneWayPlatforms) registerOneWayPlatforms(w, d.tower.oneWayPlatforms);
+  Object.assign(pocketBottleState(d), host.pocket);
+  restoreLesson(d, host.lesson);
+  DungeonCombat.bind(d, host.loot ?? new EnvironmentalSupplies());
+  d.bindCombatNotifications();
+  for (const e of d.enemies.audioTargets) bindCritical(sim, e, d.enemies.onNotice);
+  if (d.biomeContraptions) d.biomeContraptions.onWarn = () => p.onDangerCue?.('attack');
+  structures.bindContactPlayer(p);
+  const actorWake = new DungeonActorWake();
+  actorWake.restore(w, host.actorCells);
+  return { sim, structures, d, actorWake, lore: host.lore, options: host.options, paused: host.paused,
+    discoveries: host.discoveries, requestedIgnition: host.requestedIgnition };
+}

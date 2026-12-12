@@ -37,7 +37,7 @@ const omitted: Record<string, readonly string[]> = {
   PressureStencil: ['factory'],
   AirflowPulse: ['liveBlast'],
   Chemistry: ['liftOil', 'onMaterialChange'],
-  Explosions: ['onMaterialChange'],
+  Explosions: ['onMaterialChange', 'onImpact'],
 };
 
 function policy(height: number, legacy = false): GraphPolicy {
@@ -55,10 +55,11 @@ function check(ok: unknown, problem: string): asserts ok {
 }
 function obj(value: unknown) { return value as Record<string, unknown>; }
 
-function profile(sim: SimulationEngine, structures: GameStructures) {
+function profile(sim: SimulationEngine, structures: GameStructures, hostContact = false) {
   const stencil = obj(sim.airflow.stencil);
   check(!stencil.worker && !stencil.busy, 'quiescent synchronous stencil required');
-  check(!structures.support?.busy && !obj(structures).player, 'host contact state is outside this checkpoint');
+  check(!structures.support?.busy && (hostContact || !obj(structures).player),
+    'host contact state is outside this checkpoint');
   const hasStructures = Number(!!structures.bodies);
   const collect = Number(structures.snapshot().enabled);
   const climateCadence = Number(!!obj(sim.thermal).climateCadence);
@@ -68,11 +69,11 @@ function profile(sim: SimulationEngine, structures: GameStructures) {
 }
 
 export async function saveCheckpoint(
-  sim: SimulationEngine, structures: GameStructures, runtime: CheckpointRuntime = {},
+  sim: SimulationEngine, structures: GameStructures, runtime: CheckpointRuntime = {}, hostContact = false,
 ) {
   check(obj(structures).sim === sim, 'scene belongs to another simulation');
   validateCommands(sim, runtime);
-  const config = profile(sim, structures);
+  const config = profile(sim, structures, hostContact);
   const { width, height } = sim.world;
   const { descriptor, data } = packGraph({ sim, structures, runtime }, policy(height));
   const hydraulic = hydrostaticFor(sim.world), fields = snapshotElectromagnetic(sim.world);

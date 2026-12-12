@@ -1,3 +1,4 @@
+import { traits, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind } from './WorldGen';
@@ -47,8 +48,13 @@ export class Enemy {
   wetConductor = false;
   magneticAnchorTicks = 0;
   lastFluxHit = -100;
+  lastCriticalTick = -100;
   onCritical?: (kind: Critical) => void;
-  get magneticArmor() { return this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM'; }
+  readonly trait?: Trait;
+  mercuryStock = 0;
+  get magneticArmor() {
+    return this.trait === '法拉第铁甲' || this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM';
+  }
   constructor(
     readonly kind: Kind,
     public x: number,
@@ -57,6 +63,8 @@ export class Enemy {
     depth = 1,
   ) {
     const [w, h, hp] = enemyStats[kind];
+    if (elite) this.trait = traits[(Math.floor(x) + 3 * Math.floor(y) + depth) & 3];
+    if (this.trait === '电解水银核') this.mercuryStock = 12;
     this.width = w + (elite ? 2 : 0);
     this.height = h + (elite ? 2 : 0);
     this.hp = Math.round(hp * (1 + 0.12 * (depth - 1)) * (elite ? 1.75 : 1));
@@ -86,7 +94,9 @@ export class Enemy {
     if (this.kind === 'MASON_GOLEM' &&
       ['环境铝热剂', 'THERMITE_LANCE', 'THERMITE', '腐蚀', 'ACID_FLASK', '环境酸囊'].includes(hit)) n *= 1.8;
     if (this.kind === 'FROST_MOTH' && ['FIREBALL', '火焰', '环境回燃', '熔岩'].includes(hit)) n *= 2;
-    const crit = physicalCritical(this.stains, classifyPhysicalHit(source, projectile),
+    const category = classifyPhysicalHit(source, projectile);
+    if (this.trait) n *= eliteScale(this, category, direct && !!projectile);
+    const crit = physicalCritical(this.stains, category,
       this.wetConductor, this.magneticAnchorTicks > 0, this.magneticArmor);
     const fracture = Math.max(crit === '碎裂暴击' ? 2 : 1, this.stains.physicalScale(source, projectile));
     n *= fracture;

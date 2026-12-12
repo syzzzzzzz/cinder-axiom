@@ -59,11 +59,13 @@ export interface SpellTarget {
   vx?: number;
   vy?: number;
   dead?: boolean;
+  onFieldHeat?(x:number,y:number,dose:number,kind:'eddy'|'joule'):void;
   containsPoint?(x: number, y: number): boolean;
   hitAt?(x: number, y: number, amount: number, source: string, projectile?: string): void;
   hurt(amount: number, source: string, projectile?: string): void;
 }
 export interface WandSlot {
+  program?: readonly import('./WandProgram').ProgramCard[];
   rarity?: 'common' | 'uncommon' | 'rare';
   affix?: import('./WandAffixes').WandAffix;
   origin?: import('../lore/ArtifactInscription').WandOrigin;

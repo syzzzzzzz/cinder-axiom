@@ -59,6 +59,7 @@ export class GameStructures {
     this.sim.explosions.rigid=enabled?this.rigid:undefined;
     world.onStructureCut=enabled ? this.cut : undefined;
   }
+  bindContactPlayer(player: Player | undefined) { this.player = player; }
   get bodies() { return this.rigid; }
   get support() { return this.integrity; }
   step(player?:Player,enemies=noEnemies) {

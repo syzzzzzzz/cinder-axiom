@@ -61,6 +61,7 @@ export class WandInspector {
       }
     });
   }
+  bind(w: Wands) { this.w = w; this.last = ''; this.update(); }
   visible(on: boolean) { this.enabled=on; if (!on) { this.hover=-1; this.pinned=false; } this.update(); }
   update(rest = this.rest) {
     this.rest=rest;

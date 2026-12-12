@@ -61,7 +61,7 @@ export class BiomeContraptions {
   readonly lamps: EmitterState[]=[];
   readonly arcs: Point[]=[];
   readonly drains: Point[]=[];
-  readonly dispose: () => void;
+  dispose: () => void = none;
   clock=0; dischargeCount=0;
   onWarn?: (x:number,y:number)=>void;
   constructor(private s:SimulationEngine,devices:readonly BiomeDevice[]) {
@@ -76,6 +76,11 @@ export class BiomeContraptions {
       else if (d.kind==='arc') this.arcs.push(d);
       else this.drains.push(d);
     }
+    this.bindOptics();
+  }
+  bindOptics() {
+    this.dispose?.();
+    const s = this.s;
     this.dispose=this.doors.length?observePrismLight(s.world,rays=>{
       for(const a of this.doors)
         if (illuminated(s,rays,a.d.sensorX,a.d.sensorY)) a.wandUntil=this.clock+3;

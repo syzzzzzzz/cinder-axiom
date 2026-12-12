@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
+  await page.waitForFunction(() => !!window.__GAME_API__);
+  const expected = await page.evaluate(() => {
+    const api = window.__GAME_API__;
+    api.setLightingBackend('legacy');
+    api.startRoguelike('PHASE15-BROWSER-COLD', { chooseKit: false, biomeId: 'MINES' });
+    api.setPaused(true);
+    const d = window.__MININOITA__.dungeon;
+    d.run.gold = 43;
+    d.wizard.player.hp = 69;
+    const ok = d.wizard.wands.installProgram(0, ['ON_TIMER', 'SPARK_BOLT', 'REVERSE', 'BRINE_ORB']);
+    if (!ok) throw Error('Program install rejected');
+    api.stepTicks(2);
+    return { tick: d.sim.ticks, seed: d.run.seed, width: d.sim.world.width, hp: d.wizard.player.hp,
+      gold: d.run.gold, program: d.wizard.wands.slots[0].program };
+  });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const b = document.getElementById('hubContinue');
+    return b && !b.hidden && b.textContent === '继续探险';
+  }, null, { timeout: 35000 });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => !!window.__GAME_API__);
+  const button = page.locator('#hubContinue');
+  await button.click({ timeout: 15000 }).catch(async e => {
+    const diagnostics = await page.evaluate(() => {
+      const b = document.getElementById('hubContinue'), h = document.getElementById('modeHub');
+      return { button: b?.outerHTML, hubVisible: !h?.hidden, saveStatus: document.getElementById('hubSaveStatus')?.textContent };
+    });
+    throw new Error(JSON.stringify({ diagnostics, errors }), { cause: e });
+  });
+  await page.waitForFunction(() => window.__MININOITA__?.dungeon?.run?.seed === 'PHASE15-BROWSER-COLD',
+    null, { timeout: 25000 }).catch(async e => {
+    const status = await page.locator('#hubSaveStatus').textContent();
+    throw new Error(JSON.stringify({ status, errors }), { cause: e });
+  });
+  const actual = await page.evaluate(() => {
+    const d = window.__MININOITA__.dungeon;
+    return { tick: d.sim.ticks, seed: d.run.seed, width: d.sim.world.width, hp: d.wizard.player.hp,
+      gold: d.run.gold, program: d.wizard.wands.slots[0].program };
+  });
+  assert.deepEqual(actual, expected);
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ expected, actual, renderer: 'Chromium software', errors }));
+} finally {
+  await browser?.close();
+  server.httpServer.close();
+}

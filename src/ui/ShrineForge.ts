@@ -26,6 +26,7 @@ export class ShrineForge {
       }
     },true);
   }
+  bind(lab: DungeonLab) { this.lab = lab; this.opened = false; }
   show(on:boolean) {
     const entering=this.box.hidden && on;
     this.box.hidden=!on;

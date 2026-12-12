@@ -24,6 +24,7 @@ export class CrucibleAnchor implements SpellTarget {
       for (let k=-1;k<=1;k++) sim.brush(cx+k,TOP+j,0,M.METAL);
     }
   }
+  bindSever(callback: () => void) { this.sever = callback; }
   sag(pixels:number) {
     if(this.dead) return;
     const cx=this.track[this.height-1];

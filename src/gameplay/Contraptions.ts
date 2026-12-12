@@ -37,7 +37,7 @@ export class Contraptions {
   readonly chains: ChainPayload[] = [];
   readonly valves: PressurizedValve[] = [];
   readonly vats: FragileVat[] = [];
-  readonly targets: SpellTarget[] = [];
+  targets: SpellTarget[] = [];
   chainCuts = 0;
   chainKills = 0;
   private time = 0;
@@ -64,14 +64,22 @@ export class Contraptions {
         const v: PressurizedValve = { id, x, y, dirX: m.dirX ?? (hash & 1 ? 1 : -1), fluidType: m.fluidType ?? fluid,
           hp: 25, maxHp: 25, state: 'INTACT', remainingSec: 0 };
         this.valves.push(v);
-        this.addTarget(x - 4, y - 3, 9, 6, () => v.state !== 'INTACT', n => this.hurtValve(v, n));
       } else if (m.kind === 'K' && this.clear(x - 4, y - 5, 9, 11)) {
         const mix = biome === 'FROZEN_VAULT' ? 'CRYO_WATER' : biome === 'CORROSIVE' ? 'ACID_TAR' : 'ETHER_OIL';
         const v: FragileVat = { id, x, y, w: 9, h: 11, mixType: m.mixType ?? mix, hp: 20, intact: true };
         this.vats.push(v);
-        this.addTarget(x - 4, y - 5, 9, 11, () => !v.intact, n => this.hurtVat(v, n));
       }
     }
+    this.bindTargets();
+  }
+  bindTargets() {
+    const out: { id: number; add: () => void }[] = [];
+    for (const v of this.valves) out.push({ id: v.id,
+      add: () => this.addTarget(v.x - 4, v.y - 3, 9, 6, () => v.state !== 'INTACT', n => this.hurtValve(v, n)) });
+    for (const v of this.vats) out.push({ id: v.id,
+      add: () => this.addTarget(v.x - 4, v.y - 5, 9, 11, () => !v.intact, n => this.hurtVat(v, n)) });
+    this.targets = [];
+    for (const v of out.sort((a, b) => a.id - b.id)) v.add();
   }
   private cell(x: number, y: number) {
     const w = this.sim.world;

@@ -32,30 +32,36 @@ const width = (r: Rect) => r.width ?? r.w ?? 0,
 function random(seed: string) {
   let n = 2166136261;
   for (let i = 0; i < seed.length; i++) n = Math.imul(n ^ seed.charCodeAt(i), 16777619);
-  return (limit: number) => {
-    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
-    return Math.floor((n / 4294967296) * limit);
-  };
+  return n >>> 0;
 }
+export type MutatorState = { age: number; drip: number; random: number; metal: Point[][] };
 export function applyMutators(
   sim: SimulationEngine,
   layout: MutationLayout,
   ids: readonly string[],
   seed: string | number,
+  state?: MutatorState,
 ) {
   const has = new Set(ids),
-    roll = random(String(seed)),
     w = sim.world,
     W = w.width,
     H = w.height;
-  sim.chemistry.ambientTemperature = has.has('SUBZERO_FREEZE') ? -5 : 20;
-  sim.explosions.radiusScale = has.has('VOLATILE_PRESSURE') ? 1.25 : 1;
-  sim.explosions.velocityScale = has.has('VOLATILE_PRESSURE') ? 1.3 : 1;
+  if (state && (![state.age, state.drip, state.random].every(Number.isSafeInteger) ||
+    state.age < 0 || state.drip < 120 || state.random < 0 || state.random > 0xffffffff ||
+    !Array.isArray(state.metal))) throw new RangeError('Invalid mutator checkpoint');
+  let rng = state?.random ?? random(String(seed));
+  const roll = (limit: number) => {
+    rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+    return Math.floor((rng / 4294967296) * limit);
+  };
+  if (!state) sim.chemistry.ambientTemperature = has.has('SUBZERO_FREEZE') ? -5 : 20;
+  if (!state) sim.explosions.radiusScale = has.has('VOLATILE_PRESSURE') ? 1.25 : 1;
+  if (!state) sim.explosions.velocityScale = has.has('VOLATILE_PRESSURE') ? 1.3 : 1;
   const solid = (i: number) => w.mat[i] !== AIR && phase[w.mat[i]] === SOLID;
   // CRUDE_SURGE is a generation-time mutation: TowerGen changes each natural
   // reservoir and stamps sealed powder casks without ever rewriting player water.
-  const metal: Point[][] = [];
-  if (has.has('OVERCHARGED_GRID')) {
+  const metal: Point[][] = state?.metal ?? [];
+  if (!state && has.has('OVERCHARGED_GRID')) {
     // Index connected metal structures only once, sampling potential arc nodes on
     // their boundaries. Even disjoint structures outside the viewport discharge.
     const seen = new Uint8Array(w.size),
@@ -94,9 +100,9 @@ export function applyMutators(
   const freeze = has.has('SUBZERO_FREEZE'),
     rain = has.has('ACID_DRIP'),
     shock = has.has('OVERCHARGED_GRID');
-  let age = 0,
-    drip = 120 + roll(121);
+  let age = state?.age ?? 0, drip = state?.drip ?? 120 + roll(121);
   return {
+    checkpoint: () => ({ age, drip, random: rng, metal }),
     step(engine: SimulationEngine) {
       if (engine !== sim || engine.world !== w) return;
       age++;

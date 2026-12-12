@@ -1,3 +1,4 @@
+import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
 import { releaseCombatFlux } from './CombatInduction';
 import { affixDamage, affixImpact, affixMana, type WandAffix } from './WandAffixes';
 import { ShotPool, type Shot } from './ShotPool';
@@ -12,43 +13,14 @@ import { isElement, elementImpact, heatMud, tracePrism, type PrismRay } from './
 import { AMPS, castCost, crystalBend, smokeLoss, startPair, thawFace, oilPrimer,
   type Amp, type START_KITS } from './WandChains';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import {
-  ICE,
-  CRYSTAL,
-  AIR,
-  GAS,
-  phase,
-  STONE,
-  ROCK,
-  WOOD,
-  WATER,
-  MUD,
-  OIL,
-  ACID,
-  SPARK,
-  FIRE,
+import { ICE, CRYSTAL, AIR, GAS, phase, STONE, ROCK, WOOD, WATER, MUD, OIL, ACID, SPARK, FIRE
 } from '../core/materials';
-
-import {
-  MODIFIERS,
-  PROJECTILES,
-  wand,
-  defaults,
-  spells, castDelayTicks, wandSpread,
-  type Projectile,
-  type Modifier,
-  type SpellTarget,
-} from './WandCatalog';
-export {
-  MODIFIERS,
-  PROJECTILES,
-  MODIFIER_NAMES,
-  PROJECTILE_NAMES,
-  type Modifier,
-  type Projectile,
-  type SpellTarget,
-  type WandSlot,
-} from './WandCatalog';
+import { WandPrograms, previewProgram, type ProgramCard } from './WandProgram';
+import { MODIFIERS, PROJECTILES, wand, defaults, spells, castDelayTicks, wandSpread,
+  type Projectile, type Modifier, type SpellTarget } from './WandCatalog';
+export { MODIFIERS, PROJECTILES, MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile,
+  type SpellTarget, type WandSlot } from './WandCatalog';
+const costs=new WeakMap<readonly ProgramCard[],number>();
 const valid = (s: SimulationEngine, x: number, y: number) =>
   x >= 0 && x < s.world.width && y >= 0 && y < s.world.height;
 export class Wands {
@@ -56,7 +28,19 @@ export class Wands {
   lastPrismRays: PrismRay[] = [];
   private emission = 0;
   private activeWorld?: SimulationEngine['world'];
-  private carry = new WeakMap<object, number>();
+  private readonly carry = new Map<object, number>();
+  readonly programs=new WandPrograms();
+  installProgram(i:number,cards:readonly string[]){
+    const w=this.slots[i];
+    if(!Number.isInteger(i)||!w||!previewProgram(cards).ok)return false;
+    w.program=Object.freeze(cards.slice() as ProgramCard[]);
+    return true;
+  }
+  clearProgram(i:number){
+    if(!this.slots[i])return false;
+    delete this.slots[i].program;
+    return true;
+  }
   get nextSlotIndex() {
     if (!this.slots[this.selected].cooldown) return 0;
     return this.emission > 0 ? 1 : 2;
@@ -82,7 +66,19 @@ export class Wands {
   private readonly shotPool = new ShotPool();
   private readonly moving: Shot[] = [];
   private readonly fx = new WandGlowPool();
+  private runtime(){
+    return {moving:this.moving,slots:this.slots,carry:this.carry,roles:this.roles,programs:this.programs,fx:this.fx,
+      lastPrismRays:this.lastPrismRays,selected:this.selected,shots:this.shots,casts:this.casts,rogue:this.rogue,
+      emission:this.emission,seed:this.seed,shotPool:this.shotPool};
+  }
+  exportRuntime(targets:readonly SpellTarget[]=[]){return saveRuntime(this.runtime(),targets);}
+  importRuntime(state:WandRuntime,targets:readonly SpellTarget[]=[],sim?:SimulationEngine){
+    const d=loadRuntime(this.runtime(),state,targets,sim);
+    this.slots=d.slots;this.selected=d.selected;this.shots=d.shots;this.casts=d.casts;this.rogue=d.rogue;
+    this.lastPrismRays=d.rays;this.seed=d.seed;this.emission=d.emission;this.activeWorld=sim?.world;
+  }
   reset() {
+    this.programs.clear(); this.carry.clear();
     this.roles.reset(); this.lastPrismRays = [];
     this.emission = 0;
     this.rogue = false;
@@ -101,6 +97,8 @@ export class Wands {
     ];
   }
   restock() {
+    this.programs.clear();
+    for(const wand of this.carry.keys())if(!this.slots.some(slot=>slot===wand))this.carry.delete(wand);
     this.shotPool.clear(this.moving);
     this.fx.count = 0;
     for (const a of this.slots) {
@@ -112,6 +110,14 @@ export class Wands {
   manaCost(i = this.selected) {
     const w = this.slots[i];
     if (!w) return 0;
+    if(w.program){
+      const cached=costs.get(w.program);
+      if(cached!==undefined)return cached;
+      const preview=previewProgram(w.program);
+      if(!preview.ok)return Infinity;
+      costs.set(w.program,preview.cost);
+      return preview.cost;
+    }
     return (
       spells[w.projectile][0] * (w.modifier === 'TRIPLE_CAST' ? 3 : 1) +
       (w.modifier === 'TRIGGER_LIGHTNING' ? 4 : w.modifier === 'FLAME_TRAIL' ? 3 : 0)
@@ -142,6 +148,7 @@ export class Wands {
   }
   forEachGlow(fn: (x: number, y: number, r: number, g: number, b: number) => void) {
     this.fx.emit(fn);
+    for(const f of this.programs.active)fn(Math.floor(f.x),Math.floor(f.y),132,241,255);
     for (const s of this.moving) {
       const v = spells[s.p];
       fn(Math.floor(s.x), Math.floor(s.y), v[5], v[6], v[7]);
@@ -327,24 +334,30 @@ export class Wands {
       n = w.modifier === 'TRIPLE_CAST' ? 3 : 1,
       cost = this.manaCost();
     if (fire && !w.cooldown && w.mana < cost) this.onNotice?.('NO MANA', x, y);
-    if (fire && !w.cooldown && w.mana >= cost && Math.hypot(aimX - x, aimY - y) > 0.01) {
-      castCost(sim, w.amplifier, x, y, aimX - x, aimY - y, this.owner);
-      w.mana -= cost;
+    const allowed=fire&&!w.cooldown&&w.mana>=cost&&Math.hypot(aimX-x,aimY-y)>.01;
+    const accepted=allowed&&(!w.program||this.programs.launch(w.program,x,y,Math.atan2(aimY-y,aimX-x)));
+    if(accepted){
+      castCost(sim,w.amplifier,x,y,aimX-x,aimY-y,this.owner);
+      w.mana-=cost;
       this.casts++;
-      this.emission = 3;
-      const infusion = reserveInfusion(w), role=this.roles.ticket(w.modifier);
-      const speed=w.amplifier==='HIGH_PRESSURE'?1.8:1;
-      if (w.projectile === 'THERMITE_LANCE' && this.owner) {
-        const d = Math.hypot(aimX - x, aimY - y);
-        this.owner.vx -= 2.8 * (aimX - x) / d;
-        this.owner.vy -= 2.8 * (aimY - y) / d;
-      }
+      this.emission=3;
       const period = castDelayTicks(w) + (this.carry.get(w) ?? 0);
       w.cooldown = Math.ceil(period - 1e-9);
       this.carry.set(w, period - w.cooldown);
       if (--w.remaining <= 0) {
         w.cooldown += w.amplifier === 'BLOOD' ? Math.ceil(w.rechargeTime / 2) : w.rechargeTime;
         w.remaining = w.burst;
+      }
+      if(w.program)this.shots++;
+    }
+    this.programs.step(sim,target);
+    if(accepted&&!w.program){
+      const infusion = reserveInfusion(w), role=this.roles.ticket(w.modifier);
+      const speed=w.amplifier==='HIGH_PRESSURE'?1.8:1;
+      if (w.projectile === 'THERMITE_LANCE' && this.owner) {
+        const d = Math.hypot(aimX - x, aimY - y);
+        this.owner.vx -= 2.8 * (aimX - x) / d;
+        this.owner.vy -= 2.8 * (aimY - y) / d;
       }
       const drops = w.projectile === 'CRYO_JET' ? 14 : w.projectile === 'TAR_WEB' ? 18 : 1;
       for (let i = 0; i < n; i++) {

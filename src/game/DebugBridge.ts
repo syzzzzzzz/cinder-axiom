@@ -185,11 +185,11 @@ export function installDebugBridge(
 ) {
   const noMutators: readonly string[] = [];
   window.__MININOITA__ = {
-    sim: session.sim,
+    get sim() { return session.sim; },
     metrics: session.metrics,
-    wizard: session.wizard,
-    dungeon: session.dungeon,
-    puzzle: session.puzzle,
+    get wizard() { return session.wizard; },
+    get dungeon() { return session.dungeon; },
+    get puzzle() { return session.puzzle; },
   };
   function triggerBreachDemo() {
     const tower = session.isDungeon() ? session.dungeon.tower : null,

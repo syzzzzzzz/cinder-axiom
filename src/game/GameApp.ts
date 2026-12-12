@@ -1,3 +1,5 @@
+import { bindContinueMenu } from './ContinueMenu';
+import { createDungeonAutosave } from './DungeonAutosave';
 import { startThermalTrial } from './BrowserThermal';
 import { GameSession } from './GameSession';
 import { createGameAudio } from './GameAudio';
@@ -25,8 +27,8 @@ export type { GameMode, StartRunOptions } from './GameTypes';
 export class GameApp {
   constructor() {
     const session = new GameSession();
-    const clock = new FrameClock();
-    const events = createSceneEvents(session.sim);
+    const clock = new FrameClock(), saves = createDungeonAutosave(session);
+    const events = createSceneEvents(() => session.sim);
     const audio = createGameAudio(session);
     const stage = document.getElementById('stage');
     if (stage) session.lore.mount(stage);
@@ -39,7 +41,7 @@ export class GameApp {
       toggle: () => router.toggle(),
       showWorldState: () => router.showWorldState(),
       enterMenu: () => router.enterMenu(),
-      showPauseMenu: () => router.showPauseMenu(),
+      showPauseMenu: () => { router.showPauseMenu(); saves.request(); },
       resumeGame: () => router.resumeGame(),
       restartMode: () => router.restartMode(),
       toggleDebugBar: (show) => router.toggleDebugBar(show),
@@ -71,6 +73,7 @@ export class GameApp {
     });
     const puzzles = createPuzzleMode(session, hud, view, events, clock, actions);
     const run = createRunMode(session, hud, view, audio, events, actions, telemetry);
+    bindContinueMenu(run.resumeSaved, () => session.isMenu());
     const sandbox = createSandboxMode(session, hud, view, audio, events, actions);
     const lab = createLabRuntime(session, view, sandbox);
     view.bindLabSync(() => lab.sync());
@@ -86,7 +89,7 @@ export class GameApp {
     const simulate = createGameStep(session, hud, audio, events, clock, actions);
     const scheduler = createLoopScheduler(session, hud, view, audio, events, clock, {
       ...actions,
-      tick: simulate,
+      tick: () => { simulate(); saves.tick(); },
     }, telemetry, performance, input.frame);
     const boot=createBootCalibration(session,view,performance,actions.stopInput);
     installDebugBridge(session, hud, view, audio, actions, lab, run.chooseStarter, run.jumpToBoss, performance, boot);

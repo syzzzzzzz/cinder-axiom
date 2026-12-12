@@ -8,6 +8,8 @@ const isolatedHeaders = {
 
 export default defineConfig({
   define: { __FIELD_SOLVER__: JSON.stringify(process.env.MININOITA_FIELD_SOLVER ?? '') },
+  // The PHS3 kernel graph uses constructor names as existing on-disk type tags.
+  esbuild: { keepNames: true },
   server: { headers: isolatedHeaders },
   preview: { headers: isolatedHeaders },
   build: {

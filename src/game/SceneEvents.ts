@@ -1,10 +1,11 @@
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { get } from '../ui/HUD';
 /** Totals count simulation events, not rendered frames; reset only when a new experiment loads. */
-export function createSceneEvents(sim: SimulationEngine) {
+export function createSceneEvents(current: () => SimulationEngine) {
   const events = get('events');
   const totals = { burning: 0, blast: 0, vapor: 0, condense: 0, acid: 0, sparks: 0 };
   function eventText() {
+    const sim = current();
     events.textContent =
       '燃烧 ' +
       totals.burning +
@@ -35,7 +36,7 @@ export function createSceneEvents(sim: SimulationEngine) {
   }
 
   function sample() {
-    const e = sim.frameEvents;
+    const e = current().frameEvents;
     totals.burning += e.burningCount;
     totals.blast += e.explosionCount;
     totals.vapor += e.vaporizeCount;

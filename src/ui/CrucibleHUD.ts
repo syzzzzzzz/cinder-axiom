@@ -3,6 +3,7 @@ import './crucible-hud.css';
 interface CoreState {
   hp:number; maxHp:number; shellHp:number; shellMax:number; phase:number; phaseText:string;
   stunTicks:number; overloadTicks:number; telegraphTicks:number; dead:boolean; falling:boolean;
+  name?: string; hint?: string;
   anchors:readonly {broken:boolean}[];
 }
 const tips = [
@@ -42,14 +43,14 @@ export class CrucibleHUD {
     if(!b) return;
     const msg=(el:HTMLElement,txt:string)=>{if(el.textContent!==txt) el.textContent=txt;};
     this.shell.update(b.shellHp,b.shellMax);this.core.update(b.hp,b.maxHp);
-    msg(this.phase,'炼金聚合炉心 · '+b.phaseText);
+    msg(this.phase,(b.name ?? '炼金聚合炉心')+' · '+b.phaseText);
     const state=b.dead?'炉心熄灭 · 中央双门已开启':b.falling?'警告：炉心坠落，撤离正下方！':
       b.overloadTicks>0?'重摔过载 · 易伤 ×1.8':b.stunTicks>0?'护壳碎裂 · 炉心硬直':
       b.telegraphTicks>0?'蓄力预警 · 立即进入掩体！':'承重锚链 '+b.anchors.filter(a=>!a.broken).length+' / 3';
     msg(this.status,state);
     const direction=portal==='victory'?'左门 · [E / ↓] 携炼金核心凯旋':
       portal==='abyss'?'右门 · [E / ↓] 下潜至深度 5':'左门：携核心通关　｜　右门：保留装备进入无限深渊';
-    msg(this.hint,b.dead?direction:tips[b.phase]??'');
+    msg(this.hint,b.name && b.dead ? '出口已解封 · [E / ↓] 前往圣山' : b.dead ? direction : b.hint ?? tips[b.phase]??'');
     this.root.dataset.warning=String(!b.dead && (b.falling || b.telegraphTicks>0));
   }
 }

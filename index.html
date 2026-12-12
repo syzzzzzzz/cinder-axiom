@@ -77,7 +77,12 @@
 </div>
 <form id="hubRun"><div class="hub-row"><label>探险路线<select id="hubRoute"><option value="standard">标准 · 四层地牢</option><option value="abyss">直入无尽深渊 · 第 5 层</option></select></label><label>世界种子<input type="text" id="hubSeed" maxlength="48" autocomplete="off" placeholder="留空随机"></label><button type="button" id="hubRandom" aria-label="随机生成种子">掷骰</button></div>
 <div id="hubAbyss" hidden><label>起始生态 <select id="hubBiome"></select></label><fieldset id="hubMutators"><legend>起始异变（留空随机）</legend></fieldset></div>
-<div class="hub-row hub-action"><output id="hubRecords"></output><button class="primary" type="submit">开始下潜 →</button></div></form>
+<div class="hub-row hub-action" style="flex-wrap:wrap">
+  <output id="hubRecords"></output>
+  <button id="hubContinue" type="button" hidden>继续探险</button>
+  <button class="primary" type="submit">开始下潜 →</button>
+  <output id="hubSaveStatus" role="status" aria-live="polite" hidden></output>
+</div></form>
 <section id="labMenu" aria-label="因果对照实验预设" hidden>
 <div class="cf-menu-head"><strong>选择对照实验</strong><label>实验种子
 <input id="cfSeedInput" value="7B" maxlength="48" spellcheck="false" autocomplete="off"></label></div>

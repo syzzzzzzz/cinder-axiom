@@ -1,3 +1,4 @@
+import { DungeonActorWake } from './DungeonActorWake';
 import { generateBossCathedral } from '../gameplay/BossCathedral';
 import { generateMacroTower } from '../gameplay/MacroTower';
 import { checkedTimeScale, type TimeScale } from './TimeScale';
@@ -37,13 +38,23 @@ export class GameSession {
       this.compendium.record(id,lab ? 'LAB' : this.mode);
     });
   }
+  readonly actorWake = new DungeonActorWake();
   readonly profiler = new ProfilerSamples();
-  readonly sim = new SimulationEngine();
-  readonly structures = new GameStructures(this.sim);
-  readonly wizard = new WizardLab();
-  readonly dungeon = new DungeonLab(this.sim, this.wizard, generateMacroTower, generateBossCathedral);
-  readonly puzzle = new PuzzleManager(this.sim);
-  readonly sandboxTools = new SandboxTools(this.dungeon);
+  sim = new SimulationEngine();
+  structures = new GameStructures(this.sim);
+  wizard = new WizardLab();
+  dungeon = new DungeonLab(this.sim, this.wizard, generateMacroTower, generateBossCathedral);
+  puzzle = new PuzzleManager(this.sim);
+  sandboxTools = new SandboxTools(this.dungeon);
+  installDungeon(world: SimulationEngine, structures: GameStructures, dungeon: DungeonLab) {
+    this.sim = world;
+    this.structures = structures;
+    this.dungeon = dungeon;
+    this.wizard = dungeon.wizard;
+    this.puzzle = new PuzzleManager(world);
+    this.sandboxTools = new SandboxTools(dungeon);
+    this.observeDiscoveries();
+  }
   readonly menuCamera = new Camera2D();
   readonly metrics = {
     fps: 0,

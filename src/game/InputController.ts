@@ -1,3 +1,4 @@
+import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { mountTouchControls } from '../input/TouchControls';
@@ -342,7 +343,8 @@ export function createInputController(
         (e.code === 'KeyE' || e.code === 'KeyS' || e.code === 'ArrowDown')
       ) {
         if (session.dungeon.overExit || session.dungeon.chestNearby >= 0 || session.dungeon.nearContract ||
-            (e.code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon)))) {
+            (e.code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
+              supportsBossInteraction(session.dungeon)))) {
           e.preventDefault();
           actions.enterPortal();
         }

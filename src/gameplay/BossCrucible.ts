@@ -22,8 +22,8 @@ export class BossCrucible {
   y = 520;
   readonly radius = R;
   readonly anchors: CrucibleAnchor[];
-  readonly core: SpellTarget;
-  readonly targets: SpellTarget[];
+  core!: SpellTarget;
+  targets!: SpellTarget[];
   readonly events = { quenches:0, chainsBroken:0, slams:0, volleys:0, spawns:0, heatPulses:0, defeats:0 };
   stunTicks = 0;
   overloadTicks = 0;
@@ -48,6 +48,10 @@ export class BossCrucible {
   private artillery = new CrucibleArtillery();
   constructor(readonly sim:SimulationEngine) {
     this.anchors = [680,800,920].map(x=>new CrucibleAnchor(sim,x,()=>this.sever(x)));
+    this.bindTargets();
+  }
+  bindTargets() {
+    for (const a of this.anchors) a.bindSever(() => this.sever(a.anchorX));
     const b=this;
     this.core={
       combatant:true, get hp(){return b.hp+b.shellHp;},

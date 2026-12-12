@@ -9,7 +9,9 @@ const supplies = new WeakMap<DungeonLab, EnvironmentalSupplies>();
 function floor(d: DungeonLab) {
   clearPocketFlights(d);
   placeFirstLesson(d);
-  const loot = new EnvironmentalSupplies();
+  bind(d, new EnvironmentalSupplies());
+}
+function bind(d: DungeonLab, loot: EnvironmentalSupplies) {
   supplies.set(d, loot);
   d.enemies.onEnvironmentReward = (x, y) => loot.drop(x, y);
   d.wizard.player.onSlam = (x, y, r) => {
@@ -46,4 +48,4 @@ function handle(d: DungeonLab, code: string) {
     default: return false;
   }
 }
-export const DungeonCombat = { floor, step, draw, handle };
+export const DungeonCombat = { floor, step, draw, handle, bind, loot: (d: DungeonLab) => supplies.get(d) };

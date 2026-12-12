@@ -20,8 +20,8 @@ export class WandGlowPool {
     this.count = w / 6;
   }
 
-  emit(fn: (x: number, y: number, r: number, g: number, b: number) => void) {
+  emit(fn: (x: number, y: number, r: number, g: number, b: number, life: number) => void) {
     const d = this.data;
-    for (let i = 0; i < this.count * 6; i += 6) fn(d[i], d[i+1], d[i+2], d[i+3], d[i+4]);
+    for (let i = 0; i < this.count * 6; i += 6) fn(d[i], d[i+1], d[i+2], d[i+3], d[i+4], d[i+5]);
   }
 }

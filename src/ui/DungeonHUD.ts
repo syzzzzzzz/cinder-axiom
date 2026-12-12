@@ -55,8 +55,9 @@ export class DungeonHUD {
   private readonly core = new CrucibleHUD(get('stage'));
   private readonly comparison: GearComparison;
   private readonly forge: ShrineForge;
+  bind(lab: DungeonLab) { this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
   constructor(
-    private readonly lab: DungeonLab,
+    private lab: DungeonLab,
     private readonly repaint: () => void,
     down: () => void,
     restart: (seed: string, repeat?: boolean) => void,

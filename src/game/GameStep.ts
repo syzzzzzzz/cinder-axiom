@@ -19,16 +19,6 @@ export function createGameStep(
   clock: FrameClock,
   actions: Pick<RuntimeActions, 'toggle' | 'showWorldState' | 'tryIgnition'>,
 ) {
-  let world=session.sim.world;
-  let actorChunks=new WeakMap<object,number>();
-  function onChunkEntry(actor:{x:number;y:number;width:number;height:number}) {
-    const grid=session.sim.chunks, x=actor.x+actor.width/2,y=actor.y+actor.height/2;
-    const cell=(x>>6)+(y>>6)*grid.cols;
-    if(actorChunks.get(actor)===cell)return;
-    actorChunks.set(actor,cell);
-    grid.wakeFootprint(Math.floor(actor.x)-1,Math.floor(actor.y)-1,
-      Math.ceil(actor.x+actor.width),Math.ceil(actor.y+actor.height));
-  }
   function trainingImpact(kind:'blast'|'crystal',x:number,y:number,_strength:number,radius=0) {
     if(kind==='blast'&&session.training&&session.sim.explosions.transferMomentum)
       pushActor(session.wizard.player,x,y,radius,3);
@@ -44,15 +34,14 @@ export function createGameStep(
       session.dungeon.run.state !== 'dead'
     )
       return;
-    if(world!==session.sim.world){world=session.sim.world;actorChunks=new WeakMap();}
+    const wake = session.actorWake, w = session.sim.world;
+    wake.begin(w);
     if (session.isDungeon()) {
       session.dungeon.updateWindow();
-      for(const mob of session.dungeon.enemies.audioTargets)
-        if(!mob.dead)onChunkEntry(mob);
+      for (const mob of session.dungeon.enemies.audioTargets) if (!mob.dead) wake.enter(mob, w.chunks);
     }
-    // Occupancy alone is not a pixel edit; motion across a boundary and any actual material
-    // writes still wake chunks. Actor collision and Stain sampling remain independent of CA sleep.
-    if (session.isWizard())onChunkEntry(session.wizard.player);
+    if (session.isWizard()) wake.enter(session.wizard.player, w.chunks);
+    wake.end();
     if (session.isPuzzle()) {
       const statusBefore = session.puzzle.status;
       if (session.demo.active) {

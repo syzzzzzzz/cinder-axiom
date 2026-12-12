@@ -1,3 +1,4 @@
+import { WandProgramEditor } from './WandProgramEditor';
 import { ALL_PROJECTILES, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
 import { WandInspector } from './WandInspector';
 import { AMPS, type Amp } from '../gameplay/WandChains';
@@ -24,6 +25,7 @@ function addOptions<K extends string>(
 
 export class WizardHUD {
   private readonly inspector: WandInspector;
+  private readonly program: WandProgramEditor;
   private run: RoguelikeRun | null = null;
   private readonly panel = get('wizardHUD');
   private readonly console = get('wandConsole');
@@ -50,7 +52,7 @@ export class WizardHUD {
   private readonly paint = get<HTMLButtonElement>('paintMode');
   private readonly buttons: HTMLButtonElement[] = [];
   constructor(
-    private readonly lab: WizardLab,
+    private lab: WizardLab,
     private readonly reset: () => void,
     private readonly resume: () => void,
   ) {
@@ -70,18 +72,20 @@ export class WizardHUD {
       this.buttons.push(b);
     }
     this.inspector = new WandInspector(lab.wands,row,this.console);
+    this.program = new WandProgramEditor(() => this.lab.wands, () => this.sync());
+    this.console.append(this.program.box);
     const equip = () => {
       const m = this.modifiers.value,
         p = this.projectiles.value,
-        i = lab.wands.selected;
-      if (this.run) this.run.equip(lab.wands, i, m, p, this.amp.value);
-      else lab.wands.configure(i, m, p);
+        i = this.lab.wands.selected;
+      if (this.run) this.run.equip(this.lab.wands, i, m, p, this.amp.value);
+      else this.lab.wands.configure(i, m, p);
       this.sync();
     };
     this.amp.onchange = this.modifiers.onchange = equip;
     this.projectiles.onchange = equip;
     this.paint.onclick = () => {
-      this.setPaint(!lab.paint);
+      this.setPaint(!this.lab.paint);
     };
     get<HTMLButtonElement>('respawn').onclick = reset;
     for (const b of this.touch.querySelectorAll<HTMLButtonElement>('button[data-move]')) {
@@ -91,17 +95,18 @@ export class WizardHUD {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         this.resume();
-        lab.input[move] = true;
+        this.lab.input[move] = true;
       };
       b.onpointerup =
         b.onpointercancel =
         b.onlostpointercapture =
           () => {
-            lab.input[move] = false;
+            this.lab.input[move] = false;
           };
     }
     this.sync();
   }
+  bind(lab: WizardLab) { this.lab = lab; this.inspector.bind(lab.wands); this.program.refresh(true); }
   setRun(run: RoguelikeRun | null) {
     this.run = run;
     this.sync();
@@ -124,6 +129,7 @@ export class WizardHUD {
     const lab = this.lab,
       w = lab.wands,
       slot = w.slots[w.selected];
+    this.program.show(this.run?.state === 'rest');
     this.ampLabel.hidden = this.amp.hidden = !this.run;
     const triggerLabel = this.modifiers.labels?.[0], carrierLabel = this.projectiles.labels?.[0];
     if (triggerLabel) say(triggerLabel, this.run ? '① 触发' : '修饰符');

@@ -1,6 +1,6 @@
 import type { BiomeId } from '../gameplay/Biomes';
 import { LoreArchive } from '../lore/LoreArchive';
-import { LoreDirector } from '../lore/LoreDirector';
+import { LoreDirector, type LoreCheckpoint } from '../lore/LoreDirector';
 import { LANDMARK_PLAQUES } from '../lore/LoreData';
 import { nearLandmarkPlaque } from '../lore/LandmarkPlaque';
 import { LoreOverlay } from '../ui/LoreOverlay';
@@ -30,6 +30,11 @@ export class GameLore {
   leave() {
     this.tower=null;this.readBiome=undefined;this.readUntil=this.endingUntil=0;this.endingMusic=undefined;
     this.overlay?.clear();
+  }
+  restore(state: LoreCheckpoint, tower: TowerLayout | null) {
+    this.leave();
+    this.director.restore(state);
+    this.tower = tower;
   }
   ending(which:'core'|'abyss') {
     this.overlay?.clear();

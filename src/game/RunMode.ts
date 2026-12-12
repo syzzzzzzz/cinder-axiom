@@ -1,3 +1,4 @@
+import { restoreDungeonFrame } from './DungeonCheckpoint';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
 import type { SceneView } from './SceneView';
@@ -131,6 +132,46 @@ export function createRunMode(
     )
       throw new RangeError('未知环境异变。');
   }
+  async function resumeSaved(bytes: Uint8Array) {
+    if (!session.isMenu()) return false;
+    const frame = await restoreDungeonFrame(bytes);
+    if (!session.isMenu()) return false;
+    const cues = {
+      scroll: session.dungeon.onScrollPicked, audio: session.dungeon.onAudioCue,
+      warning: session.wizard.player.onDangerCue, kill: session.dungeon.enemies.onKill,
+      structure: session.structures.onSound,
+    };
+    actions.transition('ROGUELIKE');
+    session.installDungeon(frame.sim, frame.structures, frame.d);
+    hud.wizardHUD.bind(frame.d.wizard);
+    hud.dungeonHUD.bind(frame.d);
+    hud.puzzleHUD.manager = session.puzzle;
+    frame.d.onScrollPicked = cues.scroll;
+    frame.d.onAudioCue = cues.audio;
+    frame.d.enemies.onKill = cues.kill;
+    frame.d.wizard.player.onDangerCue = cues.warning;
+    frame.structures.onSound = cues.structure;
+    session.actorWake.restore(frame.sim.world, frame.actorWake.positions);
+    session.lore.restore(frame.lore, frame.d.tower);
+    session.runDiscoveries.clear();
+    for (const id of frame.discoveries) session.runDiscoveries.add(id);
+    session.runOptions = frame.options;
+    session.lastSeed = hud.dungeonHUD.seed.value = frame.d.run.seed;
+    session.requestedIgnition = frame.requestedIgnition;
+    session.pendingStarter = false;
+    frame.d.wizard.stop();
+    hud.preset.value = '8';
+    hud.wizardHUD.visible(true);
+    hud.wizardHUD.setRun(frame.d.run);
+    hud.dungeonHUD.visible(true);
+    ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：已继续存档');
+    hud.labRun.textContent = '开始下潜';
+    hud.extra.hidden = true;
+    events.clearTotals();
+    enterDepth();
+    if (frame.paused && !session.paused) actions.toggle();
+    return true;
+  }
   function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): PublicState {
     if (typeof seed !== 'string') throw new TypeError('种子须为文本。');
     validatePlan(options.biomeId, options.mutatorIds);
@@ -228,6 +269,7 @@ export function createRunMode(
     enterPortal,
     beginRun,
     startRoguelike,
+    resumeSaved,
     finishRun,
     jumpDepth,
     jumpToBoss: () => jumpDepth(4, undefined, undefined, true),

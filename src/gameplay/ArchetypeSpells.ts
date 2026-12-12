@@ -5,6 +5,11 @@ import { ROLE_MODS, type Modifier } from './WandCatalog';
 export type RoleTicket = { id:Modifier; spent:boolean };
 export class ArchetypeSpells {
   private fuses:{sim:SimulationEngine;world:object;x:number;y:number;left:number}[]=[];
+  exportFuses(){return this.fuses.map(({x,y,left})=>({x,y,left}));}
+  importFuses(fuses:ReturnType<ArchetypeSpells['exportFuses']>,sim?:SimulationEngine){
+    if(!sim&&fuses.length)throw Error('Pending fuse requires a simulation');
+    this.fuses=sim?fuses.map(f=>({...f,sim,world:sim.world})):[];
+  }
   reset() { this.fuses=[]; }
   ticket(m:Modifier):RoleTicket|undefined {
     return ROLE_MODS.some(v=>v===m) ? {id:m,spent:false} : undefined;
