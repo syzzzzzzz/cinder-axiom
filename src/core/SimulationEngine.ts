@@ -1,3 +1,4 @@
+import { stepProfiles } from './StepProfile';
 import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
 import { Breaches } from './Breaches';
@@ -378,12 +379,8 @@ export class SimulationEngine {
     this.ticks++;
     this.chemistry.begin(this.ticks);
     this.explosions.begin();
-    const W = w.width,
-      CX = r.cx,
-      left = this.left,
-      right = this.right,
-      top = this.top,
-      bottom = this.bottom;
+    const W = w.width, CX = r.cx, probe = stepProfiles.get(w);
+    const { left, right, top, bottom } = this;
     let start = performance.now();
     const input = this.fields.input(r, this.ticks);
     if (input) this.thermal.step(left, top, right, bottom, input);
@@ -399,10 +396,10 @@ export class SimulationEngine {
     this.phaseMs.airflow = performance.now() - start;
     start = performance.now();
     const partialSleep = this.chunks.activeChunks < this.chunks.dirty.length;
-    const c0 = left >> 4,
-      c1 = right >> 4;
+    const c0 = left >> 4, c1 = right >> 4;
     // Reset movement flags across all active chunks before any chemistry runs.
-    for (let pass = 0; pass < 2 && r.count; pass++)
+    for (let pass = 0; pass < 2 && r.count; pass++) {
+      if (pass && probe) probe.chemistryStart = performance.now();
       for (let cy = top >> 4; cy <= bottom >> 4; cy++)
         for (let c = c0; c <= c1; c++) {
           const i = cy * CX + c;
@@ -411,21 +408,23 @@ export class SimulationEngine {
             x1 = Math.min(right, r.x1[i]),
             y0 = Math.max(top, r.y0[i]),
             y1 = Math.min(bottom, r.y1[i]);
+          if (probe && pass && x1 >= x0 && y1 >= y0) probe.caCells += (x1-x0+1)*(y1-y0+1);
           if (!pass) {
             for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) w.flags[y * W + x] &= 254;
           } else for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.chemistry.cell(x, y);
         }
+    }
+    if (probe) probe.chemistryEnd = performance.now();
     this.explosions.flush();
     this.frameEvents.explosionCount = this.explosions.count;
     this.frameEvents.explosionRadius = this.explosions.radiusPeak;
-    const land = this.particles.landed,
-      ignite = this.particles.ignited;
+    const { landed: land, ignited: ignite } = this.particles;
+    if (probe) probe.particleStart = performance.now();
     this.particles.step();
+    if (probe) probe.particleEnd = performance.now();
     if (
-      this.chemistry.changed ||
-      this.explosions.count ||
-      land !== this.particles.landed ||
-      ignite !== this.particles.ignited
+      this.chemistry.changed || this.explosions.count ||
+      land !== this.particles.landed || ignite !== this.particles.ignited
     )
       this.changed = true;
     if (r.count)
@@ -443,6 +442,7 @@ export class SimulationEngine {
               this.cell(x, y, d);
         }
       }
+    if (probe) probe.caEnd = performance.now();
     this.breaches.update(this.ticks);
     this.dirty.advance();
     this.phaseMs.ca = performance.now() - start;

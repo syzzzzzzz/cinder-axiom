@@ -1,3 +1,4 @@
+import { stepProfiles } from './StepProfile';
 import { thermalKernel } from '../physics/WasmThermal';
 import { ClimateCadence, CLIMATE_EPS } from './ClimateCadence';
 import type { GridWorld } from './GridWorld';
@@ -202,6 +203,8 @@ export class ThermalEngine {
     const deltaHeat = w.tempNext,
       latent = w.phaseHeat;
     const witness = w.observations;
+    const probe = stepProfiles.get(w);
+    if (probe) probe.fluxStart = performance.now();
     // Compute east and south fluxes once; clip insulating outer faces and active-region seams.
     const kernel = this.diffusionEnabled ? thermalKernel(w) : undefined;
     if (this.diffusionEnabled && !kernel?.tryFlux(w, r, K, witness, left, top, right, bottom)) {
@@ -252,6 +255,7 @@ export class ThermalEngine {
       }
       kernel?.recordTs();
     }
+    if (probe) probe.fluxEnd = performance.now();
     // Additional disjoint metal bonds exchange equal and opposite energy AFTER the stable stencil.
     const metalPass = this.metalPass++ & 3;
     let changed = false;
@@ -337,11 +341,14 @@ export class ThermalEngine {
         // The heat frontier runs regardless of CA residency. Only a substantial heat pulse
         // keeps the CA residency ring awake; actual phase/ignition writes separately wake their cells.
         if (maxX >= minX) {
+          const edge = probe ? performance.now() : 0;
           this.active.rect(minX, minY, maxX, maxY, !climate);
           if (sx1 >= sx0) this.dirty.chunks.wakeFootprint(sx0-1,sy0-1,sx1+1,sy1+1);
+          if (probe) probe.edgeMs += performance.now()-edge;
         }
       }
     }
+    if (probe) probe.phaseEnd = performance.now();
     return changed;
   }
 }

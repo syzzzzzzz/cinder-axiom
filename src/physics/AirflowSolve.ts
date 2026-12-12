@@ -1,3 +1,4 @@
+import { stepProfiles } from '../core/StepProfile';
 import { pressureCoefficient } from './StencilKernel';
 import type { AirflowGrid } from './AirflowGrid';
 
@@ -79,6 +80,8 @@ function advect(g: AirflowGrid, b: ActiveWind, dissipating:boolean) {
 /** MAC face fluxes: divergence and pressure gradient are a matched backward/forward pair. */
 export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array, dissipating=false) {
   advect(g,b,dissipating);
+  const probe = stepProfiles.get(g);
+  const start = probe ? performance.now() : 0;
   const { width: w, vx, vy, solidMask: wall, divergence: div } = g;
   let p = g.pressure,
     q = g.pressureNext;
@@ -121,4 +124,5 @@ export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array
       vy[i] = wall[i] || wall[i + w] ? 0 : clampSpeed(vy[i] - p[i + w] + p[i]);
     }
   }
+  if (probe) probe.pressureMs += performance.now()-start;
 }
