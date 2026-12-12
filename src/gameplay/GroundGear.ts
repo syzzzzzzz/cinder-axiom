@@ -13,7 +13,7 @@ export interface GroundGear {
 }
 export class GroundGearPool {
   items: GroundGear[] = [];
-  shop?: GroundGear;
+  readonly market: GroundGear[] = [];
   restX = 0;
   private seed = 0;
   private kills = 0;
@@ -32,7 +32,18 @@ export class GroundGearPool {
     const { run, layout } = this.lab;
     this.seed = recipeHash(run.seed + '|' + run.floor + '|goods');
     this.items = []; this.restX = this.kills = 0;
-    this.shop = this.item(0, this.seed + 1, 72, 0, 14 + run.floor * 2);
+    this.market.length = 0;
+    const priceDepth = Math.min(15, run.floor);
+    const open = this.spells.filter(id => !run.projectiles.includes(id));
+    const practical = this.item(1, this.seed + 7, 72, 0, 7 + priceDepth);
+    const specialty = this.item(1, this.seed + 8, 72, 0, 9 + priceDepth);
+    if (practical.bottle === specialty.bottle)
+      specialty.bottle = BOTTLES[(BOTTLES.indexOf(practical.bottle!) + 1) % BOTTLES.length];
+    this.market.push(practical, specialty);
+    if (open.length) this.market.push({
+      kind: 'scroll', spell: open[this.seed % open.length], x: 72, y: 0, price: 14 + priceDepth * 2,
+    });
+    this.market.push(this.item(2, this.seed + 1, 72, 0, 23 + priceDepth * 3));
     const cathedral = this.lab.tower?.cathedral;
     if (cathedral) {
       this.items.push({kind:'scroll',spell:'CRYO_JET',...cathedral.station,price:0});
@@ -95,13 +106,9 @@ export class GroundGearPool {
   }
   get nearby() {
     const { run, wizard } = this.lab;
-    if (run.state === 'rest' && this.shop?.kind === 'scroll' && this.shop.spell &&
-      run.projectiles.includes(this.shop.spell)) {
-      const cards = this.spells.filter((id) => !run.projectiles.includes(id));
-      if (cards.length) this.shop.spell = cards[this.seed % cards.length];
-      else this.shop = this.item(2, this.seed + 3, 72, 0, 22 + run.floor * 2);
+    if (run.state === 'rest') {
+      return this.atMarket ? this.market.find(q => this.isAvailable(q)) : undefined;
     }
-    if (run.state === 'rest') return this.shop && Math.abs(this.shop.x - this.restX) < 28 ? this.shop : undefined;
     if (run.state !== 'playing') return;
     let distance = 28, result: GroundGear | undefined;
     for (const q of this.items) {
@@ -110,10 +117,27 @@ export class GroundGearPool {
     }
     return result;
   }
+  get atMarket() { return this.lab.run.state === 'rest' && Math.abs(72 - this.restX) < 28; }
+  isAvailable(q: GroundGear) {
+    return q.kind !== 'scroll' || !q.spell || !this.lab.run.projectiles.includes(q.spell);
+  }
+  buy(q: GroundGear) {
+    const index = this.market.indexOf(q);
+    if (index < 0 || !this.atMarket || !this.isAvailable(q) || !this.acquire(q)) return false;
+    this.market.splice(index, 1);
+    return true;
+  }
   collect() {
     const q = this.nearby;
+    if (!q) return false;
+    if (this.atMarket) return this.buy(q);
+    if (this.lab.run.state !== 'playing' || !this.acquire(q)) return false;
+    this.items.splice(this.items.indexOf(q), 1);
+    return true;
+  }
+  private acquire(q: GroundGear) {
     const { run, wizard } = this.lab;
-    if (!q || q.price > run.gold) return false;
+    if (q.price > run.gold) return false;
     if (q.bottle) run.anvil.bottles[q.bottle]++;
     else if (q.kind === 'wand' && q.wand) {
       wizard.wands.slots[wizard.wands.selected] = q.wand;
@@ -122,8 +146,6 @@ export class GroundGearPool {
     else return false;
     if (q.spell) this.lab.onScrollPicked?.(q.spell);
     run.gold -= q.price;
-    if (q === this.shop) this.shop = undefined;
-    else this.items.splice(this.items.indexOf(q), 1);
     return true;
   }
   draw(c: CanvasRenderingContext2D) {

@@ -24,6 +24,8 @@ type Point = { x: number; y: number };
 export type TowerRect = Point & { width: number; height: number };
 type Feature = TowerRect & { material: number };
 export interface TowerLayout extends FloorLayout {
+  vault?: import('./PhysicalVault').PhysicalVault;
+  blueprintPlacement?: import('./GrammarBlueprints').InstalledRoom;
   biomeDevices?: import('./BiomeContraptions').BiomeDevice[];
   grammar?: {secretRoom:TowerRect;branchRoom:TowerRect;landmarkName:string;route?:Point[];
     challengeRoom?:TowerRect;challengeGate?:TowerRect};

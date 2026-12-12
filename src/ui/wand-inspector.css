@@ -22,3 +22,5 @@
   margin:.35rem 0 0;padding-top:.25rem;border-top:1px solid #81735166;
   color:#bca982;font:italic 11px/1.4 Georgia,serif;
 }
+.wi-stock {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.2rem}
+.wi-stock button {text-align:left;white-space:normal}

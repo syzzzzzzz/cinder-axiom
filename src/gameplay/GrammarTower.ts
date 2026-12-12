@@ -3,7 +3,7 @@ import type { SimulationEngine } from '../core/SimulationEngine';
 import type { TowerLayout } from './TowerGen';
 import { BIOMES, type BiomeId } from './Biomes';
 import { GrammarCanvas,pixelRect,type TileRect } from './GrammarCanvas';
-import { materializeNaturalFluids } from './NaturalFluids';
+import { materializeNaturalFluids, naturalBasinReadings } from './NaturalFluids';
 import { BIOME_GRAMMAR } from './BiomeGrammar';
 import { planLandmarkFirst,landmarkTitles } from './LandmarkFirstGen';
 import { stampBiomeDevices } from './BiomeContraptions';
@@ -13,10 +13,12 @@ import { paintDungeonMasonry } from './DungeonMasonry';
 import { decorateLandmark } from './LandmarkScenography';
 import { appendCanopyLamps } from './CanopyLamps';
 import { pixelAABBBlocked, registerOneWayPlatforms } from './Player';
-import { type MapValidationInput } from './MapValidator';
+import { lineBranch, installBlueprint, reachableRoom, inRoom, type InstalledRoom } from './GrammarBlueprints';
+import { binaryBiomeTiles,computeBiomeMorphometrics,validateDungeonMap,type MapValidationInput } from './MapValidator';
 import { finishTerminalWalk,groundExit } from './TerminalWalk';
 type Point={x:number;y:number};
-type Draft=TowerLayout & MapValidationInput & {tileGrid:string[][];secret:Point;blueprintIds:string[]};
+type Draft=TowerLayout & MapValidationInput & {tileGrid:string[][];secret:Point;blueprintIds:string[];
+  blueprintPlacement?:InstalledRoom;blueprintFallback?:string};
 const palette:Record<string,number>={'#':M.STONE,'w':M.WOOD,'~':M.WATER,'o':M.OIL,a:M.ACID,l:M.LAVA,
   i:M.ICE,n:M.CRYO_GEL,t:M.STICKY_TAR,e:M.ETHER,c:M.CRYSTAL,p:M.PRISM_CRYSTAL,m:M.METAL,
   z:M.ACID_GAS,h:M.THERMITE};
@@ -41,11 +43,12 @@ function stands(g:GrammarCanvas) {
   return out;
 }
 export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,biome:BiomeId,
-  mutators:readonly string[],art:boolean):Draft {
+  mutators:readonly string[],art:boolean,fallback?:string):Draft {
   sim.resize(1600,960);
   const g=new GrammarCanvas(seed+'|'+biome),cfg=BIOME_GRAMMAR[biome];
   const route=planLandmarkFirst(g,biome);
-  const s=seal(g),eligible=stands(g);
+  const placed=fallback?undefined:installBlueprint(g,route,biome,seed);
+  const s=seal(g),eligible=stands(g).filter(p=>!placed||!inRoom(placed,p.x,p.y));
   for(const glyph of ['L','C','V','K','E','E','E','E','E','E']){
     const p=eligible.pop();if(p)g.put(p.x,p.y,glyph);
   }
@@ -91,6 +94,9 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
     }
   }
   g.detail?.(w);
+  if (placed)lineBranch(w,placed,biome,g);
+  // A tar jacket needs a retaining lip above its hollow core, not a levitating liquid ceiling.
+  if(placed?.id==='BACKDRAFT_TRAP_A')rect((placed.x+9)*16,(placed.y+9)*16,96,4,M.WOOD);
   out.pools=materializeNaturalFluids(w,g,biome,surge,out.weakPoints,seed,true);
   w.lockOuterShell(32,48);
   if(out.chests.length){
@@ -144,6 +150,24 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
     }
   }
   sim.dirty.curr.rect(0,0,1599,959);sim.changed=true;
+  if(placed){
+    let accessible=false;
+    const validation=validateDungeonMap(w,out,poses=>{accessible=reachableRoom(placed,poses);});
+    // A branch can leave the exit reachable but split the common air return behind a vent.
+    // Reject the entire draft in that case, never patch a hole into the sealed bell.
+    const split=biome==='CORROSIVE' && computeBiomeMorphometrics(binaryBiomeTiles(w)).sealedVentChambers<
+      g.devices.filter(d=>d.kind==='vent').length;
+    const unsupported=naturalBasinReadings(w).some(b=>
+      b.width>=24 && b.height>=7 && b.groundedColumns<.88*b.wetColumns);
+    if(!validation.valid||!accessible||split||unsupported){
+      const failed=Object.keys(validation).filter(key=>validation[key as keyof typeof validation]===false);
+      const why=!accessible?'unreachable':split?'split return':unsupported?'unsupported pool':failed.join(',');
+      const reason=placed.id+': '+why;
+      return stampGrammarTower(sim,seed,depth,biome,mutators,art,reason);
+    }
+    out.blueprintIds.push(placed.id);
+    out.blueprintPlacement=placed;
+  }else out.blueprintFallback=fallback??'no compatible site';
   return out;
 }
 

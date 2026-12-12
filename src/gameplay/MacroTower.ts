@@ -4,6 +4,7 @@ import type { BiomeId } from './Biomes';
 import { createMacroLayout } from './MacroLayout';
 import { stampMacroTower } from './MacroStamp';
 import { stampGrammarTower,attachGrammarRewards } from './GrammarTower';
+import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlacement';
 import { validateDungeonMap } from './MapValidator';
 import { chooseLandmarkPlaque } from '../lore/LandmarkPlaque';
 
@@ -18,7 +19,18 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
       createMacroLayout(key, biome, landmarkId === 'DISTILLATION_TOWER' ? 2 : 1),
       depth, biome, mutators, withArt, landmarkId) : stampGrammarTower(sim,key,depth,biome,mutators,withArt);
     let poses:readonly {x:number;y:number}[]=[];
-    const validation = validateDungeonMap(sim.world,draft,p=>{poses=p;});
+    let validation = validateDungeonMap(sim.world,draft,p=>{poses=p;});
+    if (validation.valid && !landmarkId && draft.grammar) {
+      const vault = placeDungeonVault(sim.world, draft, poses, key);
+      if (vault) {
+        draft.vault = vault;
+        validation = validateDungeonMap(sim.world, draft, p => { poses = p; });
+        if (validation.valid && !reachableVaultEntrance(poses, vault)) {
+          failed = 'side-vault entrance unreachable';
+          continue;
+        }
+      }
+    }
     if (validation.valid) {
       if(draft.grammar)attachGrammarRewards(sim.world,draft,poses);
       const plaque=chooseLandmarkPlaque(sim.world,draft,poses);

@@ -1,3 +1,4 @@
+import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { mountTouchControls } from '../input/TouchControls';
 import { adjacentTimeScale, cameraShortcut } from './TimeScale';
 import { bindTimeControls } from '../ui/TimeControls';
@@ -335,7 +336,7 @@ export function createInputController(
         (e.code === 'KeyE' || e.code === 'KeyS' || e.code === 'ArrowDown')
       ) {
         if (session.dungeon.overExit || session.dungeon.chestNearby >= 0 || session.dungeon.nearContract ||
-            (e.code === 'KeyE' && session.dungeon.gear.nearby)) {
+            (e.code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon)))) {
           e.preventDefault();
           actions.enterPortal();
         }

@@ -1,5 +1,6 @@
 import { BOTTLES, ELEMENT_NAMES, type Socket } from '../gameplay/AlchemyAnvil';
 import type { DungeonLab } from '../gameplay/DungeonLab';
+import { PROJECTILE_NAMES } from '../gameplay/Wands';
 import { STAGES, control, node } from './WandInspector';
 
 export class ShrineForge {
@@ -46,8 +47,25 @@ export class ShrineForge {
     this.mark.style.left=(50+gear.restX/2)+'%';
     this.action.replaceChildren();
     if(Math.abs(gear.restX+72)>=28) {
-      this.action.append(gear.nearby ? control('[E] 查看并购买 '+gear.nearby.price+' 金',()=>this.interact()) :
-        node('p','A / D 移动，靠近后按 E 交互。'));
+      if (!gear.atMarket) {
+        this.action.append(node('p', 'A / D 移动；到商人处选择补给。'));
+        return;
+      }
+      this.action.append(node('p', '圣山货架 · 可用 ' + run.gold + ' 金 · [E] 购买第一件'));
+      const shelf = node('div', '', 'wi-stock');
+      const offers = gear.market.filter(q => gear.isAvailable(q));
+      for (const q of offers) {
+        const item = q.wand ? q.wand.name + ' · 法力 ' + q.wand.manaMax
+          : q.bottle ? ELEMENT_NAMES[q.bottle] + ' · 灌注瓶'
+          : q.spell ? '卷轴 · ' + PROJECTILE_NAMES[q.spell] : '补给';
+        const b = control(item + ' · ' + q.price + ' 金', () => {
+          if (gear.buy(q)) this.sync();
+          this.draw();
+        });
+        b.disabled = run.gold < q.price;
+        shelf.append(b);
+      }
+      this.action.append(offers.length ? shelf : node('p', '这一层的货已售完。'));
       return;
     }
     this.action.append(control('[E] '+(this.opened?'收起':'打开')+'炼金铁砧',()=>this.interact()));

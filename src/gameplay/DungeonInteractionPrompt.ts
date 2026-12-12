@@ -3,9 +3,12 @@ import { BIOMES } from './Biomes';
 import type { OptionalRoom } from './OptionalRoom';
 import type { DungeonLab } from './DungeonLab';
 import { deathEpitaph } from '../lore/DeathEpitaph';
+import { drawDungeonVault } from './DungeonVaultPlacement';
+export { VaultScene } from './DungeonVaultPlacement';
 
 export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox: number, oy: number,
   recentlyOpened: boolean) {
+    drawDungeonVault(d,c);
     if (!d.boss && (d.overExit || d.chestNearby >= 0 || recentlyOpened)) {
       const p = d.wizard.player,
         l = d.overExit

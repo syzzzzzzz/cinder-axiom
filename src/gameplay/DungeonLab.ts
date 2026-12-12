@@ -22,7 +22,7 @@ import { GroundGearPool } from './GroundGear';
 import { OptionalRoom } from './OptionalRoom';
 import { WizardLab } from './WizardLab';
 import { bossAudio, type DungeonCue } from './DungeonAudioCues';
-import { drawDungeonPrompt, localContract, dungeonAccidentReport } from './DungeonInteractionPrompt';
+import { drawDungeonPrompt, localContract, dungeonAccidentReport, VaultScene } from './DungeonInteractionPrompt';
 import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
 import type { LandmarkId } from './Landmarks';
@@ -270,7 +270,7 @@ export class DungeonLab {
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
     this.wizard.step(this.sim, this.boss ? [...targets,...this.boss.targets] : targets);
-    this.biomeContraptions?.step();
+    VaultScene.step(this);
     this.boss?.step(p,this.enemies,this.camera);
     if (machines) {
       const prior = machines.chainKills;
@@ -357,7 +357,7 @@ export class DungeonLab {
           this.onAudioCue?.('chest',this.wizard.player.x,this.wizard.player.y);
         });
       }
-      if (this.gear.nearby) return this.gear.collect();
+      if (this.gear.nearby || VaultScene.nearby(this)) return VaultScene.collect(this);
       const index = this.chestNearby;
       if (index < 0) return false;
       this.opened.add(index);

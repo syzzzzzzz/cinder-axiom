@@ -1,3 +1,4 @@
+import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { CrucibleHUD } from './CrucibleHUD';
 import { GearComparison } from './GearComparison';
 import { ShrineForge } from './ShrineForge';
@@ -202,7 +203,8 @@ export class DungeonHUD {
     const contract = this.lab.contract;
     const local = this.lab.nearContract;
     const tracking = contract?.state === 'active' || contract?.state === 'ready';
-    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 && !local && !tracking;
+    const vault = VaultScene.nearby(this.lab);
+    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 && !local && !tracking && !vault;
     say(
       this.portal,
       bossPortal === 'victory' ? '左门 · 携炼金核心凯旋 [E / ↓]' :
@@ -213,7 +215,8 @@ export class DungeonHUD {
           : '进入圣山 · E / ↓'
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
-          : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓' : contract?.prompt ?? '',
+          : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓'
+          : vault ? '密库 · E 布置样品' : contract?.prompt ?? '',
     );
     if (this.lastState !== key) {
       this.lastState = key;
