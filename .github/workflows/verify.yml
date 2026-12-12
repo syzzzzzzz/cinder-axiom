@@ -1,0 +1,51 @@
+name: Project verification
+
+on:
+  push:
+    branches: [main, 'phase13/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Linux software WebGL2 and deterministic TS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright-core install --with-deps chromium
+      - name: Require native browser and FFmpeg
+        shell: bash
+        run: |
+          browser="$(node -p "require('playwright-core').chromium.executablePath()")"
+          test -x "$browser"
+          printf 'CHROMIUM_PATH=%s\n' "$browser" >> "$GITHUB_ENV"
+          command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+      - name: Install software EGL and Python readback dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri python3-numpy python3-pil
+          mkdir -p "$RUNNER_TEMP/fixture-bin"
+          ln -s /usr/bin/python3 "$RUNNER_TEMP/fixture-bin/python3"
+          printf '%s\n' "$RUNNER_TEMP/fixture-bin" >> "$GITHUB_PATH"
+      - name: Require native EGL and Python readback fixtures
+        run: python3 -c "import sys; sys.path.insert(0, 'scripts'); import numpy, PIL, egl_support"
+      - run: npm run check:hygiene
+      - run: npm test
+      - run: npm run verify:puzzles
+      - run: npm run build
+      - name: Confirm software cold-wall readbacks
+        run: node scripts/verify-rc-wall-webgl.mjs --cloud "$RUNNER_TEMP/rc-wall.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cold-wall-software
+          path: ${{ runner.temp }}/rc-wall.json
+          if-no-files-found: error

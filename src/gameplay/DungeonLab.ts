@@ -23,7 +23,7 @@ import { OptionalRoom } from './OptionalRoom';
 import { WizardLab } from './WizardLab';
 import { bossAudio, type DungeonCue } from './DungeonAudioCues';
 import { drawDungeonPrompt, localContract, dungeonAccidentReport } from './DungeonInteractionPrompt';
-import { configureDepthGradient } from '../core/DepthGradient';
+import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
 import type { LandmarkId } from './Landmarks';
 export const DEFAULT_DUNGEON_SEED = 'MININOITA-5B';

@@ -71,7 +71,7 @@ test('PRISM_BEAM contacts charge the live receiver for its three physical light 
   a.equal(d.doors[0].charge,48);d.dispose();
 });
 test('VentWindow: an intact or only scratched face stays sealed; a clear throat creates a real exchange flow',()=>{
-  const {configureDepthGradient}=require('../.test-build/core/DepthGradient');
+  const {configureDepthGradient}=require('../.test-build/gameplay/BiomeClimate');
   const s=new SimulationEngine(112,96),m={kind:'vent',x:44,y:36,width:4,height:16,dirX:1,
     chamber:{x:48,y:24,width:40,height:40}};
   fill(s,44,20,48,48,M.STONE);fill(s,48,24,40,40,M.AIR);

@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {SimulationEngine}=require('../.test-build/core/SimulationEngine');
-const {sampleDepthField,configureDepthGradient}=require('../.test-build/core/DepthGradient');
+const {sampleDepthField,configureDepthGradient}=require('../.test-build/gameplay/BiomeClimate');
 const {BiomeContraptions}=require('../.test-build/gameplay/BiomeContraptions');
 const {ecology}=require('../.test-build/gameplay/EnemyEcology');
 const M=require('../.test-build/core/materials');

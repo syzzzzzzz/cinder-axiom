@@ -1,5 +1,5 @@
 import { lightFuel } from './Combustion';
-import { emitDiscovery } from '../progression/DiscoverySignals';
+import { physicsObserver } from './PhysicalObservations';
 import * as M from './materials';
 import type { GridWorld } from './GridWorld';
 import type { AtmosphereField } from '../physics/AtmosphereField';
@@ -59,7 +59,7 @@ export class ElementReactions {
         this.wake(k);
       }
       this.write(j,rule.productB); this.setTemp(j,freeze);
-      if (++e.frozen === 20) emitDiscovery(w,'T03');
+      e.frozen++; physicsObserver(w)?.frozen(e.frozen);
     } else if (rule.kind === Contact.ColdQuench) {
       const budget = (w.temp[j]+w.tempFraction[j])*M.heatCapacity[M.LAVA]
         + (w.temp[i]+w.tempFraction[i])*M.heatCapacity[M.CRYO_GEL]+w.phaseHeat[i]+w.phaseHeat[j];
@@ -69,7 +69,7 @@ export class ElementReactions {
         / M.heatCapacity[M.OBSIDIAN];
       w.temp[j] = Math.round(t); w.tempFraction[j] = t-w.temp[j]; w.temp[i] = nitrogen;
       air?.quenchPulse(x,y,rule.pressureDelta);
-      e.quenched++; emitDiscovery(w,'T04');
+      e.quenched++; physicsObserver(w)?.event('quench');
     } else if (rule.kind === Contact.Absorb && w.moisture[i] <= 223) {
       // 32 moisture units represent one whole parcel of water, referenced at ambient.
       const heat = (w.temp[j]+w.tempFraction[j]-20)*M.heatCapacity[M.WATER]+w.phaseHeat[j];
@@ -121,7 +121,7 @@ export class ElementReactions {
       this.events.drilled++;
       this.columnDepth[x] = this.lastMelt[x] === y-1 ? Math.min(255,this.columnDepth[x]+1) : 1;
       this.lastMelt[x] = y;
-      if (this.columnDepth[x] === 4) emitDiscovery(w,'T05');
+      physicsObserver(w)?.drilled(this.columnDepth[x]);
       break;
     }
   }
@@ -182,7 +182,7 @@ export class ElementReactions {
         const temp = w.temp[i], fraction = w.tempFraction[i];
         this.write(i,M.CERAMIC); w.temp[i] = temp; w.tempFraction[i] = fraction;
         w.flags[i] |= M.BAKED_MUD;
-        if (++e.baked === 15) emitDiscovery(w,'T06');
+        e.baked++; physicsObserver(w)?.baked(e.baked);
         return;
       }
     }

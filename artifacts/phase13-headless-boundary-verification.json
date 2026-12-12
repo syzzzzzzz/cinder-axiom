@@ -1,0 +1,61 @@
+{
+  "scope": "Phase 13 boundary and diagnostic replay milestone; not a Phase 13 release",
+  "testedSource": "7b0ba14",
+  "hygiene": {
+    "success": true,
+    "files": 309,
+    "legacyReverseDependencyPairs": 0
+  },
+  "tests": {
+    "tests": 500,
+    "pass": 500,
+    "fail": 0,
+    "skipped": 0
+  },
+  "authoredPuzzles": {
+    "passed": 8,
+    "total": 8
+  },
+  "productionBuild": true,
+  "gameAppLines": 102,
+  "browserIsolation": {
+    "dev": true,
+    "preview": true,
+    "chromium": "143.0.7499.4"
+  },
+  "softwareWebGL2": {
+    "ok": true,
+    "readbacks": 24,
+    "maxBehindWall": 0,
+    "actualWindowsD3D11": false
+  },
+  "stationaryDepthOne": {
+    "tick300SleepRatio": 0.9466666666666667,
+    "tick360SleepRatio": 0.9253333333333333
+  },
+  "replay": {
+    "scope": "diagnostic-sampled-fields",
+    "restorable": false,
+    "backend": "ts",
+    "seed": 321208453,
+    "ticks": 1000,
+    "checkpoints": [
+      {
+        "tick": 500,
+        "sampledFieldSha256": "e1d556a081dac8ae655b68c46e60d5c66be713fb85d61455f58bda7775a421b3"
+      },
+      {
+        "tick": 1000,
+        "sampledFieldSha256": "bbcddd2a5e29f854b0e0c77151ac3e97aff9417ea2fbe2e167236050df1c2c98"
+      }
+    ],
+    "diagnosticFrameBytes": 143112,
+    "diagnosticFrameSha256": "e741982f2b143fde843b71b957c57f5b5c6f0bc5a322e78e1a6c84f7a7df00f3"
+  },
+  "remaining": [
+    "world snapshot and restore",
+    "deterministic side-effect queue",
+    "integrated Rust scalar/SIMD",
+    "Windows D3D11 retest and target-device benchmark"
+  ]
+}

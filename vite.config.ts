@@ -1,6 +1,13 @@
 import { defineConfig } from 'vite';
 
+const isolatedHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
 export default defineConfig({
+  server: { headers: isolatedHeaders },
+  preview: { headers: isolatedHeaders },
   build: {
     rollupOptions: {
       output: {

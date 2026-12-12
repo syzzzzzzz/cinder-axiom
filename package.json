@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "replay:headless": "tsc -p tsconfig.test.json && node tests/setup.cjs && node scripts/phase13-replay.cjs",
     "verify:audio": "node scripts/render-phase11-sampler.mjs",
     "verify:ost24": "node scripts/verify-ost24.mjs",
     "dev": "vite",

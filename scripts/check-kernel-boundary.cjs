@@ -2,21 +2,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-// Exact pairs are migration debt, not directories or general-purpose exclusions.
-const legacy = new Set([
-  'src/core/Chemistry.ts -> src/progression/OilIgnitions.ts',
-  'src/core/Chemistry.ts -> src/progression/DiscoverySignals.ts',
-  'src/core/Combustion.ts -> src/progression/OilIgnitions.ts',
-  'src/core/DepthGradient.ts -> src/gameplay/Biomes.ts',
-  'src/core/ElementReactions.ts -> src/progression/DiscoverySignals.ts',
-  'src/core/GasAdvection.ts -> src/progression/DiscoverySignals.ts',
-  'src/core/ThermalEngine.ts -> src/progression/DiscoverySignals.ts',
-  'src/core/ThermalEngine.ts -> src/progression/ThermalWitness.ts',
-  'src/physics/AtmosphereField.ts -> src/progression/DiscoverySignals.ts',
-  'src/physics/ParticlePool.ts -> src/progression/DiscoverySignals.ts',
-  'src/physics/SteamPressure.ts -> src/progression/DiscoverySignals.ts',
-]);
-
 const kernel = /^src\/(?:core|physics|sim-core)\//;
 const host = /^src\/(?:audio|game|gameplay|input|lab|lore|perf|progress|progression|puzzle|render|telemetry|ui)\//;
 
@@ -68,4 +53,4 @@ function checkKernelBoundary(root, files, options, allowances = new Set()) {
   return errors;
 }
 
-module.exports = { checkKernelBoundary, legacy };
+module.exports = { checkKernelBoundary };
