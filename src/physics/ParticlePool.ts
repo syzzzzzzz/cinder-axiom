@@ -169,7 +169,7 @@ export class ParticlePool {
         continue;
       }
       const wind = this.airflow;
-      if (wind) {
+      if (wind?.couplingEnabled) {
         const u = wind.velocityX(x0, y0), v = wind.velocityY(x0, y0);
         const drag = ember ? 0.12 : 0.035;
         if (u !== 0 || v !== 0) {

@@ -1,3 +1,5 @@
+import { impulseParticles } from './RigidDynamics';
+import type { RigidBodySystem } from './RigidBody2D';
 import { lightFuel, canLight } from '../core/Combustion';
 import type { AtmosphereField } from './AtmosphereField';
 import * as M from '../core/materials';
@@ -23,6 +25,8 @@ export class Explosions {
   private readonly seen = new Uint8Array(SHATTER_SIDE ** 2);
   atmosphere?: AtmosphereField;
   airflow?: AirflowField;
+  rigid?: RigidBodySystem;
+  transferMomentum = true;
   transferWind = true;
   onMaterialChange?: (kind: 'iceShatter' | 'crystalShatter' | 'woodBreak', x: number, y: number) => void;
   onImpact?: (kind: 'blast' | 'crystal', x: number, y: number, strength: number, radius?: number) => void;
@@ -157,6 +161,10 @@ export class Explosions {
     radius = Math.max(2, Math.round(Math.min(32, radius) * this.radiusScale));
     power = Math.max(0.2, Math.min(3, power));
     if (cx < 0 || cy < 0 || cx >= this.w.width || cy >= this.w.height) return;
+    if(this.transferMomentum){
+      impulseParticles(this.pool,cx,cy,radius,power);
+      this.rigid?.radialImpulse(cx,cy,radius,power);
+    }
     if (this.transferWind) this.airflow?.impulse(cx, cy, radius, power,true);
     this.onImpact?.('blast', cx, cy, Math.max(inputPower, radius * power), radius);
     this.count++;

@@ -1,3 +1,4 @@
+import { pushActor } from '../gameplay/WaveImpulse';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
 import type { GameAudio } from './GameAudio';
@@ -28,8 +29,15 @@ export function createGameStep(
     grid.wakeFootprint(Math.floor(actor.x)-1,Math.floor(actor.y)-1,
       Math.ceil(actor.x+actor.width),Math.ceil(actor.y+actor.height));
   }
+  function trainingImpact(kind:'blast'|'crystal',x:number,y:number,_strength:number,radius=0) {
+    if(kind==='blast'&&session.training&&session.sim.explosions.transferMomentum)
+      pushActor(session.wizard.player,x,y,radius,3);
+  }
   function tick() {
     if (session.pendingStarter) return;
+    const blasts=session.sim.explosions;
+    if(session.training&&!session.isDungeon()&&!blasts.onImpact)blasts.onImpact=trainingImpact;
+    else if(!session.training&&blasts.onImpact===trainingImpact)blasts.onImpact=undefined;
     if (
       session.isDungeon() &&
       session.dungeon.run.state !== 'playing' &&

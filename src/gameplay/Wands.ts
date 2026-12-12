@@ -377,16 +377,16 @@ export class Wands {
     this.moving.length = live;
   }
   private advanceShot(sim: SimulationEngine, s: Shot, target?: Targets) {
-      if (this.rogue) {
-        s.vx += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityX(s.x, s.y) * 0.04));
-        s.vy += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityY(s.x, s.y) * 0.04));
+      if (this.rogue && sim.airflow.couplingEnabled) {
+        s.vx += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityX(s.x, s.y) * 0.055));
+        s.vy += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityY(s.x, s.y) * 0.055));
       }
       const v = spells[s.p],
         dx = s.vx,
         dy = s.vy,
         length = Math.hypot(dx, dy),
         steps = Math.ceil(length * 2);
-      if (s.p === 'FIREBALL') sim.airflow.wake(s.x, s.y, dx * 0.28, dy * 0.28);
+      if (s.p === 'FIREBALL' && sim.airflow.couplingEnabled) sim.airflow.wake(s.x, s.y, dx * 0.28, dy * 0.28);
       let px = Math.floor(s.x),
         py = Math.floor(s.y);
       for (let i = 1; i <= steps; i++) {

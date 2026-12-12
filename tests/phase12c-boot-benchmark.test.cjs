@@ -118,7 +118,7 @@ test('12C manual policy overrides new recommendations and restores automatic wit
 test('12C four baselines bind independent RC/SSR, field and physical budgets',()=>{
  const rows=Object.values(QUALITY_PROFILES);
  a.deepEqual(rows.map(q=>[q.rcScale,q.ssrSteps,q.fieldStride,q.rigidBudget]),[
-  [1,24,1,32],[1,8,1,20],[.75,0,2,12],[.5,0,2,6],
+  [1,24,1,128],[1,8,1,20],[.75,0,2,12],[.5,0,2,6],
  ]);
  a.ok(rows[0].multiBounce&&rows[1].multiBounce&&!rows[2].multiBounce&&!rows[3].postProcessing);
  a.ok(rows[3].particleBudget<rows[0].particleBudget&&rows[2].sleepTicks<rows[0].sleepTicks);

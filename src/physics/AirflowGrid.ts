@@ -179,6 +179,10 @@ export class AirflowGrid {
     if (solid !== this.solidMask[i]) this.maskChanged = true;
     this.solidMask[i] = solid;
     if (this.solidMask[i]) {
+      // Close all four MAC faces immediately, including the two owned by adjacent sleeping cells.
+      if (cx) this.vx[i-1] = this.vxNext[i-1] = 0;
+      if (cy) this.vy[i-this.width] = this.vyNext[i-this.width] = 0;
+      this.vxNext[i] = this.vyNext[i] = this.curl[i] = 0;
       this.vx[i] = this.vy[i] = this.pressure[i] = this.pressureNext[i] = this.pulse[i] = 0;
     }
   }

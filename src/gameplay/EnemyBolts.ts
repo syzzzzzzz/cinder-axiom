@@ -23,9 +23,9 @@ export function advanceBolts(s: SimulationEngine, p: Player, bolts: Bolt[], tick
 function advance(s: SimulationEngine, p: Player, b: Bolt, tick: number) {
       b.life--;
       if (!b.fire) b.vy += 0.012;
-      if (b.fire) {
-        b.vx = Math.max(-4, Math.min(4, b.vx + 0.07 * s.airflow.velocityX(b.x, b.y)));
-        b.vy = Math.max(-4, Math.min(4, b.vy + 0.07 * s.airflow.velocityY(b.x, b.y)));
+      if (b.fire && s.airflow.couplingEnabled) {
+        b.vx = Math.max(-4, Math.min(4, b.vx + 0.10 * s.airflow.velocityX(b.x, b.y)));
+        b.vy = Math.max(-4, Math.min(4, b.vy + 0.10 * s.airflow.velocityY(b.x, b.y)));
         s.airflow.wake(b.x, b.y, b.vx * 0.025, b.vy * 0.025);
       }
       const n = Math.ceil(Math.hypot(b.vx, b.vy));

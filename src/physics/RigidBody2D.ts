@@ -1,3 +1,5 @@
+import { impulseBody, solveLinks, splitBody, type Link } from './RigidDynamics';
+import { properties } from '../core/materials';
 import { rigidWindLoad } from './RigidWindLoad';
 import { RigidOccupancy } from './RigidOccupancy';
 import { AIR, GAS, LIQUID, WATER, OIL, CRYO_GEL, MOVED, SOLID, density, phase } from '../core/materials';
@@ -6,10 +8,10 @@ import type { DirtyChunkManager } from '../core/DirtyChunkManager';
 import type { AirflowField } from './AirflowField';
 import { marchingSquares, type Contour } from './MarchingSquares';
 
-export const BODY_CAP=32, PIXEL_CAP=4096, MIN_BODY=24;
+export const BODY_CAP=128, PIXEL_CAP=4096, MIN_BODY=24;
 export type FractureOrigin = 'collapse' | 'cut';
 export const HARD_RIGID_STRIKE = 2.5; // pixels per simulation tick
-export type BodyContact=(x:number,y:number,speed:number,mat:number,id:number,origin:FractureOrigin)=>void;
+export type BodyContact=(x:number,y:number,speed:number,mat:number,id:number,origin:FractureOrigin,slot:number)=>void;
 export type RigidAudioCue = (kind:'collapse'|'splash',x:number,y:number,strength:number)=>void;
 export class RigidBody2D {
   origin:FractureOrigin='cut';
@@ -53,7 +55,26 @@ export class RigidBodySystem {
   private hx=0; private hy=0;
   settled=0; extracted=0;
   // Existing bodies finish their motion when the admission budget drops; never erase matter.
-  private limit=24;
+  private limit=BODY_CAP;
+  readonly links:Link[]=[];
+  connect(a:number,b:number,breakStrain=.5) {
+    if(a===b||this.links.length>=BODY_CAP||!Number.isFinite(breakStrain)||breakStrain<0)return false;
+    const p=this.bodies.find(q=>q.id===a),q=this.bodies.find(q=>q.id===b);
+    if(!p||!q||this.links.some(l=>l.a===a&&l.b===b||l.a===b&&l.b===a))return false;
+    const length=Math.hypot(p.x-q.x,p.y-q.y);
+    if(!length)return false;
+    this.links.push({a,b,length,breakStrain});return true;
+  }
+  radialImpulse(x:number,y:number,r:number,power:number){
+    if(!(r>0&&power>0&&Number.isFinite(x+y+r+power)))return;
+    for(let i=this.count-1;i>=0;i--){
+      const b=this.bodies[i],peak=impulseBody(b,x,y,r,power);
+      if(this.count>=this.limit||b.n<2*MIN_BODY||peak<.75+properties[b.mat[0]].fractureStrength)continue;
+      const child=this.free.pop()??new RigidBody2D();
+      if(!splitBody(b,child,this.w.width,MIN_BODY,this.seq+1)){this.free.push(child);continue;}
+      this.seq++;this.bodies.push(child);
+    }
+  }
   get budget(){return this.limit;}
   setBudget(limit:number){
     if(Number.isFinite(limit)) this.limit=Math.max(0,Math.min(BODY_CAP,Math.trunc(limit)));
@@ -63,7 +84,7 @@ export class RigidBodySystem {
   onCutPoolImpact?:()=>void;
   clear(){
     while(this.bodies.length)this.free.push(this.bodies.pop()!);
-    this.settled=this.extracted=this.pairContacts=0;
+    this.links.length=0;this.settled=this.extracted=this.pairContacts=0;
   }
   extract(indices:ArrayLike<number>,vx=0,vy=0,spin=0,length=indices.length,origin:FractureOrigin='cut'):number {
     if(!Number.isInteger(length)||length<MIN_BODY||length>PIXEL_CAP||length>indices.length||this.count>=this.limit){
@@ -120,12 +141,7 @@ export class RigidBodySystem {
     const c=Math.cos(a),s=Math.sin(a);
     let n=0,sx=0,sy=0;
     this.peer=undefined;
-    const nearby=this.nearby;nearby.length=0;
-    for(const other of this.bodies){
-      if(other===b)continue;
-      const r=b.radius+other.radius;
-      if((x-other.x)**2+(y-other.y)**2<=r*r)nearby.push(other);
-    }
+    const nearby=this.nearby;
     // Walk the extracted, simplified polygon (including holes); long edges are sampled <= 0.7px apart.
     for(const poly of b.contours){
       let j=poly.x.length-1;
@@ -140,6 +156,7 @@ export class RigidBodySystem {
           if(this.solid(Math.floor(wx),Math.floor(wy))){sx+=rx;sy+=ry;n++;continue;}
           for(let k=0;k<nearby.length;k++){
             const other=nearby[k],dx=wx-other.x,dy=wy-other.y;
+            if(dx*dx+dy*dy>other.radius*other.radius)continue;
             const xx=Math.floor(other.originX+other.cos*dx+other.sin*dy);
             const yy=Math.floor(other.originY-other.sin*dx+other.cos*dy);
             if(xx<0||xx>=this.w.width||!other.mask.has(yy*this.w.width+xx))continue;
@@ -175,34 +192,49 @@ export class RigidBodySystem {
     return .15*(1-displaced*b.n/(samples*b.mass));
   }
   step(airflow?:AirflowField,onImpact?:BodyContact,onAudio?:RigidAudioCue){
+    if(this.links.length)solveLinks(this.links,this.bodies);
     for(let i=this.bodies.length-1;i>=0;i--){
       const b=this.bodies[i];b.age++;
-      const u=airflow?.velocityX(b.x,b.y)??0,v=airflow?.velocityY(b.x,b.y)??0;
+      const field=airflow && 'couplingEnabled' in airflow && !airflow.couplingEnabled?undefined:airflow;
+      const u=field?.velocityX(b.x,b.y)??0,v=field?.velocityY(b.x,b.y)??0;
       const gravity=this.fluidAcceleration(b);
-      if(airflow?.labWindActive) rigidWindLoad(b,airflow,this.w.width);
+      if(field?.labWindActive) rigidWindLoad(b,field,this.w.width);
       b.vx=clamp(b.vx+(u-b.vx)*.008,8);b.vy=clamp(b.vy+gravity+(v-b.vy)*.006,8);
       b.omega=clamp(b.omega*.994,Math.min(.24,6/b.radius));
       const speed=Math.hypot(b.vx,b.vy)+Math.abs(b.omega)*b.radius;
       const steps=Math.max(1,Math.ceil(speed/.65));
       let support=false, slam=0, slamX=0, slamY=0;
       const entrySpeed=Math.max(0,b.vy)+Math.abs(b.omega)*b.radius*.28;
+      // Peers are fixed during this body's substeps. Refresh the swept candidates on rebound.
+      let refresh=true;
       for(let k=0;k<steps;k++){
+        if(refresh){
+          this.nearby.length=0;
+          const reach=b.radius+Math.hypot(b.vx,b.vy)*(steps-k)/steps;
+          for(const other of this.bodies){
+            if(other===b)continue;
+            const r=reach+other.radius;
+            if((b.x-other.x)**2+(b.y-other.y)**2<=r*r)this.nearby.push(other);
+          }
+          refresh=false;
+        }
         const x=b.x+b.vx/steps,y=b.y+b.vy/steps,a=b.angle+b.omega/steps;
         if(x===b.x||!this.collides(b,x,b.y,b.angle))b.x=x;
-        else{this.impulse(b,-Math.sign(b.vx),0);b.contacts++;}
+        else{refresh=true;this.impulse(b,-Math.sign(b.vx),0);b.contacts++;}
         if(!this.collides(b,b.x,y,b.angle))b.y=y;
         else{
           if(!b.landedSound&&b.vy>Math.max(slam,1.25)){
             slam=b.vy;slamX=b.x+this.hx;slamY=y+this.hy;
           }
-          support ||= b.vy>=0;this.impulse(b,0,-Math.sign(b.vy));b.contacts++;
+          support ||= b.vy>=0;refresh=true;this.impulse(b,0,-Math.sign(b.vy));b.contacts++;
         }
         if(a===b.angle||!this.collides(b,b.x,b.y,a)){b.angle=a;b.cos=Math.cos(a);b.sin=Math.sin(a);}
         else{b.omega*=-.16;b.contacts++;}
       }
+      this.peer=undefined;this.nearby.length=0;
       if(support){b.vx*=.7;b.omega*=.58;}
       this.soundContact(b,entrySpeed,slam,slamX,slamY,onAudio);
-      if(onImpact&&speed>=1.5)this.contact(b,speed,onImpact);
+      if(onImpact&&speed>=1.5)this.contact(b,speed,onImpact,i);
       b.rest=support && Math.hypot(b.vx,b.vy)+Math.abs(b.omega)*b.radius<.45 ? b.rest+1 : 0;
       if(b.rest>=15&&(b.rest-15)%12===0&&this.deposit(b)){
         this.free.push(b);this.bodies.splice(i,1);this.settled++;
@@ -265,10 +297,10 @@ export class RigidBodySystem {
     }
     return moved>0;
   }
-  private contact(b:RigidBody2D,speed:number,fn:BodyContact){
+  private contact(b:RigidBody2D,speed:number,fn:BodyContact,slot:number){
     const c=Math.cos(b.angle),s=Math.sin(b.angle);
     for(let j=0;j<b.n;j++)fn(Math.floor(b.x+c*b.lx[j]-s*b.ly[j]),
-      Math.floor(b.y+s*b.lx[j]+c*b.ly[j]),speed,b.mat[j],b.id,b.origin);
+      Math.floor(b.y+s*b.lx[j]+c*b.ly[j]),speed,b.mat[j],b.id,b.origin,slot);
   }
   forEachPixel(fn:(x:number,y:number,rgba:number,light:number,mat:number,temperature:number)=>void){
     for(const b of this.bodies){

@@ -1,3 +1,4 @@
+import { pushActor } from './WaveImpulse';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import {
@@ -92,7 +93,7 @@ export class Enemies {
     this.notices = [];
     this.nk = this.ne = this.tick = 0;
     this.breachKills = this.backdraftKills = 0;
-    this.blastTick = -1;
+    this.waveTick=this.blastTick=-1;
     this.rng = 2166136261;
     for (const c of seed) this.rng = Math.imul(this.rng ^ c.charCodeAt(0), 16777619);
     for (const e of this.mobs) e.timer = Math.floor(this.rand() * 25);
@@ -280,14 +281,17 @@ export class Enemies {
     )
       p.hurt(5, '油泥怪');
   }
+  private waveTick=-1;
+  wave(s:SimulationEngine,p:Player,x:number,y:number,r:number){
+    this.waveTick=s.ticks;
+    if(!s.explosions.transferMomentum)return;
+    for(const actor of this.mobs)pushActor(actor,x,y,r,2);
+    pushActor(p,x,y,r,3);
+  }
   private impact(
-    s: SimulationEngine,
-    p: Player,
-    x: number,
-    y: number,
-    r: number,
-    playerDamage: boolean,
+    s:SimulationEngine,p:Player,x:number,y:number,r:number,playerDamage:boolean,
   ) {
+    if(this.waveTick!==s.ticks)this.wave(s,p,x,y,r);
     for (const e of this.mobs) {
       const dx = e.x + e.width / 2 - x,
         dy = e.y + e.height / 2 - y,
@@ -295,12 +299,10 @@ export class Enemies {
       if (e.dead || d > r) continue;
       const f = 1 - d / r; /* A wand has already applied its direct/splash damage for this tick. */
       if (playerDamage || e.lastFireballTick !== e.tick) e.hurt(4 + 25 * f, '环境爆燃');
-      if (e.kind === 'FROST_MOTH' && f > 0.35) {
+      if (s.explosions.transferMomentum && e.kind === 'FROST_MOTH' && f > 0.35) {
         e.gustTicks = 12;
         e.vx += Math.sign(dx) * f * 4;
       }
-      e.vx += Math.sign(dx) * f * 2;
-      e.vy -= f * 1.7;
     }
     if (playerDamage && !p.dead && Math.hypot(p.x + p.width / 2 - x, p.y + p.height / 2 - y) < r)
       p.hurt(18, '火药甲虫');

@@ -15,6 +15,8 @@ export class AirflowField extends AirflowGrid {
   readonly devices:WindDevices;
   readonly tracers=new WindTracers();
   readonly transport:WindThermalField;
+  // Mechanical A/B control. Sensors, pressure solve and air transport remain live in both runs.
+  couplingEnabled = true;
   private windDown=false;
   private readonly impulses: AirflowPulse;
   private readonly bounds: ActiveWind = { x0: 0, x1: 0, y0: 0, y1: 0 };
@@ -51,11 +53,26 @@ export class AirflowField extends AirflowGrid {
     return i >= this.width ? 0.5 * (this.vy[i] + this.vy[i - this.width]) : this.vy[i];
   }
   get labWindActive() { return this.devices.fans>0 || this.windDown; }
+  /** L2 continuity defect in solver cells: one coarse cell per face difference.
+   * Measured on demand. Pulse fronts add compressible momentum after projection. */
+  normalizedDivergence() {
+    const {vx:u,vy:v,width:w,solidMask:wall}=this;
+    let residual=0, speed=0;
+    for(let y=1;y<this.height-1;y++) for(let x=1,i=y*w+1;x<w-1;x++,i++) {
+      if(wall[i]) continue;
+      const source=this.devices.fans ? this.devices.volume[i] : 0;
+      const defect=u[i]-u[i-1]+v[i]-v[i-w]-source;
+      residual+=defect*defect;
+      speed+=u[i]*u[i]+v[i]*v[i];
+    }
+    return Math.sqrt(residual/Math.max(speed,1e-12));
+  }
   private finishWindDown() {
     if(!this.windDown) return;
     this.windDown=false;
     this.vx.fill(0);this.vy.fill(0);this.curl.fill(0);
     this.pressure.fill(0);this.pressureNext.fill(0);
+    this.vxNext.fill(0);this.vyNext.fill(0);this.divergence.fill(0);
   }
   openAt(x:number,y:number) {
     const i=this.worldIndex(x,y);

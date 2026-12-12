@@ -22,8 +22,11 @@ export class CrucibleArtillery {
   step(s:SimulationEngine,p:Player) {
     this.bolts=this.bolts.filter(b=>{
       const w=s.world, x=b.x,y=b.y;
-      b.vx+=s.airflow.velocityX(x,y)*0.013;
-      b.vy+=(b.hot?0.011:0)+s.airflow.velocityY(x,y)*0.016;
+      if(b.hot) b.vy+=0.011;
+      if(s.airflow.couplingEnabled) {
+        b.vx+=s.airflow.velocityX(x,y)*0.018;
+        b.vy+=s.airflow.velocityY(x,y)*0.022;
+      }
       const n=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy)));
       let lx=Math.floor(x),ly=Math.floor(y);
       for(let j=1;j<=n;j++){

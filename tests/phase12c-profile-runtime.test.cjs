@@ -12,7 +12,7 @@ test('boot quality controls budgets, real fractional probe lattices, secondary l
   const projected=Object.values(profiles).map(p=>[p.rcScale,p.multiBounce,p.ssrSteps,
     p.postProcessing,60/p.fieldStride,p.rigidBudget,p.particleBudget,p.sleepTicks]);
   assert.deepEqual(projected,[
-    [1,true,24,true,60,32,4096,90],
+    [1,true,24,true,60,128,4096,90],
     [1,true,8,true,60,20,4096,90],
     [.75,false,0,true,30,12,2048,55],
     [.5,false,0,false,30,6,1024,40],
@@ -22,8 +22,8 @@ test('boot quality controls budgets, real fractional probe lattices, secondary l
   assert.equal(effectiveProfile('HIGH',2,true),profiles.HIGH);
 });
 
-test('32 active rigid bodies survive a downgrade; oversubscribed fragments remain real static matter',()=>{
-  const sim=new SimulationEngine(300,40), w=sim.world, system=new RigidBodySystem(w,sim.dirty);
+test('128 active rigid bodies survive a downgrade; oversubscribed fragments remain real static matter',()=>{
+  const sim=new SimulationEngine(1060,40), w=sim.world, system=new RigidBodySystem(w,sim.dirty);
   function extract(k){
     const cells=[];
     for(let y=5;y<9;y++)for(let j=0;j<6;j++){
@@ -34,12 +34,12 @@ test('32 active rigid bodies survive a downgrade; oversubscribed fragments remai
     return system.extract(cells);
   }
   system.setBudget(profiles.ULTRA.rigidBudget);
-  for(let i=0;i<32;i++)assert.ok(extract(i)>0);
-  assert.equal(extract(32),-1);
+  for(let i=0;i<128;i++)assert.ok(extract(i)>0);
+  assert.equal(extract(128),-1);
   system.setBudget(profiles.LOW.rigidBudget);
-  assert.equal(system.count,32);
-  assert.equal(extract(33),-1);
-  assert.equal(w.mat[5*w.width+3+8*33],STONE);
+  assert.equal(system.count,128);
+  assert.equal(extract(129),-1);
+  assert.equal(w.mat[5*w.width+3+8*129],STONE);
 });
 
 test('aggressive sleep keeps active neighbour propagation intact across budget changes',()=>{

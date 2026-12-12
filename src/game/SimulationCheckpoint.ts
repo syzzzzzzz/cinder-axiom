@@ -11,7 +11,8 @@ import { validateCommands, type CommandState } from './SimulationCommands';
 
 const DESCRIPTOR = 0x5301, LANES = 0x5302, PROFILE = 0x5303;
 const SECTIONS = [DESCRIPTOR, LANES, PROFILE];
-const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 2;
+// Phase 14 adds persisted coupling switches and breakable rigid links.
+const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 3;
 
 export type CheckpointRuntime = Record<string, unknown> & CommandState;
 export interface RestoredSimulation {

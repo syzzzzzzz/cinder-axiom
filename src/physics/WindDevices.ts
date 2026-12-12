@@ -26,6 +26,7 @@ export class WindDevices {
     if (!this.has(slot)) return;
     if(this.kind[slot]<3 && this.temperature[slot]!==20) this.thermalPorts--;
     if (this.kind[slot] < 3) this.fans--;
+    if (!this.fans) this.volume.fill(0);
     this.kind[slot]=0; this.active--;
   }
   clear() { this.kind.fill(0); this.volume.fill(0); this.active=this.fans=this.thermalPorts=0; }

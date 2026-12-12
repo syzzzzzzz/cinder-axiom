@@ -16,7 +16,7 @@ function preset(tier:QualityTier, rcScale:number, ssrSteps:0|8|24, rigidBudget:n
     multiBounce:rcScale===1,postProcessing:tier!=='LOW',fieldStride:rcScale===1?1:2});
 }
 export const QUALITY_PROFILES = Object.freeze({
-  ULTRA:preset('ULTRA',1,24,32,4096,90),
+  ULTRA:preset('ULTRA',1,24,128,4096,90),
   HIGH:preset('HIGH',1,8,20,4096,90),
   BALANCED:preset('BALANCED',.75,0,12,2048,55),
   LOW:preset('LOW',.5,0,6,1024,40),

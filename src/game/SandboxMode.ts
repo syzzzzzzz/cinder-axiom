@@ -40,6 +40,11 @@ export function createSandboxMode(
     hud.extra.textContent = enabled ? '关闭压力耦合' : '开启压力耦合';
     hud.extra.setAttribute('aria-pressed', String(enabled));
   }
+  function showWindCouplingControl() {
+    const enabled = session.sim.airflow.couplingEnabled;
+    hud.extra.textContent = enabled ? '关闭风力耦合' : '开启风力耦合';
+    hud.extra.setAttribute('aria-pressed', String(enabled));
+  }
   function loadLab() {
     const p = Number(hud.preset.value);
     session.requestedIgnition = false;
@@ -130,8 +135,9 @@ export function createSandboxMode(
     }
     view.ambient.value = showcase ? String(showcase.ambient) : p === 7 ? '25' : p === 6 ? '7' : '46';
     view.lightingUI();
-    hud.extra.hidden = p !== 1 && p !== HYDROSTATIC_LAB;
+    hud.extra.hidden = p !== 1 && p !== HYDROSTATIC_LAB && p !== WIND_TUNNEL;
     if (p === HYDROSTATIC_LAB) showPressureControl();
+    else if (p === WIND_TUNNEL) showWindCouplingControl();
     else {
       hud.extra.textContent = '点燃油层';
       hud.extra.removeAttribute('aria-pressed');
@@ -204,6 +210,12 @@ export function createSandboxMode(
       const w = session.sim.world;
       setHydrostatic(w, !hydrostaticFor(w));
       showPressureControl();
+      return;
+    }
+    if (session.showcaseId === WIND_TUNNEL) {
+      const airflow = session.sim.airflow;
+      airflow.couplingEnabled = !airflow.couplingEnabled;
+      showWindCouplingControl();
       return;
     }
     session.requestedIgnition = true;

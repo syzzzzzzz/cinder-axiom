@@ -46,8 +46,7 @@ export class DungeonLab {
   contraptions?: Contraptions;
   biomeContraptions?: BiomeContraptions;
   get runKillKinds() {
-    return { breach: this.breachKills, backdraft: this.backdraftKills, chain: this.chainKills };
-  }
+    return { breach: this.breachKills, backdraft: this.backdraftKills, chain: this.chainKills }; }
   readonly run = new RoguelikeRun();
   readonly enemies = new Enemies();
   readonly camera = new Camera2D();
@@ -178,6 +177,7 @@ export class DungeonLab {
     this.sim.explosions.onImpact = (kind, x, y, strength, radius) => {
       this.juice.impact(kind, x, y, strength);
       if (kind === 'blast') {
+        this.enemies.wave(this.sim,p,x,y,radius??0);
         p.recordNearbyBlast(x, y, strength);
         this.contraptions?.damageAt(x, y, radius ?? 0, strength);
         this.boss?.blast(x,y,radius ?? 0,strength);

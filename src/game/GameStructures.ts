@@ -3,7 +3,7 @@ import type { GridWorld } from '../core/GridWorld';
 import type { Enemy } from '../gameplay/EnemyBody';
 import type { Player } from '../gameplay/Player';
 import { emitDiscovery } from '../progression/DiscoverySignals';
-import { HARD_RIGID_STRIKE, RigidBodySystem, type FractureOrigin } from '../physics/RigidBody2D';
+import { BODY_CAP, HARD_RIGID_STRIKE, RigidBodySystem, type FractureOrigin } from '../physics/RigidBody2D';
 import { isStructuralMaterial, StructuralIntegrity } from '../physics/StructuralIntegrity';
 
 import { StructureContactIndex } from './StructureContactIndex';
@@ -14,7 +14,7 @@ const noEnemies: readonly Enemy[]=[];
 export class GameStructures {
   private world?: GridWorld;
   private rigid?: RigidBodySystem;
-  private rigidBudget=24;
+  private rigidBudget=BODY_CAP;
   setRigidBudget(value:number){
     this.rigidBudget=value;
     this.rigid?.setBudget(value);
@@ -47,6 +47,7 @@ export class GameStructures {
       this.world=world; this.rigid=undefined; this.integrity=undefined;
     }
     this.collect=enabled;
+    this.sim.explosions.rigid=undefined;
     if (!enabled && !this.rigid) return;
     if (!this.rigid) {
       this.rigid=new RigidBodySystem(world,dirty);
@@ -55,6 +56,7 @@ export class GameStructures {
       this.integrity=new StructuralIntegrity(world,this.rigid,particles);
       this.integrity.onWarning=this.warn;
     }
+    this.sim.explosions.rigid=enabled?this.rigid:undefined;
     world.onStructureCut=enabled ? this.cut : undefined;
   }
   get bodies() { return this.rigid; }
@@ -71,8 +73,9 @@ export class GameStructures {
     }
     if(before||this.rigid.count) this.sim.changed=true;
   }
-  private readonly contact=(x:number,y:number,speed:number,_material:number,id:number,origin:FractureOrigin)=>{
-    const slot=id&127, t=this.hitTick, p=this.player;
+  private readonly contact=(x:number,y:number,speed:number,_material:number,_id:number,
+    origin:FractureOrigin,slot:number)=>{
+    const t=this.hitTick, p=this.player;
     if(p && !p.dead && this.playerHits[slot]!==t && x+1>p.x && y+1>p.y &&
       x<p.x+p.width && y<p.y+p.height) {
       this.playerHits[slot]=t;

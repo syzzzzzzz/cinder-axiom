@@ -55,7 +55,7 @@ export function createPerformanceRuntime(session: GameSession, view: SceneView) 
     session.sim.airflow.stencil.enabled=session.isDungeon();
     session.sim.particles.setBudget(authoredLab?4096:profile?.particleBudget??(currentTier===2?1024:4096));
     session.sim.chunks.setSleepDelay(authoredLab?90:profile?.sleepTicks??90);
-    session.structures.setRigidBudget(authoredLab?24:profile?.rigidBudget??24);
+    session.structures.setRigidBudget(authoredLab?128:profile?.rigidBudget??128);
     view.setQualityProfile(authoredLab?null:profile);
     view.setAdaptiveTier(currentTier);
   }

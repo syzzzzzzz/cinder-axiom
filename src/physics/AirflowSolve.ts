@@ -79,10 +79,17 @@ function advect(g: AirflowGrid, b: ActiveWind, dissipating:boolean) {
 
 /** MAC face fluxes: divergence and pressure gradient are a matched backward/forward pair. */
 export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array, dissipating=false) {
+  // The pressure stencil includes open ghost cells on every side. The west/north
+  // faces live outside the interior loop; include them in the matched gradient.
+  if (ports || dissipating) {
+    for (let i = 1; i < g.width-1; i++) g.vy[i] = 0;
+    for (let i = g.width; i < g.vx.length-g.width; i+=g.width) g.vx[i] = 0;
+  }
   advect(g,b,dissipating);
   const probe = stepProfiles.get(g);
   const start = probe ? performance.now() : 0;
   const { width: w, vx, vy, solidMask: wall, divergence: div } = g;
+  let energy=0;
   let p = g.pressure,
     q = g.pressureNext;
   g.stencil.refresh(wall, g.maskRevision);
@@ -92,7 +99,7 @@ export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array
     for (let i = y * w + b.x0, end = y * w + b.x1; i <= end; i++) {
       div[i] = wall[i] ? 0 : vx[i] - vx[i - 1] + vy[i] - vy[i - w];
       if (!cached) inv[i] = pressureCoefficient(wall, i, w);
-      if (ports) div[i] -= ports[i];
+      if (ports) { div[i] -= ports[i]; energy += div[i]*div[i]; }
       else p[i] *= 0.7;
       g.pulse[i] *= 0.65;
     }
@@ -100,13 +107,21 @@ export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array
   if (ports) {
     // Red-black SOR improves low-frequency convergence across a connected duct. Warm-start
     // the signed Poisson multiplier; no pressure estimate is derived from observed speed.
-    for(let sweep=0;sweep<16;sweep++) for(let parity=0;parity<2;parity++)
+    // Normalize residual to the incoming divergence. Spend up to four extra sweeps
+    // on a newly opened or obstructed duct, never an unbounded convergence loop.
+    for(let sweep=0;sweep<20;sweep++) {
+      let residual=0;
+      for(let parity=0;parity<2;parity++)
       for(let y=b.y0;y<=b.y1;y++) for(let x=b.x0+((b.x0+y+parity)&1);x<=b.x1;x+=2) {
         const i=y*w+x;
         if(wall[i]) { p[i]=0;continue; }
-        const np=inv[i]*(p[i-1]+p[i+1]+p[i-w]+p[i+w]-div[i]);
-        p[i]+=1.68*(np-p[i]);
+        const rhs=p[i-1]+p[i+1]+p[i-w]+p[i+w]-div[i];
+        const correction=inv[i]*rhs-p[i];
+        if (sweep===15 && inv[i]) residual+=(correction*correction)/(inv[i]*inv[i]);
+        p[i]+=1.68*correction;
       }
+      if (sweep===15 && residual<=0.0016*energy) break;
+    }
   } else for (let n = 0; n < 12; n++) {
     for (let y = b.y0; y <= b.y1; y++) {
       for (let i = y * w + b.x0, end = y * w + b.x1; i <= end; i++) {
@@ -123,6 +138,13 @@ export function solveAirflow(g: AirflowGrid, b: ActiveWind, ports?: Float32Array
       vx[i] = wall[i] || wall[i + 1] ? 0 : clampSpeed(vx[i] - p[i + 1] + p[i]);
       vy[i] = wall[i] || wall[i + w] ? 0 : clampSpeed(vy[i] - p[i + w] + p[i]);
     }
+  }
+  if (ports && b.x0===1) for (let y=b.y0;y<=b.y1;y++) {
+    const i=y*w;
+    vx[i]=wall[i] || wall[i+1] ? 0 : clampSpeed(-p[i+1]);
+  }
+  if (ports && b.y0===1) for (let x=b.x0;x<=b.x1;x++) {
+    vy[x]=wall[x] || wall[x+w] ? 0 : clampSpeed(-p[x+w]);
   }
   if (probe) probe.pressureMs += performance.now()-start;
 }

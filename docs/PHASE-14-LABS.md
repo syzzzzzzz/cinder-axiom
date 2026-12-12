@@ -28,3 +28,11 @@ node --test tests/phase14-pressure.test.cjs tests/phase14-mass-ledger.test.cjs
 npm run build
 node scripts/verify-phase14-pressure-browser.mjs
 ```
+
+## 14.2 文丘里与机械负控
+
+风洞面板可切换文丘里缩口，「关闭风力耦合」保留原风机及压力求解，只关掉对实体和材料的机械传递。
+归一化残差使用实际速度面和风机源项计算，不以缩口速度反推压力。
+刚体与冲量以像素步长为单位；支持至多 128 个刚体，高质量以外的档位仍可限制开销。
+容量不足时保留尚不能提取的物质，约束失效只拆散原物质包。
+阶段 14 起可恢复快照以配置版本 3 标记新增机械开关及刚体约束，旧布局不静默兼容。

@@ -21,6 +21,7 @@ function offset(v: number, roll: number) {
  * at a time so high speed cannot teleport smoke through a thin wall.
  */
 export function driftGas(sim: SimulationEngine, x: number, y: number, i: number) {
+  if (!sim.airflow.couplingEnabled) return false;
   const w = sim.world;
   const vx = sim.airflow.velocityX(x, y);
   const vy = sim.airflow.velocityY(x, y);
