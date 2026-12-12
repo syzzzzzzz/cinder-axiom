@@ -109,3 +109,58 @@ test('14.2 mechanical A/B: same fans, disable drag only',()=>{
   assert.equal(off.bolt,0);
   assert.equal(off.body,0);
 });
+
+test('14.2 open blast front couples momentum to water with no fan and preserves all parcels', () => {
+  function measure(coupling) {
+    const s = new SimulationEngine(144, 96), w = s.world;
+    for (let x = 0; x < 144; x++) for (let y = 64; y < 67; y++) w.set(x, y, M.STONE);
+    for (const start of [57, 82]) {
+      for (let y = 56; y < 64; y++) for (let x = start; x < start + 6; x++) w.set(x, y, M.WATER);
+    }
+    const g = s.airflow;
+    g.couplingEnabled = coupling;
+    mark(s);
+    s.explosions.setSeed(51);
+    s.explosions.triggerExplosion(72, 52, 25, 2.5);
+    let driven = 0, peak = 0, leftKick = 0, rightKick = 0, moves = 0, entraining = false;
+    const applyDrag = s.entrainment.step.bind(s.entrainment), move = s.move.bind(s);
+    s.entrainment.step = (...args) => {
+      entraining = true;
+      try { return applyDrag(...args); }
+      finally { entraining = false; }
+    };
+    s.move = (x, y, i, toX, toY, j) => {
+      if (entraining && w.mat[i] === M.WATER) {
+        if (x < 72) leftKick += x - toX;
+        else rightKick += toX - x;
+        moves++;
+      }
+      return move(x, y, i, toX, toY, j);
+    };
+    for (let t = 0; t < 15; t++) {
+      s.step();
+      assert.equal(g.labWindActive, false);
+      const displaced = w.mat.reduce((n, m, i) =>
+        n + (m === M.WATER && g.drivesSurface(i % w.width, Math.floor(i / w.width)) ? 1 : 0), 0);
+      driven += displaced;
+      peak = Math.max(peak, Math.abs(g.velocityX(86, 59)), Math.abs(g.velocityX(59, 59)));
+    }
+    let left = 0, right = 0, nLeft = 0, nRight = 0;
+    for (let i = 0; i < w.size; i++) if (w.mat[i] === M.WATER) {
+      const x = i % w.width;
+      if (x < 72) { left += x; nLeft++; }
+      else { right += x; nRight++; }
+    }
+    return { left: left / nLeft, right: right / nRight, water: nLeft + nRight,
+      driven, peak, leftKick, rightKick, moves };
+  }
+  const on = measure(true), off = measure(false);
+  console.log({ blastWater: { on, off } });
+  assert.equal(on.water, 96);
+  assert.equal(off.water, 96);
+  assert.ok(on.peak > 1 && off.peak > 1, 'wind front exists in both controls');
+  assert.ok(on.driven > 0);
+  assert.equal(off.driven, 0);
+  assert.ok(on.leftKick > 0 && on.rightKick > 0 && on.moves > 0, 'the drag operator transfers outward momentum');
+  assert.equal(off.moves, 0);
+});

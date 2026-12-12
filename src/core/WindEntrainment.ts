@@ -17,6 +17,7 @@ export class WindEntrainment {
       if(Math.abs(g.vx[i])+Math.abs(g.vy[i])+Math.abs(g.vx[i-1])+Math.abs(g.vy[i-g.width])<.6) continue;
       const x=g.originX+cx*4+((i+t)&3),y=g.originY+cy*4+(((i>>3)+t)&3), j=y*w.width+x;
       if(x<1||y<1||x+1>=w.width||y>=w.height) continue;
+      if(!g.drivesSurface(x,y)) continue;
       const p=mobilePhase[w.mat[j]];
       if((p===POWDER||p===LIQUID) && (gasSpace[w.mat[j-1]]||gasSpace[w.mat[j+1]]||gasSpace[w.mat[j-w.width]]))
         sim.dirty.touch(x,y);

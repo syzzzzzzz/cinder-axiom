@@ -39,3 +39,22 @@ the new tickets only against this RFC's gates.
 - Full local gate: 535/535 tests, 0 skipped, 8/8 puzzles, hygiene and tsc
   clean, kernel 64 files / 0 allowances / 0 errors, production build
   including the new pressure Wasm passed. GameApp.ts: 103 lines.
+
+## 14.2 · Wind/rigid coupling and actual blast-driven water
+
+- Fixed a fan-only guard in the liquid/powder surface transport path. Now a
+  propagating blast right outside the laboratory can transfer momentum where
+  its front is actually present. A/B disabled only mechanical coupling:
+  upstream wind field survived in both, ON transferred 115 water moves,
+  outward total 82 px on the left and 118 px on the right; OFF transferred
+  zero. Both retained 96/96 water parcels.
+- Venturi speed 1.2750 → 3.6162 px/tick and static pressure 4.2938 → 0.3251
+  solver units. Normalized continuity defect 0.004553; blocked-face speed 0.
+  Fan off: exact zero velocity at +138 ticks and 100% sleep by +550.
+- 128 active rigid bodies for the congested run: 14,209 pair contacts,
+  70 settled; all 3,096 stone and 5,760 water cells conserved. Dedicated Linux
+  rigids-only timing P50/P95/P99 = 3.813/7.457/18.897 ms. This is not frame
+  latency or a hardware 60 FPS claim; the tail exceeded 16.67 ms.
+- Full local gate: 536/536, 0 skipped; dedicated wind/rigid tests 9/9; 8/8
+  puzzles; hygiene, type check, zero-allowance kernel guard and build passed.
+  GameApp.ts: 103 lines.

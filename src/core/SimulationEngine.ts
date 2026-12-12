@@ -269,7 +269,7 @@ export class SimulationEngine {
     }
   }
   move(x: number, y: number, a: number, xx: number, yy: number, b: number) {
-    if(this.airflow.labWindActive) this.entrainment.note(this,a,b,xx-x,yy-y);
+    if(this.airflow.drivesSurface(x,y)) this.entrainment.note(this,a,b,xx-x,yy-y);
     this.world.swap(a, b);
     this.world.flags[a] |= 1;
     this.world.flags[b] |= 1;
@@ -301,7 +301,7 @@ export class SimulationEngine {
       p = w.flags[i] & DETACHED ? POWDER : mobilePhase[m];
     if (p === 0 || w.flags[i] & MOVED) return;
 
-    if ((p===POWDER || p===LIQUID) && this.airflow.labWindActive && this.entrainment.step(this,x,y,i)) return;
+    if ((p===POWDER || p===LIQUID) && this.airflow.drivesSurface(x,y) && this.entrainment.step(this,x,y,i)) return;
     if (p === GAS && driftGas(this, x, y, i)) return;
     if (m === STEAM) {
       riseSteam(this, x, y, i);
@@ -387,7 +387,7 @@ export class SimulationEngine {
     start = performance.now();
     if (input) {
       this.airflow.step(this.windLeft, this.windTop, this.windRight, this.windBottom, this.thermal.active, input);
-      if(this.airflow.labWindActive) this.entrainment.wakeSurfaces(this);
+      if(this.airflow.surfaceWindActive) this.entrainment.wakeSurfaces(this);
       this.airflow.transport.step(this.thermal,this.ticks);
       this.atmosphere.step(this.ticks);
       this.fields.pending.clear();

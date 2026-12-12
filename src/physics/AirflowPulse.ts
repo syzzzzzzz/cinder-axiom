@@ -30,6 +30,11 @@ export class AirflowPulse {
     this.dirX = new Int8Array(n);
     this.dirY = new Int8Array(n);
   }
+  get hasBlast() {
+    if (this.slot === 0) return false;
+    for (let s = 0; s < SLOTS; s++) if (this.kinds[s] && this.age[s] >= 0) return true;
+    return false;
+  }
   clear() {
     this.age.fill(-1); this.blast.fill(0);
   }

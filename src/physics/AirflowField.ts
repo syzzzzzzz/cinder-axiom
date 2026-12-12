@@ -53,6 +53,10 @@ export class AirflowField extends AirflowGrid {
     return i >= this.width ? 0.5 * (this.vy[i] + this.vy[i - this.width]) : this.vy[i];
   }
   get labWindActive() { return this.devices.fans>0 || this.windDown; }
+  get surfaceWindActive() { return this.couplingEnabled && (this.labWindActive || this.impulses.hasBlast); }
+  drivesSurface(x: number, y: number) {
+    return this.couplingEnabled && (this.labWindActive || this.impulses.hasBlast && this.blastAt(x, y));
+  }
   /** L2 continuity defect in solver cells: one coarse cell per face difference.
    * Measured on demand. Pulse fronts add compressible momentum after projection. */
   normalizedDivergence() {
