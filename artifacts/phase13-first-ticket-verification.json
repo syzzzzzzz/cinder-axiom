@@ -1,0 +1,50 @@
+{
+  "scope": "Phase 13 first atomic ticket only, not Phase 13 acceptance or a performance claim",
+  "sourceCommit": "a3d48bf",
+  "importBaselineCommit": "2110ce7",
+  "originalSource": "8b2544b",
+  "commands": {
+    "npm run check:hygiene": "pass",
+    "npm test": {
+      "tests": 488,
+      "pass": 488,
+      "fail": 0,
+      "skipped": 0
+    },
+    "npm run verify:puzzles": {
+      "passed": 8,
+      "total": 8
+    },
+    "npm run build": "pass",
+    "node scripts/verify-rc-wall-webgl.mjs --cloud": {
+      "passed": true,
+      "readbacks": 24,
+      "maxBehindWall": 0,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "actualWindowsD3D11": false
+    }
+  },
+  "gameAppLines": 102,
+  "legacyKernelDependencyPairsRemaining": 11,
+  "nodeReplay": {
+    "ticks": 1000,
+    "pairedCheckpoints": [
+      500,
+      1000
+    ],
+    "identicalSelectedFieldHashes": true,
+    "fullStateSnapshotImplemented": false
+  },
+  "toolchainSmoke": {
+    "rustc": "1.100.1",
+    "target": "wasm32-unknown-unknown",
+    "vectorAddResult": [
+      3,
+      6,
+      9,
+      12
+    ],
+    "integratedWasmBackendTested": false
+  },
+  "githubPushed": false
+}
