@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const { checkKernelBoundary, legacy } = require('./check-kernel-boundary.cjs');
 
 const defaultRoot = path.resolve(__dirname, '..');
 
@@ -74,6 +75,7 @@ function checkHygiene(root = defaultRoot) {
     });
   }
   files.forEach(inspectFile);
+  limits.push(...checkKernelBoundary(root, files, parsed.options, root === defaultRoot ? legacy : undefined));
 
   // Let TypeScript resolve static/dynamic imports, re-exports, type-only edges, aliases,
   // triple-slash references and extensionless/index paths using the application's options.

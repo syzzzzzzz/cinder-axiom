@@ -1,4 +1,4 @@
-import { materialAudioPoints } from '../audio/MaterialAudioFrame';
+import { MaterialChanges } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
 import { Breaches } from './Breaches';
 import { resistsMotion } from "./ViscousMotion";
@@ -39,12 +39,10 @@ export class SimulationEngine {
   readonly phaseMs = { ca: 0, thermal: 0, airflow: 0 };
   frameEvents!: Chemistry['events'];
   breaches!: Breaches;
-  readonly materialAudio = { iceMelt: 0, iceShatter: 0, crystalShatter: 0, woodBreak: 0 };
-  readonly materialPoints=materialAudioPoints();
-  readonly recordMaterialAudio=(k:keyof typeof this.materialAudio,x:number,y:number)=>{
-    this.materialAudio[k]++;
-    this.materialPoints[k].x=x;this.materialPoints[k].y=y;
-  };
+  private readonly materialChanges = new MaterialChanges();
+  readonly materialAudio = this.materialChanges.counts;
+  readonly materialPoints = this.materialChanges.points;
+  readonly recordMaterialAudio = this.materialChanges.record;
   private left = 0; private right = 0;
   private top = 0; private bottom = 0;
   private windLeft = 0; private windRight = 0;

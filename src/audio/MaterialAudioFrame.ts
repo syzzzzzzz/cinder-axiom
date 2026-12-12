@@ -1,9 +1,8 @@
-/** Fixed per-kind slots: another material in the same tick must never move a pending emitter. */
-export const materialSoundKeys=['iceMelt','iceShatter','crystalShatter','woodBreak'] as const;
-type Key=typeof materialSoundKeys[number];
-export const materialAudioPoints=()=>({
-  iceMelt:{x:0,y:0},iceShatter:{x:0,y:0},crystalShatter:{x:0,y:0},woodBreak:{x:0,y:0},
-});
+import { materialChangeKinds as materialSoundKeys, materialChangePoints as materialAudioPoints }
+  from '../core/MaterialChanges';
+
+export { materialSoundKeys, materialAudioPoints };
+type Key = typeof materialSoundKeys[number];
 interface Source { materialAudio:Record<Key,number>;materialPoints:ReturnType<typeof materialAudioPoints> }
 interface Frame {
   materialPoints?:ReturnType<typeof materialAudioPoints>;
