@@ -1,3 +1,4 @@
+import { ElectromagneticOverlay } from '../ui/ElectromagneticOverlay';
 import { bindThermal } from './BrowserThermal';
 import type { QualityProfile } from '../perf/QualityProfiles';
 import type { AdaptiveTier } from './AdaptiveGovernor';
@@ -115,6 +116,7 @@ export function createSceneView(session: GameSession) {
 
   const probePanel = new ProbeTelemetryPanel(probes, session, ui.canvas);
   const windBench = new WindTunnelPanel(session, ui.canvas);
+  const emOverlay = new ElectromagneticOverlay(session);
   const lighting = lightingControls(renderer, () => { displayDirty = true; });
   const bounce = ui.get<HTMLInputElement>('multiBounceGI');
   bounce.disabled = !renderer?.rcAvailable;
@@ -137,6 +139,7 @@ export function createSceneView(session: GameSession) {
     opticalEpoch = 0,
     lightUploadTick = -1;
   function invalidateScene(retainProbes = false) {
+    emOverlay.reset();
     if (!session.isMenu() && bindThermal(session.sim.world)) fallback?.setWorld(session.sim.world);
     session.observeDiscoveries();
     // Every interactive sandbox uses the same support listener; menu art and puzzle
@@ -328,6 +331,7 @@ export function createSceneView(session: GameSession) {
     }
     probePanel.render(session.mode === 'SANDBOX', session.viewport);
     windBench.render(now);
+    emOverlay.render(now);
     lighting.sync();
     syncLab();
     bounce.disabled = !renderer?.rcAvailable || lighting.lightingState().requested === 'legacy';

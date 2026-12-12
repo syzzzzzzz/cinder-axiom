@@ -6,12 +6,15 @@ export const pointFields = [...common,'material','phase','density','temperature'
   'vx','vy','speed','direction','staticPressure','dynamicPressure','vorticity','oxygen','fuelGas','fuelVoxelPct',
   'inertVoxelPct','toxicVoxelPct','steamVoxelPct','status','conductive','energized','jouleHeat','irradiance',
   'red','green','blue','lightSourceTick','lightAvailableTick','lightSourceFrame','lightBackend',
-  'legacyLux','legacyAvailableTick','legacyFrame','pulsePressure','airTemperature'];
+  'legacyLux','legacyAvailableTick','legacyFrame','pulsePressure','airTemperature','liquidPressure',
+  'voltage','currentDensity','magneticX','magneticY','magneticZ','magneticMagnitude',
+  'eddyHeat','electricHeat','charge','alkalinity'];
 export const lineFields = [...common,'meanNormalVelocity','peakSpeed','meanStaticPressure','liquidPxPerSec',
   'powderPxPerSec','gasPxPerSec','liquidMassPerSec','powderMassPerSec','gasMassPerSec','eulerVolumePerSec',
-  'heatFlowPerSec','advectedHeatPerSec','conductiveHeatPerSec'];
+  'heatFlowPerSec','advectedHeatPerSec','conductiveHeatPerSec','totalCurrent'];
 export const regionFields = [...common,'meanTemperature','minTemperature','maxTemperature','meanStaticPressure',
-  'rigidCount','kineticEnergy',...Array.from({length:5},(_,j)=>['material'+(j+1),'count'+(j+1),
+  'rigidCount','kineticEnergy','sensibleHeat','heatCapacity',
+  'magneticFlux','fluxRate',...Array.from({length:5},(_,j)=>['material'+(j+1),'count'+(j+1),
     'rate'+(j+1),'conversionRate'+(j+1)]).flat()];
 export interface ProbeContextRow {preset:string;seed:string;factors:string}
 export class ProbeRing {
@@ -25,6 +28,7 @@ export class ProbeRing {
   readonly histogram=new Uint32Array(MATERIAL_COUNT);
   readonly accum=new Float64Array(7);
   x=0;y=0;x1=0;y1=0;active=false;generation=0;count=0;
+  previousFlux=NaN;
   head=0;status=0;joules=0;previousTick=-1;
   constructor(readonly kind:ProbeKind,readonly id:number){
     this.fields=kind==='point'?pointFields:kind==='line'?lineFields:regionFields;
@@ -33,6 +37,7 @@ export class ProbeRing {
   }
   reset(generation:number){
     this.head=this.count=this.status=this.joules=0;this.generation=generation;this.previousTick=-1;
+    this.previousFlux=NaN;
     this.accum.fill(0);this.previous.fill(0);this.conversions.fill(0);this.contexts.fill(undefined);
   }
   fieldIndex(key:string){return this.index[key]??-1;}

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "experiments": [
+    {
+      "id": "induction",
+      "seed": 43,
+      "width": 64,
+      "height": 56,
+      "ticks": 40,
+      "electromagnetic": true,
+      "points": [[18, 30], [29, 35], [25, 25]],
+      "regions": [[13, 28, 29, 39]],
+      "commands": [
+        {"material": "AEROGEL", "tick": 0, "x": 0, "y": 20, "width": 64, "height": 8},
+        {"material": "METAL", "tick": 0, "x": 12, "y": 28, "width": 40, "height": 16},
+        {"material": "GLASS", "tick": 0, "x": 31, "y": 28, "width": 1, "height": 16},
+        {"material": "AC_COIL", "tick": 0, "x": 20, "y": 16, "width": 24, "height": 4}
+      ]
+    },
+    {
+      "id": "coilAbsent",
+      "seed": 43,
+      "width": 64,
+      "height": 56,
+      "ticks": 40,
+      "electromagnetic": true,
+      "points": [[18, 30], [29, 35], [25, 25]],
+      "regions": [[13, 28, 29, 39]],
+      "commands": [
+        {"material": "AEROGEL", "tick": 0, "x": 0, "y": 20, "width": 64, "height": 8},
+        {"material": "METAL", "tick": 0, "x": 12, "y": 28, "width": 40, "height": 16},
+        {"material": "GLASS", "tick": 0, "x": 31, "y": 28, "width": 1, "height": 16}
+      ]
+    },
+    {
+      "id": "aqueous",
+      "seed": 43,
+      "width": 40,
+      "height": 30,
+      "ticks": 80,
+      "electromagnetic": true,
+      "faradaic": true,
+      "voltage": [5, 9, 16],
+      "points": [[5, 9], [5, 15], [24, 15], [24, 18]],
+      "sections": [[14, 8, 14, 23], [14, 23, 14, 8]],
+      "commands": [
+        {"material": "STONE", "tick": 0, "x": 5, "y": 20, "width": 21, "height": 1},
+        {"material": "GRAPHITE", "tick": 0, "x": 5, "y": 9, "width": 1, "height": 11},
+        {"material": "GRAPHITE", "tick": 0, "x": 25, "y": 9, "width": 1, "height": 11},
+        {"material": "VOLTAGE_SRC", "tick": 0, "x": 5, "y": 9, "width": 1, "height": 1},
+        {"material": "GROUND", "tick": 0, "x": 25, "y": 9, "width": 1, "height": 1},
+        {"material": "SALTWATER", "tick": 0, "x": 6, "y": 13, "width": 19, "height": 7}
+      ]
+    },
+    {
+      "id": "subthreshold",
+      "seed": 43,
+      "width": 40,
+      "height": 30,
+      "ticks": 80,
+      "electromagnetic": true,
+      "faradaic": true,
+      "voltage": [5, 9, 1],
+      "points": [[5, 9], [5, 15], [24, 15], [24, 18]],
+      "sections": [[14, 8, 14, 23], [14, 23, 14, 8]],
+      "commands": [
+        {"material": "STONE", "tick": 0, "x": 5, "y": 20, "width": 21, "height": 1},
+        {"material": "GRAPHITE", "tick": 0, "x": 5, "y": 9, "width": 1, "height": 11},
+        {"material": "GRAPHITE", "tick": 0, "x": 25, "y": 9, "width": 1, "height": 11},
+        {"material": "VOLTAGE_SRC", "tick": 0, "x": 5, "y": 9, "width": 1, "height": 1},
+        {"material": "GROUND", "tick": 0, "x": 25, "y": 9, "width": 1, "height": 1},
+        {"material": "SALTWATER", "tick": 0, "x": 6, "y": 13, "width": 19, "height": 7}
+      ]
+    },
+    {
+      "id": "galvanic",
+      "seed": 43,
+      "width": 48,
+      "height": 32,
+      "ticks": 24,
+      "electromagnetic": true,
+      "faradaic": true,
+      "points": [[9, 5], [5, 12], [19, 12]],
+      "sections": [[9, 3, 9, 8], [9, 8, 9, 3]],
+      "commands": [
+        {"material": "STONE", "tick": 0, "x": 4, "y": 18, "width": 17, "height": 1},
+        {"material": "STONE", "tick": 0, "x": 4, "y": 6, "width": 1, "height": 12},
+        {"material": "STONE", "tick": 0, "x": 20, "y": 6, "width": 1, "height": 12},
+        {"material": "METAL", "tick": 0, "x": 5, "y": 6, "width": 1, "height": 12},
+        {"material": "COPPER", "tick": 0, "x": 19, "y": 6, "width": 1, "height": 12},
+        {"material": "SALTWATER", "tick": 0, "x": 6, "y": 12, "width": 13, "height": 6},
+        {"material": "GRAPHITE", "tick": 0, "x": 5, "y": 5, "width": 15, "height": 1}
+      ]
+    },
+    {
+      "id": "open",
+      "seed": 43,
+      "width": 48,
+      "height": 32,
+      "ticks": 24,
+      "electromagnetic": true,
+      "faradaic": true,
+      "points": [[9, 5], [5, 12], [19, 12]],
+      "sections": [[9, 3, 9, 8], [9, 8, 9, 3]],
+      "commands": [
+        {"material": "STONE", "tick": 0, "x": 4, "y": 18, "width": 17, "height": 1},
+        {"material": "STONE", "tick": 0, "x": 4, "y": 6, "width": 1, "height": 12},
+        {"material": "STONE", "tick": 0, "x": 20, "y": 6, "width": 1, "height": 12},
+        {"material": "METAL", "tick": 0, "x": 5, "y": 6, "width": 1, "height": 12},
+        {"material": "COPPER", "tick": 0, "x": 19, "y": 6, "width": 1, "height": 12},
+        {"material": "SALTWATER", "tick": 0, "x": 6, "y": 12, "width": 13, "height": 6},
+        {"material": "GRAPHITE", "tick": 0, "x": 5, "y": 5, "width": 15, "height": 1},
+        {"material": "AIR", "tick": 0, "x": 12, "y": 5, "width": 1, "height": 1}
+      ]
+    }
+  ]
+}

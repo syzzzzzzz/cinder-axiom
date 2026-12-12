@@ -89,9 +89,8 @@ export class LiquidFieldImpulse {
       for (let x = order > 0 ? 0 : w.width - 1; x >= 0 && x < w.width; x += order) {
         const i = y * w.width + x, mat = w.mat[i];
         if (this.seen[i]) continue;
-        const p = properties[mat], powder = phase[mat] === POWDER || (w.flags[i] & DETACHED) !== 0;
-        const liquid = phase[mat] === LIQUID;
-        if ((!powder && !liquid) || p.sigma === 0 && p.chiM === 0) {
+        const p = properties[mat], liquid = phase[mat] === LIQUID;
+        if ((!liquid && phase[mat] !== POWDER && !(w.flags[i] & DETACHED)) || p.sigma === 0 && p.chiM === 0) {
           this.debtX[i] = this.debtY[i] = 0;
           continue;
         }

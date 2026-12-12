@@ -22,6 +22,7 @@ export class AirflowPulse {
   private readonly dirY: Int8Array;
   private serial = 0;
   private slot = 0;
+  private liveBlast?: boolean;
   constructor(n: number) {
     this.blast = new Uint8Array(n);
     this.queue = new Int32Array(n);
@@ -31,15 +32,18 @@ export class AirflowPulse {
     this.dirY = new Int8Array(n);
   }
   get hasBlast() {
-    if (this.slot === 0) return false;
-    for (let s = 0; s < SLOTS; s++) if (this.kinds[s] && this.age[s] >= 0) return true;
-    return false;
+    if (this.liveBlast !== undefined) return this.liveBlast;
+    if (this.slot === 0) return this.liveBlast = false;
+    for (let s = 0; s < SLOTS; s++) if (this.kinds[s] && this.age[s] >= 0) return this.liveBlast = true;
+    return this.liveBlast = false;
   }
   clear() {
     this.age.fill(-1); this.blast.fill(0);
+    this.liveBlast = false;
   }
   add(x: number, y: number, radius: number, power: number, blast = false) {
     const s = this.slot++ % SLOTS;
+    this.liveBlast = undefined;
     this.kinds[s] = +blast;
     this.x[s] = x;
     this.y[s] = y;
@@ -49,6 +53,7 @@ export class AirflowPulse {
   }
   step(g: AirflowGrid) {
     this.blast.fill(0);
+    this.liveBlast = undefined;
     for (let s = 0; s < SLOTS; s++) {
       if (this.age[s] < 0) continue;
       const t = this.age[s]++,

@@ -83,9 +83,9 @@ export class ElectricFieldStencil {
   private apply(k: number, values: Float64Array) {
     const { edge, row } = this;
     const b = k * 4;
-    let result = 0;
-    for (let j = b; j < b + 4; j++) result += edge[j] * (values[k] - values[row[j]]);
-    return result;
+    const v = values[k];
+    return edge[b] * (v - values[row[b]]) + edge[b + 1] * (v - values[row[b + 1]]) +
+      edge[b + 2] * (v - values[row[b + 2]]) + edge[b + 3] * (v - values[row[b + 3]]);
   }
 
   /**
@@ -93,12 +93,15 @@ export class ElectricFieldStencil {
    * Refine the cut-cell residual on the exact face graph. This splits a tile even when
    * two live wires pass on opposite sides of a one-pixel insulator inside the tile.
    */
-  solve(n: number) {
+  solve(n: number, warm?: Float64Array) {
     const { coarse, r, dir, ad, inv, voltage: v, fixed, tile } = this;
     coarse.solve(32, 1.45);
     this.sweeps = coarse.sweeps;
     this.residual = 0;
-    for (let k = 1; k <= n; k++) if (!fixed[k]) v[k] = coarse.potential[tile[k]];
+    for (let k = 1; k <= n; k++) if (!fixed[k]) {
+      const previous = warm?.[this.pixels[k]];
+      v[k] = previous !== undefined && Number.isFinite(previous) ? previous : coarse.potential[tile[k]];
+    }
     let norm = 0;
     for (let k = 1; k <= n; k++) {
       r[k] = fixed[k] ? 0 : r[k] - this.apply(k, v);

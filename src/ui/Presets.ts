@@ -18,6 +18,10 @@ import {
 import { WIND_TUNNEL, seedWindTunnel, lightWindTunnel } from './WindTunnelShowcase';
 import { HYDROSTATIC_LAB, seedHydrostaticFixtures } from '../physics/HydrostaticFixtures';
 
+import {
+  INDUCTION_LAB, ELECTROCHEMISTRY_LAB, seedInduction, seedElectrochemistry,
+} from './PresetsElectromagnetic';
+
 export const SHOWCASES = [
   {
     id: 12, key: 'THERMAL_REACTOR', title: '隔墙导热炼金反应釜', tag: '热传导 / 相变',
@@ -68,6 +72,16 @@ export const SHOWCASES = [
     id: HYDROSTATIC_LAB, key: 'HYDROSTATIC_LAB', title: '连通器与水坝', tag: '静水压 / 溢流',
     hint: '左侧两支管只从底部连通；右侧蓄水跨过堰顶。开关压力耦合做对照。',
     action: '运行静水压实验', ambient: 38, seed: seedHydrostaticFixtures,
+  },
+  {
+    id: INDUCTION_LAB, key: 'INDUCTION_LAB', title: '电磁感应与交叉场实验台', tag: '感应热 / 磁流体',
+    hint: '左：隔气凝胶加热铁盘。中：永磁体。右：拖动电驱滑杆，观察密封槽内液态金属。',
+    action: '运行感应实验', ambient: 52, seed: seedInduction,
+  },
+  {
+    id: ELECTROCHEMISTRY_LAB, key: 'ELECTROCHEMISTRY_LAB', title: '电解与原电池化学台', tag: '电解 / 开路对照',
+    hint: '左：水电解。中：低电势对照。右：铁铜原电池，擦断顶部石墨桥观察电流。',
+    action: '运行电化学实验', ambient: 52, seed: seedElectrochemistry,
   },
 ] as const;
 

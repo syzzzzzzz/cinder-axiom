@@ -1,0 +1,42 @@
+{"version": 1, "experiments": [
+  {
+    "id": "connected",
+    "seed": 1403,
+    "width": 64,
+    "height": 48,
+    "ticks": 800,
+    "hydrostatic": true,
+    "commands": [
+      {"tick": 0, "x": 6, "y": 40, "width": 52, "height": 8, "material": "STONE"},
+      {"tick": 0, "x": 6, "y": 0, "width": 4, "height": 40, "material": "STONE"},
+      {"tick": 0, "x": 54, "y": 0, "width": 4, "height": 40, "material": "STONE"},
+      {"tick": 0, "x": 22, "y": 0, "width": 20, "height": 34, "material": "STONE"},
+      {"tick": 0, "x": 10, "y": 10, "width": 12, "height": 30, "material": "WATER"},
+      {"tick": 0, "x": 42, "y": 30, "width": 12, "height": 10, "material": "WATER"},
+      {"tick": 0, "x": 22, "y": 34, "width": 20, "height": 6, "material": "WATER"}
+    ],
+    "points": [[15, 15], [15, 25], [48, 15], [48, 25]],
+    "sections": [[32, 32, 32, 41], [32, 41, 32, 32]],
+    "regions": [[10, 0, 21, 39], [42, 0, 53, 39]]
+  },
+  {
+    "id": "sealed",
+    "seed": 1403,
+    "width": 64,
+    "height": 48,
+    "ticks": 800,
+    "hydrostatic": true,
+    "commands": [
+      {"tick": 0, "x": 6, "y": 40, "width": 52, "height": 8, "material": "STONE"},
+      {"tick": 0, "x": 6, "y": 0, "width": 4, "height": 40, "material": "STONE"},
+      {"tick": 0, "x": 54, "y": 0, "width": 4, "height": 40, "material": "STONE"},
+      {"tick": 0, "x": 22, "y": 0, "width": 20, "height": 40, "material": "STONE"},
+      {"tick": 0, "x": 10, "y": 10, "width": 12, "height": 30, "material": "WATER"},
+      {"tick": 0, "x": 42, "y": 30, "width": 12, "height": 10, "material": "WATER"},
+      {"tick": 0, "x": 22, "y": 34, "width": 20, "height": 6, "material": "STONE"}
+    ],
+    "points": [[15, 15], [15, 25], [48, 15], [48, 25]],
+    "sections": [[32, 32, 32, 41], [32, 41, 32, 32]],
+    "regions": [[10, 0, 21, 39], [42, 0, 53, 39]]
+  }
+]}

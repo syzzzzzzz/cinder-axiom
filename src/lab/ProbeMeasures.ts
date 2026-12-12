@@ -1,3 +1,7 @@
+import { electromagneticFor } from '../physics/ElectromagneticCoupling';
+import { faradaicFor } from '../physics/FaradaicChemistry';
+import { fieldPoint, sectionCurrent } from './ProbeFields';
+import { hydrostaticFor } from '../physics/HydrostaticPressure';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { conductiveFace } from '../core/ThermalEngine';
 import type { RigidBodySystem } from '../physics/RigidBody2D';
@@ -30,6 +34,14 @@ export function samplePoint(s:SimulationEngine,r:ProbeRing,oldT:number){
   if(p.condenseTo!==null)margin=near(margin,p.condenseTemp-t);
   if(p.sublimateTo!==null)margin=near(margin,p.sublimateTemp-t);
   r.put('margin',Number.isFinite(margin)?margin:NaN);
+  const em=electromagneticFor(w), chem=faradaicFor(w);
+  if(em)fieldPoint(em,r);
+  if(chem){
+    r.put('charge',chem.chargeAt(x,y));
+    r.put('alkalinity',chem.alkalinityAt(x,y));
+  }
+  const hydraulic=hydrostaticFor(w);
+  if(hydraulic&&M.phase[m]===M.LIQUID)r.put('liquidPressure',hydraulic.pressureAt(x,y));
   const g=s.airflow;
   if(g.openAt(x,y)){
     const vx=g.velocityX(x,y),vy=g.velocityY(x,y),v2=vx*vx+vy*vy,airT=g.airTemperatureAt(x,y);
@@ -51,8 +63,9 @@ export function samplePoint(s:SimulationEngine,r:ProbeRing,oldT:number){
   const flags=w.flags[i],pending=w.phaseHeat[i]>0;
   const status=r.status|(p.boilTo!==null&&pending&&t>=p.boilTemp-.01?1:0)
     |(p.sublimateTo!==null&&pending?8:0)|(flags&M.BURNING||p.phase==='FIRE'?16:0)|(!s.chunks.isAwake(x,y)?32:0);
-  r.put('status',status);r.put('conductive',Number(p.electricalConductivity>0));
-  r.put('energized',Number(!!(flags&M.ELECTRIC)));r.put('jouleHeat',r.joules);r.joules=r.status=0;
+  r.put('status',status);r.put('conductive',Number(p.sigma>0));
+  r.put('energized',Number(!!(flags&M.ELECTRIC)||r.latest('currentDensity')>0));r.put('jouleHeat',r.joules);
+  r.joules=r.status=0;
 }
 const px=['liquidPxPerSec','powderPxPerSec','gasPxPerSec'];
 const ms=['liquidMassPerSec','powderMassPerSec','gasMassPerSec'];
@@ -72,6 +85,8 @@ export function crossing(r:ProbeRing,x:number,y:number,bx:number,by:number,m:num
 }
 export function sampleLine(s:SimulationEngine,r:ProbeRing){
   const w=s.world,g=s.airflow,dx=r.x1-r.x,dy=r.y1-r.y,len=Math.hypot(dx,dy),nx=dy/len,ny=-dx/len;
+  const em=electromagneticFor(w);
+  if(em)r.put('totalCurrent',sectionCurrent(em,r));
   const steps=Math.max(1,Math.ceil(len)),ds=len/steps;
   let flow=0,area=0,peak=0,pressure=0,conduction=0,airHeat=0;
   for(let j=0;j<steps;j++){
@@ -94,14 +109,25 @@ export function sampleLine(s:SimulationEngine,r:ProbeRing){
 export function sampleRegion(s:SimulationEngine,r:ProbeRing,bodies?:RigidBodySystem){
   const w=s.world,g=s.airflow,h=r.histogram,prior=r.previous;
   const x0=Math.min(r.x,r.x1),y0=Math.min(r.y,r.y1),x1=Math.max(r.x,r.x1),y1=Math.max(r.y,r.y1);
-  let n=0,open=0,ts=0,tmin=Infinity,tmax=-Infinity,ps=0;
+  let n=0,open=0,ts=0,tmin=Infinity,tmax=-Infinity,ps=0,capacity=0,sensible=0;
+  const b=electromagneticFor(w)?.magnetic;
+  let flux=0;
   h.fill(0);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const i=y*w.width+x,m=w.mat[i],t=w.temp[i]+w.tempFraction[i];h[m]++;n++;ts+=t;
+    if(b)flux+=b.magneticZ(x,y);
+    capacity+=M.heatCapacity[m];sensible+=M.heatCapacity[m]*(t-20);
     tmin=Math.min(tmin,t);tmax=Math.max(tmax,t);
     if(g.openAt(x,y)){ps+=g.staticPressureAt(x,y);open++;}
   }
+  if(b){
+    r.put('magneticFlux',flux);
+    if(s.ticks>r.previousTick)r.put('fluxRate',(flux-r.previousFlux)*60/(s.ticks-r.previousTick));
+  }
+  r.previousFlux=b?flux:NaN;
   r.put('meanTemperature',ts/n);r.put('minTemperature',tmin);r.put('maxTemperature',tmax);
+  // Grid inventory only: sensible anomaly matches the reference in crossing(), excludes latent heat.
+  r.put('sensibleHeat',sensible);r.put('heatCapacity',capacity);
   r.put('meanStaticPressure',ps/open);
   let rigid=0,ke=0;
   if(bodies)for(let i=0;i<bodies.bodies.length;i++){

@@ -24,6 +24,11 @@ export class ProbeTelemetryPanel {
   private readonly caption:HTMLElement;
   private readonly details:HTMLDetailsElement;
   private readonly values:HTMLElement;
+  private readonly massControls:HTMLElement;
+  private readonly massValues:HTMLElement;
+  private massWorld?: SimulationEngine['world'];
+  private massSlot=0;
+  private massTick=-1;
   private readonly marks:ProbeGeometryOverlay;
   private readonly roster:HTMLButtonElement[]=[];
   private readonly actions:HTMLButtonElement[]=[];
@@ -55,6 +60,9 @@ export class ProbeTelemetryPanel {
     this.tool=get('probeTool');this.toggle=get('probePanelToggle');this.status=get('probeHelp');
     this.plot=get('probeScopeChart');this.caption=get('probeCaption');this.details=get('probeDetails');
     this.values=get('probeValues');
+    this.massControls=get('probeMassActions');this.massValues=get('probeMassValues');
+    get<HTMLButtonElement>('probeMassStart').onclick=()=>this.startMass();
+    get<HTMLButtonElement>('probeMassRead').onclick=()=>this.readMass();
     for(const [key,label] of Object.entries(CHANNELS))this.metric.add(new Option(label,key));
     this.shape.onchange=()=>{this.kind=this.shape.value as ProbeKind;this.cancel();this.resetSlots();};
     this.tool.onclick=()=>this.arm(!this.armed);
@@ -80,12 +88,32 @@ export class ProbeTelemetryPanel {
     this.stage.addEventListener('wind-device-armed',()=>this.cancel());
     this.bindDrag(surface);this.resetSlots();
   }
+  private startMass() {
+    if (this.focusKind!=='region'||!this.model.history('region',this.focusSlot).active) return;
+    this.model.beginMassLedger(this.focusSlot);
+    this.massWorld=this.session.sim.world;
+    this.massSlot=this.focusSlot;
+    this.massTick=this.session.sim.ticks;
+    this.massValues.textContent='R'+this.massSlot+' · 质量记账从第 '+this.massTick+' 步开始。';
+  }
+  private readMass() {
+    const sim=this.session.sim;
+    if (this.massWorld!==sim.world || sim.ticks<this.massTick || this.massSlot!==this.focusSlot) {
+      this.massValues.textContent='当前区域未开始记账。';return;
+    }
+    try {
+      const m=this.model.massBalance();
+      const state=m.closed?'闭合':m.balanced?'开放边界':'账目未闭合';
+      this.massValues.textContent=state+' · 第 '+this.massTick+'–'+sim.ticks+' 步 · 流入 '+m.inflow+
+        ' / 流出 '+m.outflow+' · 余差 '+m.residual+'（求解器量子）';
+    } catch { this.massValues.textContent='区域已更换，请重新开始记账。'; }
+  }
   private resetSlots(){
     this.slot.replaceChildren(new Option('下一个空位','auto'));
     for(let i=1;i<=slots(this.kind);i++)this.slot.add(new Option(name(this.kind,i),String(i)));
-    this.tool.textContent=this.kind==='point'?'投放点探针':this.kind==='line'?'拖放截面线':'拖放量热框';
+    this.tool.textContent=this.kind==='point'?'投放点探针':this.kind==='line'?'拖放截面线':'量热 / 磁通框';
     this.status.textContent=this.kind==='point'?'点击记录一个世界像素。':
-      this.kind==='line'?'从 A 拖至 B 定义截面及正法向；反向拖拽会翻转有向通量。':'拖拽两个对角点来圈选区域。';
+      this.kind==='line'?'从 A 拖至 B 定义截面及正法向；反向拖拽会翻转有向通量。':'拖拽对角点测热量与磁通。电磁读数为求解器单位。';
   }
   private arm(yes:boolean){
     this.armed=yes;this.drag=-1;this.marks.cancel();
@@ -153,26 +181,33 @@ export class ProbeTelemetryPanel {
     if(!this.forced&&this.refreshed===this.model.revision)return;
     const now=performance.now();if(!this.forced&&now-this.frameAt<125)return;
     this.refreshed=this.model.revision;this.forced=false;this.frameAt=now;
-    let active=0,j=0,firstKind:ProbeKind='point',firstId=1,points=0;
+    let active=0,j=0,firstKind:ProbeKind='point',firstId=1;
     for(const kind of PROBE_KINDS)for(let id=1;id<=slots(kind);id++,j++){
       const a=this.model.history(kind,id).active;this.roster[j].hidden=!a;
-      if(a){if(!active){firstKind=kind;firstId=id;}active++;if(kind==='point')points++;}
+      if(a){if(!active){firstKind=kind;firstId=id;}active++;}
     }
-    this.plot.hidden=!points;
+    this.plot.hidden=!active;
     this.actions[0].disabled=this.actions[1].disabled=this.actions[2].disabled=!this.model.recordsCount;
     this.actions[3].disabled=!active;
-    if(!active){this.caption.textContent='尚无仪器。先选择类型，再在画布上点按或拖放。';this.values.replaceChildren();
+    if(!active){
+      this.massControls.hidden=true;
+      this.caption.textContent='尚无仪器。先选择类型，再在画布上点按或拖放。';this.values.replaceChildren();
       this.fieldType=null;return;}
     if(!this.model.history(this.focusKind,this.focusSlot).active){this.focusKind=firstKind;this.focusSlot=firstId;}
     j=0;for(const kind of PROBE_KINDS)for(let id=1;id<=slots(kind);id++,j++){
       this.roster[j].setAttribute('aria-pressed',String(this.focusSlot===id&&this.focusKind===kind));
     }
-    if(points)drawProbeGraph(this.plot,this.model,this.metric.value);
+    this.massControls.hidden=this.focusKind!=='region';
+    if (!this.massControls.hidden && (this.massSlot!==this.focusSlot || this.massWorld!==this.session.sim.world)) {
+      this.massValues.textContent='选择区域后可开始记账。';
+    }
+    drawProbeGraph(this.plot,this.model,this.metric.value);
     this.showDetail();
   }
   private showDetail(){
     const kind=this.focusKind,id=this.focusSlot,r=this.model.history(kind,id),j=r.count-1;
-    const metric=kind==='point'?this.metric.value:kind==='line'?'meanNormalVelocity':'meanTemperature';
+    const metric=r.fieldIndex(this.metric.value)>=0?this.metric.value:
+      kind==='point'?'temperature':kind==='line'?'meanNormalVelocity':'meanTemperature';
     const val=j<0?'等待模拟步':formatReading(metric,r.value(j,r.fieldIndex(metric)));
     this.caption.textContent=name(kind,id)+' · ('+r.x+', '+r.y+')'+
       (kind==='point'?'':' → ('+r.x1+', '+r.y1+')')+'　'+(fields[metric]??metric)+' '+val+'　'+r.count+' 行';

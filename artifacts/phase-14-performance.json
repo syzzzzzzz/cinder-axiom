@@ -1,0 +1,673 @@
+{
+  "method": "Bundled source, Node v24.24.0, AMD EPYC 9V74. Fixed simulation+rigid ticks; no GPU/frame timing.",
+  "baseline": "fa0f85e662ac4131f274533a6d2c22d54b86bc25",
+  "inactive": {
+    "FROZEN_VAULT": {
+      "baseline": [
+        {
+          "trial": 0,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            659,
+            494
+          ],
+          "fullMs": {
+            "count": 100,
+            "p50": 3.77526,
+            "p75": 3.92271,
+            "p95": 4.16806,
+            "p99": 4.35974
+          }
+        }
+      ],
+      "final": [
+        {
+          "trial": 0,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            659,
+            494
+          ],
+          "fullMs": {
+            "count": 100,
+            "p50": 3.91906,
+            "p75": 4.08225,
+            "p95": 4.42596,
+            "p99": 16.98338
+          }
+        }
+      ]
+    },
+    "furnace": {
+      "baseline": [
+        {
+          "trial": 0,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 9.05716,
+            "p75": 9.36596,
+            "p95": 10.68858,
+            "p99": 49.36565
+          }
+        },
+        {
+          "trial": 1,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 9.05228,
+            "p75": 9.36969,
+            "p95": 11.268,
+            "p99": 43.08406
+          }
+        },
+        {
+          "trial": 2,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 8.78706,
+            "p75": 9.14024,
+            "p95": 9.89999,
+            "p99": 27.96954
+          }
+        }
+      ],
+      "final": [
+        {
+          "trial": 0,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 10.14665,
+            "p75": 10.88886,
+            "p95": 11.62733,
+            "p99": 13.42917
+          }
+        },
+        {
+          "trial": 1,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 10.32333,
+            "p75": 11.04899,
+            "p95": 11.81527,
+            "p99": 13.31055
+          }
+        },
+        {
+          "trial": 2,
+          "mode": "wasm-simd",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 10.45955,
+            "p75": 11.07626,
+            "p95": 11.75776,
+            "p99": 12.18681
+          }
+        }
+      ]
+    },
+    "sparse": {
+      "baseline": [
+        {
+          "trial": 0,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.0778,
+            "p75": 0.10141,
+            "p95": 0.13767,
+            "p99": 0.22087
+          }
+        },
+        {
+          "trial": 1,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.07612,
+            "p75": 0.08415,
+            "p95": 0.11343,
+            "p99": 0.1515
+          }
+        },
+        {
+          "trial": 2,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.07622,
+            "p75": 0.08427,
+            "p95": 0.13961,
+            "p99": 0.2029
+          }
+        }
+      ],
+      "final": [
+        {
+          "trial": 0,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.08008,
+            "p75": 0.10347,
+            "p95": 0.13295,
+            "p99": 0.20581
+          }
+        },
+        {
+          "trial": 1,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.07805,
+            "p75": 0.08551,
+            "p95": 0.11252,
+            "p99": 0.13035
+          }
+        },
+        {
+          "trial": 2,
+          "mode": "ts",
+          "window": [
+            0,
+            0,
+            479,
+            269
+          ],
+          "fullMs": {
+            "count": 180,
+            "p50": 0.07819,
+            "p75": 0.08544,
+            "p95": 0.11423,
+            "p99": 0.13054
+          }
+        }
+      ]
+    }
+  },
+  "active": {
+    "identicalFixtureBefore": [
+      {
+        "trial": 0,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 26.7713,
+          "p95": 38.2173,
+          "p99": 73.7906
+        },
+        "electricalSteps": 180,
+        "magneticSweeps": 13320,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297923,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      },
+      {
+        "trial": 1,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 27.6688,
+          "p95": 38.9895,
+          "p99": 71.514
+        },
+        "electricalSteps": 180,
+        "magneticSweeps": 13320,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297923,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      },
+      {
+        "trial": 2,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 27.2764,
+          "p95": 39.5217,
+          "p99": 69.059
+        },
+        "electricalSteps": 180,
+        "magneticSweeps": 13320,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297923,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      }
+    ],
+    "final": [
+      {
+        "trial": 0,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 8.5985,
+          "p95": 16.3632,
+          "p99": 23.2703
+        },
+        "stageMs": {},
+        "electricalSteps": 180,
+        "magneticSweeps": 4892,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297948,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      },
+      {
+        "trial": 1,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 8.2431,
+          "p95": 16.2268,
+          "p99": 31.2098
+        },
+        "stageMs": {},
+        "electricalSteps": 180,
+        "magneticSweeps": 4892,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297948,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      },
+      {
+        "trial": 2,
+        "warm": 70,
+        "ticks": 180,
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+        "node": "v24.24.0",
+        "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+        "fullMs": {
+          "count": 180,
+          "p50": 8.7336,
+          "p95": 15.8517,
+          "p99": 18.0207
+        },
+        "stageMs": {},
+        "electricalSteps": 180,
+        "magneticSweeps": 4892,
+        "chargedCells": 2860,
+        "eddyDose": 4323585.573297948,
+        "hydrogenParcels": 24,
+        "liquidQuantum": "solver"
+      }
+    ],
+    "stageProbes": [
+      {
+        "key": "before",
+        "measurement": {
+          "trial": 0,
+          "warm": 70,
+          "ticks": 180,
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+          "node": "v24.24.0",
+          "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+          "fullMs": {
+            "count": 180,
+            "p50": 27.4375,
+            "p95": 39.4087,
+            "p99": 43.4625
+          },
+          "stageMs": {
+            "electric": {
+              "count": 180,
+              "p50": 0.3948,
+              "p95": 11.5001,
+              "p99": 14.375
+            },
+            "magnetic": {
+              "count": 180,
+              "p50": 10.1905,
+              "p95": 11.2704,
+              "p99": 13.7146
+            },
+            "faradaicSetup": {
+              "count": 180,
+              "p50": 0.1161,
+              "p95": 0.1722,
+              "p99": 0.2794
+            },
+            "faradaic": {
+              "count": 180,
+              "p50": 10.5868,
+              "p95": 11.3209,
+              "p99": 15.7786
+            },
+            "liquidMotion": {
+              "count": 180,
+              "p50": 1.7908,
+              "p95": 2.1586,
+              "p99": 3.8124
+            },
+            "allFields": {
+              "count": 180,
+              "p50": 14.2667,
+              "p95": 25.3069,
+              "p99": 28.3305
+            },
+            "thermal": {
+              "count": 180,
+              "p50": 1.3763,
+              "p95": 1.6253,
+              "p99": 4.1762
+            }
+          },
+          "electricalSteps": 180,
+          "magneticSweeps": 13320,
+          "chargedCells": 2860,
+          "eddyDose": 4323585.573297923,
+          "hydrogenParcels": 24,
+          "liquidQuantum": "solver"
+        }
+      },
+      {
+        "key": "fast1",
+        "measurement": {
+          "trial": 0,
+          "warm": 70,
+          "ticks": 180,
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+          "node": "v24.24.0",
+          "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+          "fullMs": {
+            "count": 180,
+            "p50": 13.2106,
+            "p95": 25.4934,
+            "p99": 40.2916
+          },
+          "stageMs": {
+            "electric": {
+              "count": 180,
+              "p50": 0.3893,
+              "p95": 11.1447,
+              "p99": 12.097
+            },
+            "magnetic": {
+              "count": 180,
+              "p50": 6.8188,
+              "p95": 8.8508,
+              "p99": 13.6811
+            },
+            "faradaicSetup": {
+              "count": 180,
+              "p50": 0.1147,
+              "p95": 0.2254,
+              "p99": 0.2707
+            },
+            "faradaic": {
+              "count": 180,
+              "p50": 0.6661,
+              "p95": 0.8576,
+              "p99": 3.3955
+            },
+            "liquidMotion": {
+              "count": 180,
+              "p50": 1.7302,
+              "p95": 2.4307,
+              "p99": 5.2181
+            },
+            "allFields": {
+              "count": 180,
+              "p50": 10.209,
+              "p95": 21.1869,
+              "p99": 23.1485
+            },
+            "thermal": {
+              "count": 180,
+              "p50": 1.2799,
+              "p95": 1.8321,
+              "p99": 7.2829
+            }
+          },
+          "electricalSteps": 180,
+          "magneticSweeps": 13320,
+          "chargedCells": 2860,
+          "eddyDose": 4323585.573297923,
+          "hydrogenParcels": 24,
+          "liquidQuantum": "solver"
+        }
+      },
+      {
+        "key": "fast2",
+        "measurement": {
+          "trial": 0,
+          "warm": 70,
+          "ticks": 180,
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+          "node": "v24.24.0",
+          "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+          "fullMs": {
+            "count": 180,
+            "p50": 13.0462,
+            "p95": 19.7798,
+            "p99": 24.294
+          },
+          "stageMs": {
+            "electric": {
+              "count": 180,
+              "p50": 0.3818,
+              "p95": 5.6578,
+              "p99": 7.9233
+            },
+            "magnetic": {
+              "count": 180,
+              "p50": 6.6345,
+              "p95": 7.9297,
+              "p99": 11.3507
+            },
+            "faradaicSetup": {
+              "count": 180,
+              "p50": 0.1153,
+              "p95": 0.2283,
+              "p99": 0.2698
+            },
+            "faradaic": {
+              "count": 180,
+              "p50": 0.6806,
+              "p95": 0.8868,
+              "p99": 1.1873
+            },
+            "liquidMotion": {
+              "count": 180,
+              "p50": 1.7495,
+              "p95": 2.2692,
+              "p99": 3.4867
+            },
+            "allFields": {
+              "count": 180,
+              "p50": 9.9131,
+              "p95": 15.9268,
+              "p99": 19.3478
+            },
+            "thermal": {
+              "count": 180,
+              "p50": 1.3644,
+              "p95": 1.9599,
+              "p99": 2.3382
+            }
+          },
+          "electricalSteps": 180,
+          "magneticSweeps": 13320,
+          "chargedCells": 2860,
+          "eddyDose": 4323585.573297948,
+          "hydrogenParcels": 24,
+          "liquidQuantum": "solver"
+        }
+      },
+      {
+        "key": "fast3",
+        "measurement": {
+          "trial": 0,
+          "warm": 70,
+          "ticks": 180,
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "workload": "EM_AND_ELECTROCHEMISTRY_480x270",
+          "node": "v24.24.0",
+          "scope": "Node CPU full simulation and structure step, no rendering or GPU measure",
+          "fullMs": {
+            "count": 180,
+            "p50": 8.4609,
+            "p95": 15.5944,
+            "p99": 18.3562
+          },
+          "stageMs": {
+            "electric": {
+              "count": 180,
+              "p50": 0.3841,
+              "p95": 5.3277,
+              "p99": 7.3777
+            },
+            "magnetic": {
+              "count": 180,
+              "p50": 1.9747,
+              "p95": 4.4844,
+              "p99": 6.1698
+            },
+            "faradaicSetup": {
+              "count": 180,
+              "p50": 0.114,
+              "p95": 0.2268,
+              "p99": 0.2429
+            },
+            "faradaic": {
+              "count": 180,
+              "p50": 0.6613,
+              "p95": 1.1107,
+              "p99": 1.1632
+            },
+            "liquidMotion": {
+              "count": 180,
+              "p50": 1.731,
+              "p95": 2.7729,
+              "p99": 4.2039
+            },
+            "allFields": {
+              "count": 180,
+              "p50": 5.2994,
+              "p95": 12.5082,
+              "p99": 14.6658
+            },
+            "thermal": {
+              "count": 180,
+              "p50": 1.2554,
+              "p95": 1.8242,
+              "p99": 5.9286
+            }
+          },
+          "electricalSteps": 180,
+          "magneticSweeps": 4892,
+          "chargedCells": 2860,
+          "eddyDose": 4323585.573297948,
+          "hydrogenParcels": 24,
+          "liquidQuantum": "solver"
+        }
+      }
+    ],
+    "medianP95Ms": 16.2268,
+    "p95Below60HzBudget": true
+  }
+}

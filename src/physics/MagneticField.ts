@@ -1,5 +1,6 @@
 import type { GridWorld } from '../core/GridWorld';
 import { properties } from '../core/materials';
+import { MagneticFieldMemo } from './MagneticFieldMemo';
 import { CoarsePoisson } from './CoarsePoisson';
 import { MagneticFieldEddy, type ConductorOverlay } from './MagneticFieldEddy';
 import { restoreMagnetic, snapshotMagnetic } from './MagneticFieldState';
@@ -24,6 +25,8 @@ export type FluxRect = { x0: number; y0: number; x1: number; y1: number };
 const EMPTY: readonly MagneticDipole[] = Object.freeze([]);
 const STEP = 4, HALF_GRAD = .5 / STEP;
 const MAGNET_GAIN = 160, POLE_GAIN = 14, SWEEPS = 28;
+const lanes = Uint8Array.from(properties, p => Number(p.remanence.some(Boolean)) |
+  (p.fieldSource === 'AC_COIL' ? 2 : 0) | (p.sigma > 0 ? 4 : 0));
 const valid = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1000;
 
 /** Relative, quasi-static 2.5D field in solver ticks. No thermal writes or host callbacks. */
@@ -33,6 +36,8 @@ export class MagneticField {
   readonly induced: MagneticFieldEddy;
   readonly previous: Float64Array;
   readonly mounts = new Map<number, Polarization>();
+  private readonly planarMemo: MagneticFieldMemo;
+  private readonly axialMemo: MagneticFieldMemo;
   private readonly mx: Float64Array;
   private readonly my: Float64Array;
   private readonly jx: Float64Array;
@@ -57,6 +62,8 @@ export class MagneticField {
     this.z = new CoarsePoisson(width, height, module);
     this.induced = new MagneticFieldEddy(world, width, height, module);
     const n = width * height;
+    this.planarMemo = new MagneticFieldMemo(n);
+    this.axialMemo = new MagneticFieldMemo(n);
     this.previous = new Float64Array(n);
     this.mx = new Float64Array(n);
     this.my = new Float64Array(n);
@@ -124,17 +131,20 @@ export class MagneticField {
     this.z.rhs.fill(0);
     this.sources = 0;
     for (let y = 0; y < height; y++) for (let x = 0, i = y * width; x < width; x++, i++) {
-      const p = properties[mat[i]], k = this.slot(x, y), m = p.remanence;
-      if (m[0] || m[1] || m[2]) {
+      const mask = lanes[mat[i]];
+      if (!mask) continue;
+      const k = this.slot(x, y);
+      if (mask & 1) {
+        const m = properties[mat[i]].remanence;
         const a = this.mounts.get(i) ?? m;
         this.put(k, a[0], a[1], a[2], 1 / 16);
         this.sources++;
       }
-      if (p.fieldSource === 'AC_COIL') {
+      if (mask & 2) {
         this.put(k, 0, 0, coil, 1 / 16);
         this.sources++;
       }
-      if (!currents || !p.sigma) continue;
+      if (!currents || !(mask & 4)) continue;
       const u = currents.currentX(x, y), v = currents.currentY(x, y);
       if (u || v) {
         this.jx[k] += u / 16;
@@ -157,8 +167,8 @@ export class MagneticField {
       if (z.rhs[i]) vertical = true;
     }
     // A common zero start is deliberate: static sources never warm-start into spurious dB/dt.
-    if (inPlane) { a.solve(SWEEPS, 1.6); this.sweeps += a.sweeps; }
-    if (vertical) { z.solve(SWEEPS, 1.6); this.sweeps += z.sweeps; }
+    if (inPlane) { this.planarMemo.solve(a, SWEEPS, 1.6); this.sweeps += a.sweeps; }
+    if (vertical) { this.axialMemo.solve(z, SWEEPS, 1.6); this.sweeps += z.sweeps; }
     this.recoverGradients();
   }
 

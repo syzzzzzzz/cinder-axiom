@@ -35,6 +35,7 @@ const omitted: Record<string, readonly string[]> = {
   RigidBodySystem: ['onCutPoolImpact'],
   ParticlePool: ['onShardContact'],
   PressureStencil: ['factory'],
+  AirflowPulse: ['liveBlast'],
   Chemistry: ['liftOil', 'onMaterialChange'],
   Explosions: ['onMaterialChange'],
 };

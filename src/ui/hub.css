@@ -2,7 +2,7 @@ body [hidden]{display:none!important}
 body:not(.debug-open) :is(.experiment,.light-controls,.metrics,.abyss-dev,.debug,#puzzleDebugToggle,.deck){display:none!important}
 body[data-mode=SANDBOX]:not(.debug-open):has(
   #preset :is([value="10"],[value="11"],[value="12"],[value="13"],[value="14"],
-  [value="15"],[value="16"],[value="17"],[value="18"],[value="19"],[value="20"],[value="21"]):checked
+  [value="15"],[value="16"],[value="17"],[value="18"],[value="19"],[value="20"],[value="21"],[value="22"],[value="23"]):checked
 ) .experiment {
   display:flex!important;
 }
@@ -63,3 +63,19 @@ body:not([data-mode=MENU]) .stage{aspect-ratio:var(--viewport-ratio,16 / 9)}
 .cue-picker select:focus-visible {outline:2px solid #f3bb78;outline-offset:2px}
 .cue-picker span:empty {display:none}
 @media(pointer:coarse){.cue-picker :is(select,button){min-height:44px}}
+
+#emOverlay { pointer-events: none; image-rendering: auto; }
+#emControls, #emDriveGroup, #emControls label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#emControls {
+  padding: 7px 14px;
+  color: #d1deef;
+  background: #101928;
+  font: 500 12px/1.4 system-ui;
+  border-bottom: 1px solid #34455b;
+}
+#emControls select { background: #1e2d40; color: #e2edfa; padding: 6px; border: 1px solid #465973; border-radius: 4px; }
+#emDrive { width: 90px; accent-color: #ecb770; }
+#emControls output { font-variant-numeric: tabular-nums; color: #99e5db; }
+#emReading { margin-left: auto; }
+#emLegend { color: #ebc48d; }
+body:not([data-mode=SANDBOX]) :is(#emControls,#emOverlay) { display: none; }

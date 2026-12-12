@@ -2,7 +2,7 @@
 export const panelMarkup = `
 <header><strong>观测记录</strong><small>CH1–CH4 · 10 模拟秒</small></header>
 <label class="probe-metric">示波器 <select id="probeChannel"></select></label>
-<canvas id="probeScopeChart" width="320" height="116" aria-label="四通道时间曲线"></canvas>
+<canvas id="probeScopeChart" width="320" height="116" aria-label="点、线、框测量曲线"></canvas>
 <div id="probeRoster" aria-label="选择观测通道"></div>
 <output id="probeCaption">尚无观测记录。</output>
 <details id="probeDetails"><summary>全部测量字段</summary><dl id="probeValues"></dl></details>
@@ -10,12 +10,17 @@ export const panelMarkup = `
 <button type="button" id="probeClear">清空记录</button>
 <button type="button" id="probeRemove">移除所选</button>
 <button type="button" id="probeCsv">导出 CSV</button><button type="button" id="probeJson">导出 JSON</button>
-</div><p class="probe-foot">相对压强、照度、热与质量流率为引擎量，不是 SI 标定值。缺测记为 —。</p>`;
+</div>
+<div class="probe-actions" id="probeMassActions" hidden>
+<button type="button" id="probeMassStart">从当前步开始记账</button>
+<button type="button" id="probeMassRead">核对质量账本</button>
+<output id="probeMassValues" aria-live="polite"></output>
+</div><p class="probe-foot">电磁、化学、压力及流率为引擎量，不是 SI 标定值。缺测记为 —。</p>`;
 
 export const controlsMarkup = `
 <label>科学仪器 <select id="probeShape">
 <option value="point">点探针 CH</option><option value="line">截面通量线 L</option>
-<option value="region">区域量热框 R</option></select></label>
+<option value="region">区域量热 / 磁通框 R</option></select></label>
 <label><span class="probe-sr">仪器编号</span><select id="probeSlot"></select></label>
 <button type="button" id="probeTool" aria-pressed="false">投放探针</button>
 <button type="button" id="probePanelToggle" aria-expanded="false" aria-controls="probeScope">示波器 / 记录</button>

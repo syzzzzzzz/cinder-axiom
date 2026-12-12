@@ -9,6 +9,7 @@ export interface ConductorOverlay {
   velocityY(x: number, y: number): number;
 }
 
+const SIGMA = Float64Array.from(properties, p => p.sigma);
 const ENERGY_GAIN = .05;
 const MAX_DOSE = 4;
 
@@ -26,6 +27,7 @@ export class MagneticFieldEddy {
   readonly source: Float64Array;
   readonly motional: Float64Array;
   private readonly fineSigma: Float32Array;
+  private readonly fineHeat: Float64Array;
   private readonly cornersWide: number;
   totalHeat = 0;
 
@@ -36,6 +38,7 @@ export class MagneticFieldEddy {
     this.source = new Float64Array(width * height);
     this.motional = new Float64Array(width * height);
     this.fineSigma = new Float32Array(w.size);
+    this.fineHeat = new Float64Array(w.size);
     this.cornersWide = w.width + 1;
     this.corner = new Float64Array(this.cornersWide * (w.height + 1));
   }
@@ -47,8 +50,7 @@ export class MagneticFieldEddy {
     this.stream.status.fill(2);
     for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) {
       const i = y * w.width + x;
-      const p = properties[w.mat[i]];
-      const s = overlay?.sigmaAt(x, y) || p.sigma;
+      const s = SIGMA[w.mat[i]] || overlay?.sigmaAt(x, y) || 0;
       this.fineSigma[i] = s;
       if (!s) continue;
       const tile = ((y >> 2) + 2) * nx + (x >> 2) + 2;
@@ -102,6 +104,7 @@ export class MagneticFieldEddy {
     this.stream.reset();
     this.totalHeat = 0;
     this.energy.fill(0);
+    this.fineHeat.fill(0);
     this.corner.fill(0);
     this.source.fill(0);
     this.motional.fill(0);
@@ -132,7 +135,9 @@ export class MagneticFieldEddy {
     return this.corner[i] - this.corner[i + 1];
   }
 
-  heat(x: number, y: number) {
+  heat(x: number, y: number) { return this.fineHeat[y * this.w.width + x]; }
+
+  private dose(x: number, y: number) {
     const s = this.fineSigma[y * this.w.width + x];
     if (!s) return 0;
     const r = this.currentX(x, y), l = this.currentX(x - 1, y);
@@ -144,7 +149,7 @@ export class MagneticFieldEddy {
     const nx = this.stream.nx;
     for (let y = 0; y < this.w.height; y++) for (let x = 0; x < this.w.width; x++) {
       if (!this.fineSigma[y * this.w.width + x]) continue;
-      const heat = this.heat(x, y);
+      const heat = this.fineHeat[y * this.w.width + x] = this.dose(x, y);
       this.energy[((y >> 2) + 2) * nx + (x >> 2) + 2] += heat;
       this.totalHeat += heat;
     }
@@ -156,6 +161,7 @@ export class MagneticFieldEddy {
     this.corner.fill(0);
     this.prolong();
     this.energy.fill(0);
+    this.fineHeat.fill(0);
     this.totalHeat = 0;
     this.computeHeat();
   }

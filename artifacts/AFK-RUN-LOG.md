@@ -28,3 +28,12 @@
   爆炸、约束断裂、饱和拒绝不吞物质及关闭动量负控均通过。
 - 全量：530/530 单测、0 跳过，8/8 谜题，规范、边界、类型检查和构建全绿，
   GameApp 103 行，无新增媒体资源。
+
+## Revised six-field Phase 14 closed
+
+See [Phase 14 delivery log](PHASE-14-DELIVERY-LOG.md) for the eight experiment
+groups and reproducible instruments. Revised main milestones: 14.0 `3710f2a`,
+14.1 `19fa24d`, 14.2 `b43c0fe`, 14.3 `67ecff8`, 14.4 `072dd6d`;
+14.5 is the atomic commit containing this entry. Local final acceptance:
+570 tests, 8 puzzles, zero-allowance boundary, build and four-tier 1px cold
+wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.

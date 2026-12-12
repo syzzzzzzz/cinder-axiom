@@ -28,6 +28,7 @@ export function setElectromagnetism(w: GridWorld, enabled: boolean) {
 
 const NO_BODIES: readonly RigidBody2D[] = [];
 const MAX_DOSE = 4;
+const CONDUCTS = Uint8Array.from(properties, p => Number(p.sigma > 0));
 type AttachedDipole = MagneticDipole & { body: RigidBody2D };
 interface Magnetization { mx: number; my: number; mz: number }
 
@@ -113,7 +114,7 @@ export class ElectromagneticCoupling implements CoupledOperator, PlanarElectroma
     this.collectBodies(bodies);
     faradaicFor(this.w)?.prepare(this.electric);
     this.electric.step();
-    this.magnetic.step(s.ticks, this.electric, this.dipoles, this.overlay);
+    this.magnetic.step(s.ticks, this.electric, this.dipoles, this.bodyRaster.size ? this.overlay : undefined);
     if (!this.electric.isPowered && !this.magnetic.sources && !this.magnetic.totalHeat) {
       this.liquid.debtX.fill(0);
       this.liquid.debtY.fill(0);
@@ -121,7 +122,7 @@ export class ElectromagneticCoupling implements CoupledOperator, PlanarElectroma
     }
     const w = this.w;
     for (let i = 0; i < w.size; i++) {
-      if (properties[w.mat[i]].sigma === 0) continue;
+      if (!CONDUCTS[w.mat[i]]) continue;
       const x = i % w.width, y = Math.floor(i / w.width);
       const dose = Math.min(MAX_DOSE, this.magnetic.heatAt(x, y) + this.electric.heatAt(x, y));
       if (dose > 0) s.thermal.depositEnergy(x, y, dose);

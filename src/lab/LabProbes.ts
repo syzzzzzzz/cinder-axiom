@@ -92,6 +92,7 @@ export class LabProbes {
     }
   }
   private placeAny(k:ProbeKind,id:number,x:number,y:number,bx:number,by:number,s:SimulationEngine){
+    if(!Number.isInteger(id)||id<1||id>(k==='point'?4:2))return false;
     const w=s.world,r=this.history(k,id);
     if(!r||![x,y,bx,by].every(Number.isFinite))return false;
     x=Math.floor(x);y=Math.floor(y);bx=Math.floor(bx);by=Math.floor(by);

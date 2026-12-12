@@ -23,6 +23,7 @@ export class ElectricField {
   private count = 0;
   private stencil?: ElectricFieldStencil;
   private previous?: Uint8Array;
+  private warm?: Float64Array;
   private changed = true;
   private performed = 0;
   private powered = false;
@@ -56,6 +57,22 @@ export class ElectricField {
   currentX(x: number, y: number) { return this.stencil?.ix[this.lookup(x, y)] ?? 0; }
   currentY(x: number, y: number) { return this.stencil?.iy[this.lookup(x, y)] ?? 0; }
   heatAt(x: number, y: number) { return this.stencil?.heat[this.lookup(x, y)] ?? 0; }
+
+  hasCurrentAt(i: number) {
+    const k = this.index[i];
+    return k !== 0 && !!this.stencil && !!(this.stencil.ix[k] || this.stencil.iy[k]);
+  }
+
+  terminalSpan() {
+    let lo = Infinity, hi = -Infinity;
+    for (const i of this.roots) {
+      if (!isPort[this.world.mat[i]]) continue;
+      const v = this.stencil?.voltage[this.index[i]] ?? 0;
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    return hi > lo ? hi - lo : 0;
+  }
 
   forEachHeatingCell(visit: (x: number, y: number, energy: number) => void) {
     const s = this.stencil;
@@ -167,6 +184,11 @@ export class ElectricField {
       if (i === mat.length) return;
     }
     roots.sort(numeric);
+    if (this.count && this.stencil) {
+      const warm = this.warm ??= new Float64Array(w.size);
+      warm.fill(NaN);
+      for (let k = 1; k <= this.count; k++) warm[this.pixels[k]] = this.stencil.voltage[k];
+    } else this.warm?.fill(NaN);
     this.clearNodes();
     for (const i of roots) {
       if (this.index[i]) continue;
@@ -184,7 +206,7 @@ export class ElectricField {
     const powered = this.powered = this.bindComponents(s);
     if (powered) {
       s.assemble(width, this.count, emf);
-      s.solve(this.count);
+      s.solve(this.count, this.warm);
       s.currents(this.count, emf);
       this.performed = s.sweeps;
     } else {

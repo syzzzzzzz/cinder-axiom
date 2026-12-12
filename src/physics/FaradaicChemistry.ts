@@ -97,19 +97,6 @@ export class FaradaicChemistry {
     return token;
   }
 
-  private terminalSpan(electric: ElectricField) {
-    const w = this.world;
-    let first = Infinity, last = -Infinity;
-    for (let i = 0; i < w.size; i++) {
-      const source = properties[w.mat[i]].fieldSource;
-      if (source !== 'VOLTAGE' && source !== 'GROUND') continue;
-      const v = electric.voltageAt(i % w.width, Math.floor(i / w.width));
-      first = Math.min(first, v);
-      last = Math.max(last, v);
-    }
-    return first < last ? last - first : 0;
-  }
-
   private face(s: SimulationEngine, i: number, j: number, vertical: boolean, span: number, electric: ElectricField) {
     const w = this.world, a = w.mat[i], b = w.mat[j], key = i * 2 + Number(vertical);
     const forward = isElectrode(a) && isElectrolyte(b);
@@ -144,6 +131,7 @@ export class FaradaicChemistry {
   private igniteFlashes(s: SimulationEngine) {
     if (!this.hydrogenParcels) return;
     const w = this.world, width = w.width;
+    if (!w.mat.includes(FIRE) && !w.mat.includes(SPARK)) return;
     for (let i = 0; i < w.size; i++) {
       if (w.mat[i] !== FIRE && w.mat[i] !== SPARK) continue;
       const x = i % width;
@@ -158,10 +146,14 @@ export class FaradaicChemistry {
   step(s: SimulationEngine, electric: ElectricField) {
     this.igniteFlashes(s);
     if (!electric.isPowered) return;
-    const w = this.world, width = w.width, span = this.terminalSpan(electric);
+    const w = this.world, width = w.width, span = electric.terminalSpan();
     this.anodes.length = this.cathodes.length = 0;
     this.region.fill(0);
+    for (const [key, q] of this.faces) {
+      if (!isElectrode(w.mat[q.electrode]) || !isElectrolyte(w.mat[q.parcel])) this.faces.delete(key);
+    }
     for (let i = 0; i < w.size; i++) {
+      if (!electric.hasCurrentAt(i)) continue;
       if (i % width + 1 < width) this.face(s, i, i + 1, false, span, electric);
       if (i + width < w.size) this.face(s, i, i + width, true, span, electric);
     }
