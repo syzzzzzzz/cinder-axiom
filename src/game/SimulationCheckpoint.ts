@@ -3,6 +3,7 @@ import { checkDimensions } from '../core/GridDimensions';
 import { MATERIAL_COUNT } from '../core/materials';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { hydrostaticFor, setHydrostatic } from '../physics/HydrostaticPressure';
+import { restoreElectromagnetic, snapshotElectromagnetic } from '../physics/ElectromagneticState';
 import { CAPACITY } from '../physics/ParticlePool';
 import { BODY_CAP, PIXEL_CAP, RigidBody2D } from '../physics/RigidBody2D';
 import { packGraph, unpackGraph, type GraphPolicy } from '../sim-core/CheckpointGraph';
@@ -72,13 +73,13 @@ export async function saveCheckpoint(
   const config = profile(sim, structures);
   const { width, height } = sim.world;
   const { descriptor, data } = packGraph({ sim, structures, runtime }, policy(height));
-  const hydraulic = hydrostaticFor(sim.world);
+  const hydraulic = hydrostaticFor(sim.world), fields = snapshotElectromagnetic(sim.world);
+  if (hydraulic) fields.push({ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() });
   return encodeSnapshot({
     width, height, tick: sim.ticks, inputSequence: runtime.inputSequence ?? 0, materialVersion: MATERIAL_VERSION,
     sections: [
       { id: DESCRIPTOR, bytes: descriptor }, { id: LANES, bytes: data }, { id: PROFILE, bytes: config },
-      ...packFieldSections(hydraulic ?
-        [{ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() }] : []),
+      ...packFieldSections(fields),
     ],
   });
 }
@@ -143,7 +144,8 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   const [descriptor, data, header, ...fieldSections] = parsed.sections;
   check(descriptor.id === DESCRIPTOR && data.id === LANES && header.id === PROFILE, 'unexpected base section');
   const fields = readFieldSections(fieldSections);
-  check(fields.every(s => s.id === FIELD_SECTION.PRESSURE && s.version === 1), 'unsupported field section');
+  const hydraulic = fields[0]?.id === FIELD_SECTION.PRESSURE ? fields.shift() : undefined;
+  check(!hydraulic || hydraulic.version === 1, 'unsupported pressure field version');
   const description = descriptor.bytes, lanes = data.bytes, config = header.bytes;
   check(config.length === 5 && config[0] === CHECKPOINT_VERSION &&
     config[4] <= 1 && config[1] <= config[4] && config[2] <= config[1] && config[3] <= 1, 'checkpoint profile');
@@ -169,6 +171,7 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
   validateCommands(sim, root.runtime);
   validatePools(sim, structures);
   validateSupport(sim, structures);
-  if (fields.length) setHydrostatic(sim.world, true)?.restorePressure(fields[0].bytes);
+  if (hydraulic) setHydrostatic(sim.world, true)?.restorePressure(hydraulic.bytes);
+  restoreElectromagnetic(sim.world, fields, structures.bodies?.bodies);
   return root;
 }

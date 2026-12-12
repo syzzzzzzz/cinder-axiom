@@ -7,6 +7,7 @@ export const FIELD_SECTION = Object.freeze({
   MAGNETIC: 0x5313,
   EDDY: 0x5314,
   FARADAY: 0x5315,
+  MOMENTUM: 0x5316,
 });
 const VERSION = 1, HEADER = 4, ENTRY = 8;
 const KNOWN_IDS = new Set<number>(Object.values(FIELD_SECTION));

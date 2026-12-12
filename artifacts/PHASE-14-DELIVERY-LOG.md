@@ -58,3 +58,32 @@ the new tickets only against this RFC's gates.
 - Full local gate: 536/536, 0 skipped; dedicated wind/rigid tests 9/9; 8/8
   puzzles; hygiene, type check, zero-allowance kernel guard and build passed.
   GameApp.ts: 103 lines.
+
+## 14.3 · Quasistatic electric and magnetic coupling
+
+- Strictly no 1 px dielectric current across all four tile offsets, including
+  independent, opposite-polarity paths in the same tile. Hot solder bridge:
+  initial current 34.8387 solver units, 205 temperature units peak, first
+  open at tick 332 and final downstream current 0. Low control stayed solid
+  with current 0.096774. Electric solve uses the native weighted coarse solve
+  plus fine correction where connectivity requires it.
+- The stone-wall case pulled a loose iron packet from x=34 to x=28 and gave
+  an iron body vx=-3.7434 px/tick; magnet-off packet and body stayed unchanged.
+- Falling-magnet actual rigid case, equal starting body: copper terminal-window
+  mean vy=1.5088 vs glass 3.7400 px/tick; copper deposited induction heat
+  2359.1860 and reached 23 from 20, glass energy 0 and stayed 20. Eddy sheet
+  uses full conducting stride-4 cells; sub-cell conducting foils are not
+  treated as an eddy sheet. Electric insulation uses fine connectivity.
+- Across intact aerogel: AC first boiled water at tick 198, iron peaked at
+  359 solver temperature units, nonzero flux rate; DC remained at 20 with
+  0 flux rate and 0 eddy heat. Engine does not model SI-certified lab hardware.
+- Reversed B or current gave +3 → -3 px/tick in the game slider, no external
+  B control -0.00421 from its self field. Mercury centroid +8 / -8 / 0 px for
+  +/-/no external B respectively, 36/36 parcels in each. Charged particle
+  deflection preserves speed and reverses with field polarity.
+- TS vs actual Rust/Wasm, 24 electric and 24 magnetic ticks exact. Three
+  independent WASM Node processes, no history or pre-load steps: snapshot
+  tick 20, final tick 42 byte-exact SHA-256
+  `452b7a1d5bf2d7627702794e6e8b76179b1310368e0e9bec07413e13cbd0cd84`.
+- Full local gate: 557/557, 0 skipped; 8/8 puzzles; hygiene, tsc, zero-allowance
+  kernel boundary and production build passed. GameApp.ts: 103 lines.

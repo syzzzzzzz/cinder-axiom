@@ -54,6 +54,6 @@ test('PHS3 round-trips appended materials; field directory fails closed on malfo
   assert.throws(() => readFieldSections(blocks.slice(0, 1)), /field directory/);
   assert.throws(() => readFieldSections([blocks[0], { ...blocks[1], bytes: Uint8Array.of(0, 1) }]), /directory/);
   await assert.rejects(loadCheckpoint(await encodeSnapshot({ ...parsed, sections: [...base, ...blocks] })),
-    /unsupported field section/);
+    /malformed coupled electromagnetic state/);
   assert.deepEqual(await saveCheckpoint(sim, structures), bytes);
 });

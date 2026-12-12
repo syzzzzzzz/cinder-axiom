@@ -1,5 +1,5 @@
-import { hydrostaticFor } from '../physics/HydrostaticPressure';
-import { stepProfiles } from './StepProfile';
+import { advanceTick } from './CoupledTick';
+import { setElectromagnetism } from '../physics/ElectromagneticCoupling';
 import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
 import { Breaches } from './Breaches';
@@ -125,6 +125,7 @@ export class SimulationEngine {
     this.atmosphere.clear();
     this.thermal.clear();
     this.phaseMs.ca = this.phaseMs.thermal = this.phaseMs.airflow = 0;
+    setElectromagnetism(this.world, false);
     this.world.clear();
     this.dirty.curr.clear();
     this.dirty.next.clear();
@@ -373,78 +374,7 @@ export class SimulationEngine {
   }
   /** Advance one fixed simulation tick; inspect only dirty cells intersecting the current active window. */
   step() {
-    const r = this.dirty.curr,
-      w = this.world;
-    this.ticks++;
-    this.chemistry.begin(this.ticks);
-    this.explosions.begin();
-    const W = w.width, CX = r.cx, probe = stepProfiles.get(w);
-    const { left, right, top, bottom } = this;
-    let start = performance.now();
-    const input = this.fields.input(r, this.ticks);
-    if (input) this.thermal.step(left, top, right, bottom, input);
-    this.phaseMs.thermal = performance.now() - start;
-    start = performance.now();
-    if (input) {
-      this.airflow.step(this.windLeft, this.windTop, this.windRight, this.windBottom, this.thermal.active, input);
-      if(this.airflow.surfaceWindActive) this.entrainment.wakeSurfaces(this);
-      this.airflow.transport.step(this.thermal,this.ticks);
-      this.atmosphere.step(this.ticks);
-      this.fields.pending.clear();
-    }
-    this.phaseMs.airflow = performance.now() - start;
-    start = performance.now();
-    const partialSleep = this.chunks.activeChunks < this.chunks.dirty.length;
-    const c0 = left >> 4, c1 = right >> 4;
-    // Reset movement flags across all active chunks before any chemistry runs.
-    for (let pass = 0; pass < 2 && r.count; pass++) {
-      if (pass && probe) probe.chemistryStart = performance.now();
-      for (let cy = top >> 4; cy <= bottom >> 4; cy++)
-        for (let c = c0; c <= c1; c++) {
-          const i = cy * CX + c;
-          if (r.x1[i] < 0 || (partialSleep && !this.chunks.isAwake(c << 4, cy << 4))) continue;
-          const x0 = Math.max(left, r.x0[i]),
-            x1 = Math.min(right, r.x1[i]),
-            y0 = Math.max(top, r.y0[i]),
-            y1 = Math.min(bottom, r.y1[i]);
-          if (probe && pass && x1 >= x0 && y1 >= y0) probe.caCells += (x1-x0+1)*(y1-y0+1);
-          if (!pass) {
-            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) w.flags[y * W + x] &= 254;
-          } else for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.chemistry.cell(x, y);
-        }
-    }
-    if (probe) probe.chemistryEnd = performance.now();
-    this.explosions.flush();
-    this.frameEvents.explosionCount = this.explosions.count;
-    this.frameEvents.explosionRadius = this.explosions.radiusPeak;
-    const { landed: land, ignited: ignite } = this.particles;
-    if (probe) probe.particleStart = performance.now();
-    this.particles.step();
-    if (probe) probe.particleEnd = performance.now();
-    if (
-      this.chemistry.changed || this.explosions.count ||
-      land !== this.particles.landed || ignite !== this.particles.ignited
-    )
-      this.changed = true;
-    if (r.count)
-      for (let y = bottom; y >= top; y--) {
-        const base = (y >> 4) * CX,
-          d = (y + this.ticks) & 1 ? 1 : -1;
-        for (let c = d === 1 ? c0 : c1; c >= c0 && c <= c1; c += d) {
-          const i = base + c;
-          if (r.x1[i] < 0 || y < r.y0[i] || y > r.y1[i] || (partialSleep && !this.chunks.isAwake(c << 4, y))) continue;
-          if (d > 0)
-            for (let x = Math.max(left, r.x0[i]), end = Math.min(right, r.x1[i]); x <= end; x++)
-              this.cell(x, y, d);
-          else
-            for (let x = Math.min(right, r.x1[i]), end = Math.max(left, r.x0[i]); x >= end; x--)
-              this.cell(x, y, d);
-        }
-      }
-    if (hydrostaticFor(w)?.step(this.dirty)) this.changed = true;
-    if (probe) probe.caEnd = performance.now();
-    this.breaches.update(this.ticks);
-    this.dirty.advance();
-    this.phaseMs.ca = performance.now() - start;
+    advanceTick(this, this.fields, this.entrainment, this.left, this.top, this.right, this.bottom,
+      this.windLeft, this.windTop, this.windRight, this.windBottom);
   }
 }

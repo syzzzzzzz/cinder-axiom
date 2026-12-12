@@ -68,7 +68,7 @@ PHS3 retains SHA-256 framing, graph sections and material IDs 0–48. Section
 `0x5310` is the optional legacy/required-new field directory; row entries are
 little-endian (section ID, owner version, byte length). Reserved payload IDs:
 `0x5311` pressure, `0x5312` electric, `0x5313` magnetic/history, `0x5314` eddy,
-`0x5315` Faraday. In 14.0 no solver payload is produced or accepted. Later
+`0x5315` Faraday, `0x5316` momentum/debt. In 14.0 no solver payload is produced or accepted. Later
 owners must construct and validate their lanes on a private restore, including
 finite values, active flags, per-face charge, previous Bz and dimensional
 bounds, before publishing. Unknown or orphaned data is rejected. Previously
