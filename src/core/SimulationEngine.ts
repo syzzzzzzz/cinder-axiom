@@ -273,8 +273,7 @@ export class SimulationEngine {
     this.world.swap(a, b);
     this.world.flags[a] |= 1;
     this.world.flags[b] |= 1;
-    this.dirty.touch(x, y);
-    this.dirty.touch(xx, yy);
+    this.dirty.touchMove(x, y, xx, yy);
     this.changed = true;
   }
   waterTrail(x: number, y: number, bx: number, by: number, r: number, carry: number, quick: boolean) {

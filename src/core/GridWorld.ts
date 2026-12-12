@@ -1,6 +1,7 @@
 import { PhysicalEventRing } from './PhysicalObservations';
 import { AIR, W, H, color, meta, aging, startTemperature, PRISM_CRYSTAL, ACID, MUD } from './materials';
 import { checkDimensions } from './GridDimensions';
+import { swapResidentPacket } from './ResidentPacket';
 /** Top-left-origin world pixels share row-major index y * width + x across the material and render lanes. */
 export class GridWorld {
   readonly observations = new PhysicalEventRing(1);
@@ -135,6 +136,8 @@ export class GridWorld {
       witness.change(a); witness.change(b);
     }
     this.traceSwap?.(a,b);
+    // A climate reset is observable between the sensible and latent lanes; leave that ordering to TS.
+    if (!this.resetClimateAge && swapResidentPacket(this, a, b)) return;
     let t = this.mat[a];
     this.mat[a] = this.mat[b];
     this.mat[b] = t;

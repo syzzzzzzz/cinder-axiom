@@ -108,6 +108,16 @@ export class DirtyChunkManager {
   touch(x: number, y: number) {
     this.next.rect(x - 1, y - 1, x + 1, y + 1);
   }
+  touchMove(x: number, y: number, xx: number, yy: number) {
+    const x0 = Math.min(x, xx) - 1, y0 = Math.min(y, yy) - 1;
+    const x1 = Math.max(x, xx) + 1, y1 = Math.max(y, yy) + 1;
+    // A same-axis connected halo is a rectangle; inside a single tile its bounding box is also exact.
+    if ((x === xx && y1-y0 <= 5) || (y === yy && x1-x0 <= 5) || (x0>>4 === x1>>4 && y0>>4 === y1>>4)) {
+      this.next.rect(x0, y0, x1, y1);
+    } else {
+      this.touch(x, y); this.touch(xx, yy);
+    }
+  }
   paint(x: number, y: number) {
     this.curr.rect(x - 1, y - 1, x + 1, y + 1);
   }

@@ -4,6 +4,8 @@
 #![no_std]
 
 use core::{arch::wasm32, slice};
+mod air_phase;
+mod packet;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! { wasm32::unreachable() }
@@ -85,6 +87,13 @@ impl Field<'_> {
         let center = t(i);
         let de = f64x2_sub(t(i+1), center);
         let ds = f64x2_sub(t(i+w), center);
+        let active = f64x2_gt(f64x2_abs(de), f64x2_splat(0.125));
+        let active = v128_or(active, f64x2_gt(f64x2_abs(ds), f64x2_splat(0.125)));
+        if !v128_any_true(active) {
+            out[i] += 0.0;
+            out[i+1] += 0.0;
+            return;
+        }
         let east = f64x2_mul(de, f64x2(self.coeff(i,i+1), self.coeff(i+1,i+2)));
         let south = f64x2_mul(ds, f64x2(self.coeff(i,i+w), self.coeff(i+1,i+1+w)));
         // Neighbour scatters are ordered: lane 0 writes lane 1's starting delta.

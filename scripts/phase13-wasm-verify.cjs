@@ -110,6 +110,31 @@ function residentLanes(mode) {
     perStepRectAndBoundsBytes:16 + 8 * r.x0.length, copyOutBytes:0, staleArenaRejected:true }));
 }
 
+function packetOracle(mode) {
+  const make = () => new SimulationEngine(192, 176).world;
+  const a = make(), b = make(), pos = [61, 3021, a.size-1];
+  const names = ['mat','flags','life','moisture','acidStrength','flowDir','temp','tempFraction',
+    'phaseHeat','colorRGBA','burn','charge','lightMetaRGBA'];
+  for (let k=0;k<names.length;k++) pos.forEach((i,j) => {
+    a[names[k]][i] = b[names[k]][i] = (j+1)*(k+2)-48;
+  });
+  const backend = selectThermalKernel(b,mode,modules[mode]);
+  for(let i=0;i<511;i++){
+    const left=pos[i%3],right=pos[(i+1)%3];
+    a.swap(left,right);b.swap(left,right);
+  }
+  assert.equal(backend.stats.packetSwaps,511);
+  for(const name of names)assert.deepEqual(bytesOf(b[name]),bytesOf(a[name]),name);
+  assert.equal(b.bgColorRGBA.buffer === b.mat.buffer,false);
+  const r=new Rects(b.width,b.height), sparse=selectThermalKernel(b,mode,modules[mode],true);
+  r.rect(0,0,1,1);
+  assert.equal(sparse.tryFlux(b,r,k,undefined,0,0,b.width-1,b.height-1),false);
+  assert.equal(sparse.stats.sparseBypass,1);
+  assert.equal(sparse.stats.copyInBytes,0);
+  console.log(JSON.stringify({mode,nativePacketSwaps:511,transportedLanes:names.length,sparseCopyInBytes:0,
+    packetOracleBitExact:true}));
+}
+
 function differential(mode) {
   const s = new SimulationEngine(83, 49), w = s.world, r = new Rects(w.width, w.height);
   const backend = selectThermalKernel(w, mode, modules[mode]);
@@ -175,6 +200,7 @@ for (const mode of modes) {
   assert.equal(api.flux(1), -1);
   assert.equal(api.flux(api.arena_base()), -2);
   residentLanes(mode);
+  packetOracle(mode);
   differential(mode);
 }
 const branches = ['ts', ...modes].map(scene);
@@ -201,11 +227,13 @@ for (const { backend } of branches.slice(1)) {
   assert.equal(backend.stats.tsCalls, 0);
   assert.equal(backend.stats.nativeCalls, branches[0].backend.stats.tsCalls);
   assert.equal(backend.stats.failures, 0);
+  assert.ok(backend.stats.airTiles > 0);
 }
 console.log(JSON.stringify({
   node:process.version, ticks:1000, dimensions:[97,65], scenes:'steady furnace + depth gradient + cadence 1/2/1',
   comparisons, fieldsAtLastTick:last.size, typedLanes:[...last.values()].filter(Buffer.isBuffer).length,
   oracleFieldDigest:digest.digest('hex'), exact:true, excluded:'phaseMs, functions, WeakMap backend state',
   modes: branches.map(({backend:b}) => ({ mode:b.mode, native:b.stats.nativeCalls, ts:b.stats.tsCalls,
-    failures:b.stats.failures, metalFaceLabels:b.stats.faceEvents })),
+    failures:b.stats.failures, metalFaceLabels:b.stats.faceEvents, nativeAirTiles:b.stats.airTiles,
+    nativeAirCells:b.stats.airCells })),
 }));

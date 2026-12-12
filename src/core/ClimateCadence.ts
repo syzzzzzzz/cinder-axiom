@@ -11,8 +11,8 @@ const gains = Float64Array.from({ length: 1025 }, (_, n) => 1 - Math.pow(0.996, 
  * matches repeated 0.004 relaxation for stationary gas, with no boosted conduction dt.
  */
 export class ClimateCadence {
-  private readonly last: Uint32Array;
-  private readonly previous: Float32Array;
+  private last: Uint32Array;
+  private previous: Float32Array;
   private tick = 0;
   constructor(private readonly w: GridWorld) {
     this.last = new Uint32Array(w.size);
@@ -21,6 +21,13 @@ export class ClimateCadence {
     w.settleClimate = i => this.settle(i, this.tick);
     w.resetClimateAge = i => { this.last[i] = this.tick; this.previous[i] = w.temp[i] + w.tempFraction[i]; };
   }
+  shareLedger(last: Uint32Array, previous: Float32Array) {
+    if (this.last === last && this.previous === previous) return 0;
+    last.set(this.last); previous.set(this.previous);
+    this.last = last; this.previous = previous;
+    return last.byteLength + previous.byteLength;
+  }
+  get phaseTick() { return this.tick; }
   advance(r: Rects, left: number, top: number, right: number, bottom: number) {
     ++this.tick;
     // A one-cell halo includes periodic cross-tile faces; never mark CA or wind dirty merely for polling.

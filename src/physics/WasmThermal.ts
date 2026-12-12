@@ -2,6 +2,7 @@ import type { GridWorld } from '../core/GridWorld';
 import { checkDimensions } from '../core/GridDimensions';
 import type { Rects } from '../core/DirtyChunkManager';
 import { MATERIAL_COUNT, METAL } from '../core/materials';
+import { bindResidentPacket } from '../core/ResidentPacket';
 
 export type ThermalMode = 'ts' | 'wasm-scalar' | 'wasm-simd';
 interface FluxSink { flux(i: number, j: number, face: number): void }
@@ -27,7 +28,13 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
   const lengths = [n, 2*n, 4*n, 4*n, 2*c, 2*c, 2*c, 2*c, 4*pairs, 8*n];
   let end = base + WORDS * 4;
   const ptr = lengths.map(len => { const p = Math.ceil(end / 16) * 16; end = p + len; return p; });
-  const pages = Math.max(0, Math.ceil((end - memory.buffer.byteLength) / 65536));
+  const { air_phase_tile: airPhase, swap_packet: swapPacket } = instance.exports;
+  const extra = Math.ceil(end / 16) * 16, meta = extra + 12*n;
+  const packet = meta + 40 + 4*w.height;
+  const burn = Math.ceil((packet + 5*n) / 2) * 2, color = Math.ceil((burn + 2*n) / 4) * 4;
+  const hasPacket = typeof swapPacket === 'function' && typeof airPhase === 'function' && n >= 32768;
+  const extent = hasPacket ? color + 12*n : typeof airPhase === 'function' ? packet : end;
+  const pages = Math.max(0, Math.ceil((extent - memory.buffer.byteLength) / 65536));
   if (pages) memory.grow(pages);
   const buffer = memory.buffer, descriptor = new Uint32Array(buffer, base, WORDS);
   descriptor.set([0x54464c58, ABI, WORDS, 1, w.width, w.height, w.width, 0, 0, w.width - 1, w.height - 1,
@@ -36,8 +43,20 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
     descriptor[16 + j*2] = ptr[j];
     descriptor[17 + j*2] = lengths[j];
   }
+  const air = typeof airPhase === 'function' ? {
+    run: airPhase, latent: new Float32Array(buffer, extra, n), last: new Uint32Array(buffer, extra + 4*n, n),
+    previous: new Float32Array(buffer, extra + 8*n, n), result: new Int32Array(buffer, meta, 10),
+    rows: new Float32Array(buffer, meta + 40, w.height),
+  } : undefined;
+  const packets = hasPacket && typeof swapPacket === 'function' ? {
+    run: swapPacket, flags: new Uint8Array(buffer, packet, n), life: new Uint8Array(buffer, packet + n, n),
+    moisture: new Uint8Array(buffer, packet + 2*n, n), acidStrength: new Uint8Array(buffer, packet + 3*n, n),
+    flowDir: new Int8Array(buffer, packet + 4*n, n), burn: new Uint16Array(buffer, burn, n),
+    colorRGBA: new Uint32Array(buffer, color, n), charge: new Uint32Array(buffer, color + 4*n, n),
+    lightMetaRGBA: new Uint32Array(buffer, color + 8*n, n),
+  } : undefined;
   return {
-    base, memory, buffer, flux, descriptor, exports: instance.exports, width: w.width, height: w.height,
+    base, memory, buffer, flux, air, packets, descriptor, exports: instance.exports, width: w.width, height: w.height,
     mat: new Uint8Array(buffer, ptr[0], n), temp: new Int16Array(buffer, ptr[1], n),
     frac: new Float32Array(buffer, ptr[2], n), delta: new Float32Array(buffer, ptr[3], n),
     x0: new Int16Array(buffer, ptr[4], c), y0: new Int16Array(buffer, ptr[5], c),
@@ -51,10 +70,13 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
 class ThermalKernel {
   readonly stats = {
     nativeCalls: 0, tsCalls: 0, setupMs: 0, preparationMs: 0, kernelMs: 0, commitMs: 0, failures: 0,
-    sparseBypass: 0, ownershipBytes: 0, copyInBytes: 0, copyOutBytes: 0, faceEvents: 0, arenaBytes: 0,
+    airTiles: 0, airCells: 0, packetSwaps: 0, sparseBypass: 0, ownershipBytes: 0,
+    copyInBytes: 0, copyOutBytes: 0, faceEvents: 0, arenaBytes: 0,
   };
   private arena?: ReturnType<typeof setup>;
   private tsStart = 0;
+  private packetCleanup?: () => void;
+  private nativeThisTick = false;
   effective: ThermalMode = 'ts';
   reason = '';
 
@@ -70,6 +92,24 @@ class ThermalKernel {
       this.stats.ownershipBytes = w.size * 11;
       this.stats.arenaBytes = a.buffer.byteLength;
       w.mat = a.mat; w.temp = a.temp; w.tempFraction = a.frac; w.tempNext = a.delta;
+      if (a.air) {
+        a.air.latent.set(w.phaseHeat); w.phaseHeat = a.air.latent;
+        this.stats.ownershipBytes += a.air.latent.byteLength;
+      }
+      if (a.packets) {
+        const { run, ...lanes } = a.packets;
+        for (const key of Object.keys(lanes) as (keyof typeof lanes)[]) {
+          const target = lanes[key]; target.set(w[key]);
+          Object.assign(w, { [key]: target });
+          this.stats.ownershipBytes += target.byteLength;
+        }
+        this.packetCleanup = bindResidentPacket(w, (i, j) => {
+          if (this.opportunistic && !this.nativeThisTick || a.memory.buffer !== a.buffer) return false;
+          if (run(a.base, i, j) !== 1) throw Error('resident particle packet rejected');
+          this.stats.packetSwaps++;
+          return true;
+        });
+      }
       this.arena = a;
     } catch (err) { this.disable(err); }
     this.stats.setupMs = performance.now() - start;
@@ -79,7 +119,9 @@ class ThermalKernel {
     return a && w.mat === a.mat && w.temp === a.temp && w.tempFraction === a.frac && w.tempNext === a.delta
       && a.memory.buffer === a.buffer && w.width === a.width && w.height === a.height ? a : undefined;
   }
+  detach() { this.packetCleanup?.(); this.packetCleanup = undefined; }
   private disable(err: unknown) {
+    this.detach();
     this.arena = undefined;
     this.effective = 'ts';
     this.stats.failures++;
@@ -88,6 +130,7 @@ class ThermalKernel {
 
   tryFlux(w: GridWorld, rect: Rects, k: Float32Array, sink: FluxSink | undefined,
     left: number, top: number, right: number, bottom: number) {
+    this.nativeThisTick = false;
     const a = this.arena, stats = this.stats;
     if (a && this.opportunistic && rect.count <= 24) {
       stats.sparseBypass++;
@@ -138,6 +181,7 @@ class ThermalKernel {
       stats.faceEvents += count;
       stats.nativeCalls++;
       this.effective = this.mode;
+      this.nativeThisTick = true;
       return true;
     }
     this.tsStart = performance.now();
@@ -159,6 +203,7 @@ export function thermalArena(w: GridWorld) { return kernels.get(w)?.resident(w);
 export function selectThermalKernel(
   w: GridWorld, mode: ThermalMode, bytes?: Uint8Array<ArrayBuffer>, opportunistic = false,
 ) {
+  kernels.get(w)?.detach();
   const backend = new ThermalKernel(w, mode, bytes, opportunistic);
   kernels.set(w, backend);
   return backend;

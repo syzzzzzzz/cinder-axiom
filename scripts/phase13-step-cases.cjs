@@ -39,7 +39,8 @@ function setup(scene,mode) {
   sim.chemistry.resetSeed(0x142857);
   sim.explosions.setSeed(0xa9b7);
   sim.dirty.curr.rect(0,0,width-1,height-1);
-  const backend = selectThermalKernel(sim.world,mode,binaries[mode]);
+  const auto = process.env.PHASE13_BENCH_AUTO === '1';
+  const backend = selectThermalKernel(sim.world,mode,binaries[mode],auto);
   assert.ok(!backend?.reason, backend?.reason);
   return { sim, backend };
 }
@@ -116,7 +117,8 @@ function run(scene, mode, trial) {
   }
   function summary(group) { return Object.fromEntries(Object.entries(group).map(([k,v])=>[k,stats(v)])); }
   assert.equal(backend.stats.failures,0);
-  return { name,mode,trial,warm,samples,nativeCalls:backend.stats.nativeCalls,tsCalls:backend.stats.tsCalls,effective:backend.effective,window:[sim.left,sim.top,sim.right,sim.bottom],
+  return { name,mode,trial,warm,samples,nativeCalls:backend.stats.nativeCalls, nativeAirCells:backend.stats.airCells,
+    nativePacketSwaps:backend.stats.packetSwaps, sparseBypass:backend.stats.sparseBypass,tsCalls:backend.stats.tsCalls,effective:backend.effective,window:[sim.left,sim.top,sim.right,sim.bottom],
     ...summary(series), sharePercent:summary(shares), finalFieldSHA256:fieldHash(sim) };
 }
 

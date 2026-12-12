@@ -1,5 +1,5 @@
 import { stepProfiles } from './StepProfile';
-import { thermalKernel } from '../physics/WasmThermal';
+import { thermalArena, thermalKernel } from '../physics/WasmThermal';
 import { ClimateCadence, CLIMATE_EPS } from './ClimateCadence';
 import type { GridWorld } from './GridWorld';
 import { Rects, type DirtyChunkManager } from './DirtyChunkManager';
@@ -207,7 +207,8 @@ export class ThermalEngine {
     if (probe) probe.fluxStart = performance.now();
     // Compute east and south fluxes once; clip insulating outer faces and active-region seams.
     const kernel = this.diffusionEnabled ? thermalKernel(w) : undefined;
-    if (this.diffusionEnabled && !kernel?.tryFlux(w, r, K, witness, left, top, right, bottom)) {
+    const native = this.diffusionEnabled && kernel?.tryFlux(w, r, K, witness, left, top, right, bottom);
+    if (this.diffusionEnabled && !native) {
       for (let cy = cy0; cy <= cy1; cy++) {
         for (let cx = cx0; cx <= cx1; cx++) {
           const c = cy * r.cx + cx;
@@ -256,6 +257,16 @@ export class ThermalEngine {
       kernel?.recordTs();
     }
     if (probe) probe.fluxEnd = performance.now();
+    const arena = native && climate ? thermalArena(w) : undefined;
+    const air = arena?.air?.latent === latent ? arena?.air : undefined;
+    const climateStep = air && this.climateCadence;
+    if (air && climate && climateStep && kernel) {
+      const begin = performance.now();
+      kernel.stats.ownershipBytes += climateStep.shareLedger(air.last, air.previous);
+      air.rows.set(climate.temperature);
+      kernel.stats.copyInBytes += air.rows.byteLength;
+      kernel.stats.preparationMs += performance.now() - begin;
+    }
     // Additional disjoint metal bonds exchange equal and opposite energy AFTER the stable stencil.
     const metalPass = this.metalPass++ & 3;
     let changed = false;
@@ -268,6 +279,21 @@ export class ThermalEngine {
           y0 = r.y0[c],
           y1 = r.y1[c];
         this.visitedCells += (x1-x0+1)*(y1-y0+1);
+        if (air && arena && climateStep && kernel && mat[y0 * width + x0] === M.AIR &&
+            air.run(arena.base, x0, y0, x1, y1, inverseC[M.AIR], climateStep.phaseTick) === 1) {
+          const out = air.result;
+          kernel.stats.airTiles++;
+          kernel.stats.airCells += (x1-x0+1) * (y1-y0+1);
+          this.updatedCells += out[8];
+          changed ||= out[9] !== 0;
+          if (out[2] >= out[0]) {
+            const edge = probe ? performance.now() : 0;
+            this.active.rect(out[0], out[1], out[2], out[3], false);
+            if (out[6] >= out[4]) this.dirty.chunks.wakeFootprint(out[4]-1, out[5]-1, out[6]+1, out[7]+1);
+            if (probe) probe.edgeMs += performance.now() - edge;
+          }
+          continue;
+        }
         let sx0 = x1+1, sy0 = y1+1, sx1 = -1, sy1 = -1;
         let minX = x1 + 1,
           maxX = -1,
