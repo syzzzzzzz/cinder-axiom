@@ -7,7 +7,6 @@ const legacy = new Set([
   'src/core/Chemistry.ts -> src/progression/OilIgnitions.ts',
   'src/core/Chemistry.ts -> src/progression/DiscoverySignals.ts',
   'src/core/Combustion.ts -> src/progression/OilIgnitions.ts',
-  'src/core/DepthGradient.ts -> src/gameplay/Biomes.ts',
   'src/core/ElementReactions.ts -> src/progression/DiscoverySignals.ts',
   'src/core/GasAdvection.ts -> src/progression/DiscoverySignals.ts',
   'src/core/ThermalEngine.ts -> src/progression/DiscoverySignals.ts',

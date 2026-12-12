@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
-const { configureDepthGradient } = require('../.test-build/core/DepthGradient');
+const { configureDepthGradient } = require('../.test-build/gameplay/BiomeClimate');
 const { GameStructures } = require('../.test-build/game/GameStructures');
 const { RigidBodySystem } = require('../.test-build/physics/RigidBody2D');
 const M = require('../.test-build/core/materials');

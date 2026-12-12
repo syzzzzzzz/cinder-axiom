@@ -10,7 +10,7 @@ const old=resolve(process.argv[2]??'.'), out=resolve(process.argv[3]??'artifacts
 const staging=mkdtempSync(join(tmpdir(),'mininoita-p0-'));
 const driver=`
 import {SimulationEngine} from './src/core/SimulationEngine';
-import {configureDepthGradient} from './src/core/DepthGradient';
+import {configureDepthGradient} from './src/gameplay/BiomeClimate';
 import {generateMacroTower} from './src/gameplay/MacroTower';
 const key=process.argv[2], mode=process.argv[3];
 const [depth,biome]=key==='mines'?[1,'MINES']:[5,'FOUNDRY'];
