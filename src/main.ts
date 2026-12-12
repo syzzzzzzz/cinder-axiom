@@ -1,6 +1,6 @@
 import './style.css';
 import './ui/lore-overlay.css';
-import './physics/BrowserStencil';
+import './game/BrowserStencil';
 import { GameApp } from './game/GameApp';
 import { version } from '../package.json';
 
