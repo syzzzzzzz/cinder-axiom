@@ -27,6 +27,7 @@ export class GameStructures {
   private hitTick=0;
   onSound?: (kind:StructureSound,x:number,y:number,strength:number)=>void;
   private readonly sound=(kind:StructureSound,x:number,y:number,strength:number)=>{
+    this.sim.world.observations.structure(kind,x,y,strength);
     this.onSound?.(kind,x,y,strength);
   };
   private readonly discoverCutImpact=()=>emitDiscovery(this.sim.world,'D12');
@@ -66,7 +67,7 @@ export class GameStructures {
     this.hitTick++;
     if(this.rigid.count) {
       this.contacts.prepare(enemies,this.sim.world.width,this.sim.world.height);
-      this.rigid.step(this.sim.airflow,this.contact,this.onSound?this.sound:undefined);
+      this.rigid.step(this.sim.airflow,this.contact,this.sound);
     }
     if(before||this.rigid.count) this.sim.changed=true;
   }

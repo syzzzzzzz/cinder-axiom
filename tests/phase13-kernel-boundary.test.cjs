@@ -105,3 +105,23 @@ test('Phase 13 current JS solver advances 1000 fixed ticks in Node and repeats s
   }
   assert.deepEqual(replay(), replay());
 });
+
+test('kernel boundary denies unknown host folders, ambient paths, browser globals and old waivers', t => {
+  const root = mkdtempSync(join(tmpdir(), 'kernel-deny-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'src/core/world.ts');
+  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(join(root, 'src/plugin'), { recursive: true });
+  writeFileSync(join(root, 'src/plugin/vendor.ts'), 'export const api = 1;');
+  writeFileSync(file, [
+    '/// <reference path="../plugin/vendor.ts" />',
+    "export { api } from '../plugin/vendor';",
+    'globalThis["window"]; new AudioContext();',
+  ].join('\n'));
+  const edge = 'src/core/world.ts -> src/plugin/vendor.ts';
+  const errors = checkKernelBoundary(root, [file], {}, new Set([edge]));
+  assert.ok(errors.includes('kernel host dependency: ' + edge));
+  assert.ok(errors.includes('kernel host reference: ' + edge));
+  assert.ok(errors.some(e => e.includes('AudioContext')));
+  assert.ok(errors.some(e => e.includes('window')));
+});

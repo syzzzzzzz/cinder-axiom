@@ -1,7 +1,9 @@
+import { PhysicalEventRing } from './PhysicalObservations';
 import { AIR, W, H, color, meta, aging, startTemperature, PRISM_CRYSTAL, ACID, MUD } from './materials';
 import { checkDimensions } from './GridDimensions';
 /** Top-left-origin world pixels share row-major index y * width + x across the material and render lanes. */
 export class GridWorld {
+  readonly observations = new PhysicalEventRing(1);
   chunks?: import('./ChunkGrid').ChunkGrid;
   depthGradient?: import('./DepthGradient').DepthGradient;
   settleClimate?: (i: number) => void;
@@ -76,6 +78,7 @@ export class GridWorld {
     this.clear();
   }
   clear() {
+    this.observations.clear(this.width);
     this.onStructureCut = undefined;
     this.depthGradient = undefined;
     this.climateRepaint = this.settleClimate = this.resetClimateAge = undefined;

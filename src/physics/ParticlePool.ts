@@ -1,4 +1,3 @@
-import { physicsObserver } from '../core/PhysicalObservations';
 import { lightFuel } from '../core/Combustion';
 import type { AtmosphereField } from './AtmosphereField';
 import * as M from '../core/materials';
@@ -117,7 +116,7 @@ export class ParticlePool {
     if (!lightFuel(w,i,this.atmosphere)) return;
     this.dirty.touch(i % this.world.width, (i / this.world.width) | 0);
     this.ignited++;
-    if (this.kind[p] === EMBER) physicsObserver(w)?.emberIgnited(this.dxWind[p], this.dyWind[p]);
+    if (this.kind[p] === EMBER) w.observations.emberIgnited(this.dxWind[p], this.dyWind[p], i, p);
   }
   private index(x: number, y: number) {
     return x >= 0 && x < this.world.width && y >= 0 && y < this.world.height

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { Worker } = require('node:worker_threads');
 const { setTimeout: wait } = require('node:timers/promises');
 const { PressureStencil } = require('../.test-build/physics/PressureStencil');
-const entry = require.resolve('../.test-build/physics/PressureStencil.worker');
+const entry = require.resolve('../.test-build/game/PressureStencil.worker');
 function factory() {
   const host = new Worker(`
     const {parentPort} = require('node:worker_threads');

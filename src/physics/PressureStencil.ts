@@ -1,10 +1,18 @@
-import type { StencilJob } from './PressureStencil.worker';
+import type { StencilJob } from './StencilKernel';
 import { buildStencil } from './StencilKernel';
 
+export interface StencilPort {
+  onmessage: ((event: { data: StencilJob }) => void) | null;
+  onerror: ((event: { preventDefault(): void }) => void) | null;
+  onmessageerror: (() => void) | null;
+  postMessage(job: StencilJob, transfer: ArrayBufferLike[]): void;
+  terminate(): void;
+}
+
 export class PressureStencil {
-  static workerFactory: () => Worker | null = () => null;
+  static workerFactory: () => StencilPort | null = () => null;
   values: Float32Array;
-  private worker: Worker | null = null;
+  private worker: StencilPort | null = null;
   private job: StencilJob;
   private revision = -1;
   private current = -1;
@@ -14,7 +22,7 @@ export class PressureStencil {
   accepted = 0;
   discarded = 0;
 
-  constructor(w: number, h: number, private factory: () => Worker | null = PressureStencil.workerFactory) {
+  constructor(w: number, h: number, private factory: () => StencilPort | null = PressureStencil.workerFactory) {
     this.values = new Float32Array(w * h);
     this.job = { mask: new Uint8Array(w * h), out: new Float32Array(w * h), w, h, revision: -1 };
   }

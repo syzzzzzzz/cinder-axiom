@@ -1,3 +1,11 @@
+export interface StencilJob {
+  mask: Uint8Array;
+  out: Float32Array;
+  w: number;
+  h: number;
+  revision: number;
+}
+
 // 16 coarse wind cells correspond to one 64-world-pixel chunk. Share a read-only halo;
 // each color writes only tile interiors. The same isolated kernel runs in both realms.
 export function pressureCoefficient(mask: Uint8Array, i: number, w: number) {

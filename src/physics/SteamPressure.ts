@@ -1,4 +1,3 @@
-import { physicsObserver } from '../core/PhysicalObservations';
 import type { GridWorld } from '../core/GridWorld';
 import type { DirtyChunkManager } from '../core/DirtyChunkManager';
 import * as M from '../core/materials';
@@ -122,7 +121,7 @@ export class SteamPressure {
       }
       this.release(weak);
       this.breaks++;
-      physicsObserver(this.w)?.event('steamBreach');
+      this.w.observations.event('steamBreach', weak.y * this.w.width + weak.x, M.STEAM);
       this.lastBreak = weak;
       for (let j = 0; j <= i; j++) if (label[j] === id) this.load[j] = this.duration[j] = 0;
     }

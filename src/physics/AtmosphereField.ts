@@ -1,5 +1,4 @@
 import { STARVED as LOW, inertAirCapacity, exposedFuel } from '../core/Combustion';
-import { physicsObserver } from '../core/PhysicalObservations';
 import type { GridWorld } from '../core/GridWorld';
 import type { DirtyChunkManager } from '../core/DirtyChunkManager';
 import * as M from '../core/materials';
@@ -112,7 +111,7 @@ export class AtmosphereField {
     this.w.chunks?.wakePixel(x, y);
     const previous = this.fuelGas[k];
     this.fuelGas[k] = Math.min(1, previous + amount);
-    if (!ether) physicsObserver(this.w)?.gasAdded(previous, this.fuelGas[k]);
+    if (!ether) this.w.observations.gasAdded(previous, this.fuelGas[k], x, y);
     if (ether) {
       this.etherActiveUntil = this.tick + 240;
       this.ether[k] = Math.min(1,this.ether[k]+amount);
@@ -132,7 +131,7 @@ export class AtmosphereField {
     const w = this.w;
     const ignition = y*w.width+x;
     if ((w.mat[ignition] === M.SPARK || (w.flags[ignition] & M.ELECTRIC)) && this.ether[this.wi(x,y)] > 0.02)
-      physicsObserver(w)?.event('etherSpark');
+      w.observations.event('etherSpark', ignition, M.ETHER);
     this.g.impulse(x, y, 24, 0.65);
     // Traverse connected gas only; solid partitions screen both the flash and its pressure front.
     const seen = this.flashSeen, q = this.flashQueue, center = 24 * 49 + 24;
@@ -202,7 +201,7 @@ export class AtmosphereField {
     this.w.chunks?.wakeFootprint(x-4, y-4, x+4, y+4);
     const o = exposedFuel(w,i) ? this.oxygen[k] : 0;
     if (o < LOW && (m === M.FIRE || burning || w.temp[i] > 180)) {
-      if (m === M.FIRE || burning) physicsObserver(w)?.event('oxygenStarved');
+      if (m === M.FIRE || burning) w.observations.event('oxygenStarved', i, m);
       if (m === M.FIRE) {
         const temp = w.temp[i];
         w.reactAt(x, y, M.SMOKE);
@@ -256,7 +255,7 @@ export class AtmosphereField {
     if (hot <= 260) return;
     this.lastBackdraft = { x, y, tick: this.tick, oxygen: this.oxygen[k], fuel: this.fuelGas[k], temp: hot };
     this.backdrafts++;
-    physicsObserver(w)?.event('backdraft');
+    w.observations.event('backdraft', y * w.width + x);
     this.flashCells = this.flashCells.filter(c => this.tick - c.tick <= 40).slice(-180);
     // Burn the local gas packet, not the whole cavern. Follow its fresh-air gradient through the opening.
     let dir = 0,

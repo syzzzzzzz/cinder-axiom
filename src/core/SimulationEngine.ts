@@ -1,4 +1,4 @@
-import { MaterialChanges } from './MaterialChanges';
+import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
 import { Breaches } from './Breaches';
 import { resistsMotion } from "./ViscousMotion";
@@ -42,7 +42,10 @@ export class SimulationEngine {
   private readonly materialChanges = new MaterialChanges();
   readonly materialAudio = this.materialChanges.counts;
   readonly materialPoints = this.materialChanges.points;
-  readonly recordMaterialAudio = this.materialChanges.record;
+  readonly recordMaterialAudio = (kind: MaterialChangeKind, x: number, y: number) => {
+    this.world.observations.material(kind, x, y);
+    this.materialChanges.record(kind, x, y);
+  };
   private left = 0; private right = 0;
   private top = 0; private bottom = 0;
   private windLeft = 0; private windRight = 0;

@@ -1,4 +1,3 @@
-import { physicsObserver } from './PhysicalObservations';
 import { ClimateCadence, CLIMATE_EPS } from './ClimateCadence';
 import type { GridWorld } from './GridWorld';
 import { Rects, type DirtyChunkManager } from './DirtyChunkManager';
@@ -96,7 +95,7 @@ export class ThermalEngine {
     this.world.climateRepaint = this.world.settleClimate = this.world.resetClimateAge = undefined;
     this.enhancedMetal = false;
     this.updatedCells = 0;
-    physicsObserver(this.world)?.thermal?.reset();
+    this.world.observations.reset();
     this.phaseChanges.fill(0);
     this.work.clear();
     this.active.clear();
@@ -155,7 +154,7 @@ export class ThermalEngine {
     }
     const target = up ? risingTarget[m] : fallingTarget[m];
     this.chemistry.changePhase(i, target);
-    if (m === M.MOLTEN_GLASS && target === M.GLASS) physicsObserver(w)?.event('glassSolidified');
+    if (m === M.MOLTEN_GLASS && target === M.GLASS) w.observations.event('glassSolidified', i, m);
     this.phaseChanges[m]++;
     return threshold + (e - sign * latent) / M.heatCapacity[target];
   }
@@ -201,7 +200,7 @@ export class ThermalEngine {
       mat = w.mat;
     const deltaHeat = w.tempNext,
       latent = w.phaseHeat;
-    const witness = physicsObserver(w)?.thermal;
+    const witness = w.observations;
     // Compute east and south fluxes once; clip insulating outer faces and active-region seams.
     if (this.diffusionEnabled) {
       for (let cy = cy0; cy <= cy1; cy++) {

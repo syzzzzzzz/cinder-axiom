@@ -1,7 +1,6 @@
 import * as M from './materials';
 import type { GridWorld } from './GridWorld';
 import type { AtmosphereField } from '../physics/AtmosphereField';
-import { physicsObserver } from './PhysicalObservations';
 
 // Dimensionless sandbox states, not physical fuel or oxidizer measurements.
 export const STARVED = 0.28;
@@ -55,7 +54,7 @@ export function canLight(w: GridWorld, i: number, air?: AtmosphereField) {
 export function lightFuel(w: GridWorld, i: number, air?: AtmosphereField) {
   if (w.flags[i] & M.BURNING || !canLight(w,i,air)) return false;
   const m = w.mat[i];
-  if (m === M.OIL) physicsObserver(w)?.event('oilIgnited');
+  if (m === M.OIL) w.observations.event('oilIgnited', i, m);
   w.flags[i] |= M.BURNING;
   w.burn[i] = m === M.GUNPOWDER ? 1 + i % 3 : M.fuel[m];
   if (m === M.THERMITE) {

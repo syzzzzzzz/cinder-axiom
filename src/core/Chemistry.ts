@@ -1,5 +1,4 @@
 import { lightFuel, weatherFuel } from './Combustion';
-import { physicsObserver } from './PhysicalObservations';
 import { ElementReactions } from './ElementReactions';
 import type { AtmosphereField } from '../physics/AtmosphereField';
 import * as M from './materials';
@@ -42,7 +41,7 @@ export class Chemistry {
     this.acid = new AcidFragments(w, dirty);
   }
   begin(ticks: number) {
-    this.ticks = ticks; physicsObserver(this.w)?.beginChemistry(ticks);
+    this.ticks = ticks; this.w.observations.beginChemistry(ticks);
     this.changed = false;
     const e = this.events;
     e.burningCount =
@@ -55,7 +54,7 @@ export class Chemistry {
         0;
   }
   resetSeed(seed = 0x8aca739b) {
-    this.etched = 0; physicsObserver(this.w)?.resetChemistry();
+    this.etched = 0; this.w.observations.resetChemistry();
     this.elements.reset(seed);
     this.humidConductors = false;
     this.seed = seed | 0 || 0x8aca739b;
@@ -151,7 +150,7 @@ export class Chemistry {
         this.setTemp(a,t); this.setTemp(b,t);
         this.vaporX=a%w.width;this.vaporY=a/w.width|0;
         this.events.acidDissolveCount++;
-        this.etched++; physicsObserver(w)?.etched(this.etched);
+        this.etched++; w.observations.etched(this.etched, b);
         if (!w.onStructureCut) this.acid.afterDissolve(b);
         break;
       }
@@ -210,7 +209,7 @@ export class Chemistry {
     const shell = Math.min(w.temp[lava],sensible/(cap+gas));
     this.write(lava,crust); this.changePhase(water,vapor,rule.pressureDelta);
     this.setTemp(lava,shell); this.setTemp(water,(sensible-shell*cap)/gas);
-    physicsObserver(w)?.event('quench');
+    w.observations.event('quench', lava, M.LAVA);
   }
   private boilover(oil: number,water: number,rule: R.ReactionRule) {
     const w = this.w, width = w.width;
@@ -305,7 +304,7 @@ export class Chemistry {
       this.vapor(i,pressure); this.liftCover(i);
     }
     if (previous === M.STEAM && target === M.WATER) {
-      physicsObserver(this.w)?.event('condensation');
+      this.w.observations.event('condensation', i, M.STEAM);
       this.events.condenseCount++;
       this.vapor(i,-1);
     }

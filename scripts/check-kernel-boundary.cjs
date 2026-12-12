@@ -3,7 +3,10 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const kernel = /^src\/(?:core|physics|sim-core)\//;
-const host = /^src\/(?:audio|game|gameplay|input|lab|lore|perf|progress|progression|puzzle|render|telemetry|ui)\//;
+const browser = new Set([
+  'Audio', 'AudioContext', 'window', 'document', 'navigator', 'Worker', 'self', 'HTMLElement',
+  'HTMLCanvasElement', 'WebGLRenderingContext', 'WebGL2RenderingContext', 'localStorage',
+]);
 
 function checkKernelBoundary(root, files, options, allowances = new Set()) {
   const relative = file => path.relative(root, file).split(path.sep).join('/');
@@ -27,13 +30,28 @@ function checkKernelBoundary(root, files, options, allowances = new Set()) {
         return;
       }
       const destination = relative(module.resolvedFileName);
-      if (!host.test(destination)) return;
+      if (kernel.test(destination)) return;
       const edge = `${source} -> ${destination}`;
       if (hits.has(edge)) return;
       hits.add(edge);
-      if (!remaining.delete(edge)) errors.push(`kernel host dependency: ${edge}`);
+      errors.push(`kernel host dependency: ${edge}`);
+    }
+    for (const ref of tree.referencedFiles) {
+      const target = relative(path.resolve(path.dirname(file), ref.fileName));
+      if (!kernel.test(target)) errors.push(`kernel host reference: ${source} -> ${target}`);
+    }
+    for (const ref of [...tree.typeReferenceDirectives, ...tree.libReferenceDirectives]) {
+      errors.push(`kernel ambient dependency: ${source} -> ${ref.fileName}`);
     }
     function visit(node) {
+      if (ts.isIdentifier(node) && browser.has(node.text)) errors.push(`kernel browser global: ${source} -> ${node.text}`);
+      if (ts.isElementAccessExpression(node) && node.expression.getText(tree) === 'globalThis' &&
+        (!ts.isStringLiteralLike(node.argumentExpression) || browser.has(node.argumentExpression.text))) {
+        errors.push(`kernel browser global: ${source} -> ${node.getText(tree)}`);
+      }
+      if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL') {
+        inspectSpecifier(node.arguments?.[0]);
+      }
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
         if (node.moduleSpecifier) inspectSpecifier(node.moduleSpecifier);
       } else if (ts.isImportTypeNode(node)) {
@@ -54,3 +72,14 @@ function checkKernelBoundary(root, files, options, allowances = new Set()) {
 }
 
 module.exports = { checkKernelBoundary };
+
+if (require.main === module) {
+  const root = path.resolve(__dirname, '..');
+  const { config } = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config, ts.sys, root);
+  const files = ts.sys.readDirectory(path.join(root, 'src'), ['.ts', '.tsx'], [], ['**/*']);
+  const checked = files.filter(f => kernel.test(path.relative(root, f).split(path.sep).join('/')));
+  const errors = checkKernelBoundary(root, checked, parsed.options);
+  console.log(JSON.stringify({ kernelFiles: checked.length, allowances: 0, errors }));
+  if (!checked.length || errors.length || parsed.errors.length) process.exitCode = 1;
+}

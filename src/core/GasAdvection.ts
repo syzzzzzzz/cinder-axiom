@@ -1,4 +1,3 @@
-import { physicsObserver } from './PhysicalObservations';
 import type { SimulationEngine } from './SimulationEngine';
 import { AIR, MOVED, SMOKE } from './materials';
 
@@ -52,7 +51,7 @@ export function driftGas(sim: SimulationEngine, x: number, y: number, i: number)
   }
   if (px === x && py === y) return false;
   if (w.mat[i] === SMOKE && py <= y-2 && vy < -1.5 && !sim.airflow.blastAt(x,y) && sim.airflow.plumeAt(x,y))
-    physicsObserver(w)?.event('plumeLift');
+    w.observations.event('plumeLift', i, SMOKE);
   sim.move(x, y, i, px, py, py * w.width + px);
   return true;
 }

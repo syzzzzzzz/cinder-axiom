@@ -11,7 +11,7 @@ import { validateCommands, type CommandState } from './SimulationCommands';
 
 const DESCRIPTOR = 0x5301, LANES = 0x5302, PROFILE = 0x5303;
 const SECTIONS = [DESCRIPTOR, LANES, PROFILE];
-const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 1;
+const MATERIAL_VERSION = 1, CHECKPOINT_VERSION = 2;
 
 export type CheckpointRuntime = Record<string, unknown> & CommandState;
 export interface RestoredSimulation {
@@ -153,6 +153,7 @@ export async function loadCheckpoint(bytes: Uint8Array): Promise<RestoredSimulat
     (!structures.support || obj(structures.support).w === sim.world), 'world linkage');
   check(sim.world.mat.every(m => m < MATERIAL_COUNT), 'material id');
   check(profile(sim, structures).every((v, i) => v === config[i]), 'profile/state mismatch');
+  sim.world.observations.validate(width, height);
   validateCommands(sim, root.runtime);
   validatePools(sim, structures);
   validateSupport(sim, structures);
