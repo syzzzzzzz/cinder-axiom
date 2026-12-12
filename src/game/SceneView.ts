@@ -1,3 +1,4 @@
+import { bindThermal } from './BrowserThermal';
 import type { QualityProfile } from '../perf/QualityProfiles';
 import type { AdaptiveTier } from './AdaptiveGovernor';
 import type { GameSession } from './GameSession';
@@ -136,6 +137,7 @@ export function createSceneView(session: GameSession) {
     opticalEpoch = 0,
     lightUploadTick = -1;
   function invalidateScene(retainProbes = false) {
+    if (!session.isMenu() && bindThermal(session.sim.world)) fallback?.setWorld(session.sim.world);
     session.observeDiscoveries();
     // Every interactive sandbox uses the same support listener; menu art and puzzle
     // fixtures retain their own static boundary conditions. No body scan runs at bind.

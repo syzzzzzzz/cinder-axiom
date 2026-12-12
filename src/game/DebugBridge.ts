@@ -1,3 +1,4 @@
+import { thermalStatus } from './BrowserThermal';
 import type { BootCalibration } from './BootCalibration';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -40,6 +41,7 @@ type DebugMetrics = GpuNumbers & {
   sleepingChunkRatio: number;
   simMs: number;
   thermalMs: number;
+  thermalBackend: ReturnType<typeof thermalStatus>;
   airflowMs: number;
   renderMs: number;
   lighting: LiveLighting;
@@ -399,6 +401,7 @@ export function installDebugBridge(
         sleepingChunkRatio: session.sim.chunks.sleepingChunkRatio,
         simMs: session.metrics.stepMs,
         thermalMs: session.metrics.thermalMs,
+        thermalBackend: thermalStatus(session.sim.world),
         airflowMs: session.metrics.airflowMs,
         renderMs: session.metrics.renderMs,
         lighting: view.lightingState(),

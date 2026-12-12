@@ -9,7 +9,7 @@ interface FluxSink { flux(i: number, j: number, face: number): void }
 const WORDS = 36, ABI = 2;
 const kernels = new WeakMap<GridWorld, ThermalKernel>();
 
-function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) {
+function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld, testPackets: boolean) {
   checkDimensions(w.width, w.height);
   if (typeof WebAssembly === 'undefined' || !WebAssembly.validate(bytes)) throw Error('unsupported Wasm');
   const module = new WebAssembly.Module(bytes);
@@ -32,7 +32,7 @@ function setup(mode: ThermalMode, bytes: Uint8Array<ArrayBuffer>, w: GridWorld) 
   const extra = Math.ceil(end / 16) * 16, meta = extra + 12*n;
   const packet = meta + 40 + 4*w.height;
   const burn = Math.ceil((packet + 5*n) / 2) * 2, color = Math.ceil((burn + 2*n) / 4) * 4;
-  const hasPacket = typeof swapPacket === 'function' && typeof airPhase === 'function' && n >= 32768;
+  const hasPacket = testPackets && typeof swapPacket === 'function' && typeof airPhase === 'function' && n >= 32768;
   const extent = hasPacket ? color + 12*n : typeof airPhase === 'function' ? packet : end;
   const pages = Math.max(0, Math.ceil((extent - memory.buffer.byteLength) / 65536));
   if (pages) memory.grow(pages);
@@ -87,7 +87,8 @@ class ThermalKernel {
     try {
       if ((mode !== 'wasm-scalar' && mode !== 'wasm-simd') || !bytes) throw Error('mode or module missing');
       // Install only after allocation and migration succeed. Never grow after publishing views.
-      const a = setup(mode, bytes, w);
+      // Full-step furnace tests show the native CA packet call is slower; production uses the JS swap.
+      const a = setup(mode, bytes, w, !this.opportunistic);
       a.mat.set(w.mat); a.temp.set(w.temp); a.frac.set(w.tempFraction); a.delta.set(w.tempNext);
       this.stats.ownershipBytes = w.size * 11;
       this.stats.arenaBytes = a.buffer.byteLength;

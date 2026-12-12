@@ -1,19 +1,26 @@
-# Phase 13.3 · thermal face exchange candidate
+# Phase 13.3b · resident thermal and CA kernels
 
-Only ThermalEngine's east/south exchange stencil is replaced. The production
-default is still TypeScript. No new runtime dependency, downloads, implicit
-switch on startup, or persistence of backend state. This is a differential
-experiment, not a full engine port.
+Scalar and SIMD are shipped by `npm run build` when Rust and the Wasm target
+are installed. `npm run build:wasm` requires both modules. A machine without
+the toolchain can still build the TS-only game. No wasm-pack is required.
 
-From the project root, with project dependencies, Rust stable and the
-wasm32-unknown-unknown standard library installed (no wasm-pack needed):
+The browser starts on TS. A disposable worker compares complete CPU steps
+with identical input and checks output bytes. A module is eligible only when
+its median is at least 5% lower than the TS reference and its P95 does not
+increase. The winner applies on a subsequent scene setup, before rendering
+captures the new lanes; missing or unsupported Wasm keeps TS. Automatic mode
+skips native flux and packet transfer on at most 24 dirty thermal rectangles.
+Deliberate oracle selection disables this sparse threshold. The native CA
+packet path remains oracle-only: its measured CA P50 is slower in the furnace.
+Automatic selection still accelerates the proven thermal paths.
 
 ```sh
-sh scripts/phase13-wasm-build.sh
-./node_modules/.bin/tsc -p tsconfig.test.json
+npm run build:wasm
+npx --no-install tsc -p tsconfig.test.json
 node tests/setup.cjs
 node scripts/phase13-wasm-verify.cjs
-node scripts/phase13-wasm-bench.cjs
+node scripts/phase13-step-bench.cjs
+PHASE13_BENCH_AUTO=1 SCENE=sparse node scripts/phase13-step-bench.cjs
 ```
 
 ## Contract
@@ -21,8 +28,9 @@ node scripts/phase13-wasm-bench.cjs
 Call selectThermalKernel(world, mode, bytes) between steps with a trusted local
 build. The per-world WeakMap owns scratch memory, not simulation state. Mode
 is wasm-scalar, wasm-simd or ts (instrumented reference). Missing/invalid
-binary, variant mismatch, rejected descriptor or trap before dispatch falls
-back to TS and increments failures. The differential harness requires **zero**
+binary, variant mismatch, or a safe pre-write rejection falls
+back to TS and increments failures. A native trap can have partial writes; it
+is not replayed as TS. The differential harness requires **zero**
 fallbacks for valid binaries. There is no retry after event dispatch begins.
 
 ABI v2: module exports nonshared memory, arena_base(), abi_version(),
@@ -52,6 +60,26 @@ The verifier compares an independent bitmap oracle and then production state
 at every tick. The benchmark rotates modes, checks final field hashes, reports
 nearest-rank percentiles, and separates copy-in, kernel and commit times.
 Full timings include preset updates and SimulationEngine.step, not rendering
-or game actors. Inner timing is absent in ts-default. Do not subtract
-percentiles to infer copy cost. Full-grid staging penalizes sparse scenes;
-a faster pure kernel alone is not a deployment criterion.
+or game actors. Do not subtract percentiles to infer copy cost. The benchmark
+bundles source by default to avoid tsc CommonJS re-export getters; `--cjs`
+reproduces the historical module layout.
+
+## Fixed resident layout
+
+The material, sensible-heat and flux accumulator lanes are native views.
+The stage following the flux ABI may reserve latent heat, climate stamps and
+results, and movable CA packet lanes. Extra layout starts at the next 16-byte
+boundary after the original descriptor extent. The size is reserved before
+any views are published; never grow memory after attachment.
+
+`air_phase_tile` only handles regular AIR with no latent energy and no
+observable extreme-temperature event. Mixed tiles, phase transitions and
+ignition still follow the exact JS path. `swap_packet` exchanges all 13
+transported lanes when the climate-age mid-swap callback is absent; otherwise
+TS preserves its original callback ordering. Background and work buffers do
+not move. Neither export makes the full engine a Rust program.
+
+Per-step transfers are bounded dirty-rectangle metadata, climate rows and
+the output event journal traversal. The first installation copies the owned
+lanes; record this separately. There is no per-step grid staging or grid
+readback, and the module is not a render or hardware FPS benchmark.

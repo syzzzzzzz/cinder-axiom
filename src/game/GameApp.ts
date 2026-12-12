@@ -1,3 +1,4 @@
+import { startThermalTrial } from './BrowserThermal';
 import { GameSession } from './GameSession';
 import { createGameAudio } from './GameAudio';
 import { createSceneEvents } from './SceneEvents';
@@ -97,6 +98,6 @@ export class GameApp {
     router.toggleDebugBar(false);
     router.enterMenu();
     scheduler.start();
-    void boot.run();
+    void boot.run().then(startThermalTrial);
   }
 }
