@@ -1,3 +1,4 @@
+import { thermalKernel } from '../physics/WasmThermal';
 import { ClimateCadence, CLIMATE_EPS } from './ClimateCadence';
 import type { GridWorld } from './GridWorld';
 import { Rects, type DirtyChunkManager } from './DirtyChunkManager';
@@ -202,7 +203,8 @@ export class ThermalEngine {
       latent = w.phaseHeat;
     const witness = w.observations;
     // Compute east and south fluxes once; clip insulating outer faces and active-region seams.
-    if (this.diffusionEnabled) {
+    const kernel = this.diffusionEnabled ? thermalKernel(w) : undefined;
+    if (this.diffusionEnabled && !kernel?.tryFlux(w, r, K, witness, left, top, right, bottom)) {
       for (let cy = cy0; cy <= cy1; cy++) {
         for (let cx = cx0; cx <= cx1; cx++) {
           const c = cy * r.cx + cx;
@@ -248,6 +250,7 @@ export class ThermalEngine {
           }
         }
       }
+      kernel?.recordTs();
     }
     // Additional disjoint metal bonds exchange equal and opposite energy AFTER the stable stencil.
     const metalPass = this.metalPass++ & 3;
