@@ -202,3 +202,38 @@ wall checks. Actual Windows/4060/2080 Ti/phone performance remains untested.
   hygiene/boundary/typecheck/build. GLSL integer-vector guard and
   12 SwiftShader linear closed/open wall cases passed across all
   four tiers: closed 0, open positive. Hardware GPU timing not certified.
+
+## 16.3 · Causal sensory director and unfaded spatial-audio audit
+
+- One bounded tick/sequence presentation FIFO delivers local criticals,
+  six death signatures, explosion/pressure effects, structural events,
+  charged rail impulses, true hydrogen flash and Boss phase events.
+  Nearby repeated observations may coalesce in a spatial cell;
+  distinct effects/positions no longer overwrite one global strength
+  slot. The same event drives the local optical shock, a bounded
+  hit-stop and the matching panned/reverberated voice/duck envelope.
+  No heat solver or WASM behavior changed; hydrogen uses an existing
+  observation lane with a material cause, not a new wire array.
+- Three focused controls passed: matched FIFO sequence/voices for
+  spatially separate same-tick effects, bounded overflow plus reentrant
+  drain, and an actual hydrogen conversion versus air/ether controls.
+- The production mixer and unmodified 24-track score library rendered
+  326.512 s of original stereo in Chromium 143 OfflineAudioContext.
+  Reporting used the same unfaded f32 PCM bytes for SHA, sample peak,
+  4× true peak, clipping and EBU R128. 9 true room impulse captures
+  retained the convolution tail after the space-switch settling period.
+  In 18 burst/concurrency stress cycles: sample peak −1.620 dBFS,
+  4× true peak −0.568 dBTP, −11.5 LUFS and 0 clipped samples.
+- P3's 104 ms music-only gate includes a 3 ms ramp; post-return music
+  and its wet lane are exactly zero for 4,454 stereo frames
+  (100.998 ms), while world RMS stays 0.278484 and master 0.256497.
+  Eight audit channels are simultaneously rendered; the captured
+  stereo master matches the normal destination with max error zero.
+- Production Mines plaque control: real D/A crossing produced
+  17 readable frames and zero cue/archive activation. Trusted E
+  opened 勘探残牌 · 编号 014, stored MINES, and activated the actual
+  plaque score cue. See [raw PCM summary](phase-16-audio-audit.json).
+  Audition media and third-party audio are not shipped.
+- Final gate: 639/639 tests, no failures/skips, 8/8 puzzles,
+  clean hygiene/typecheck/boundary/build. GameApp.ts remains 106 lines.
+  No shader or external-media changes.

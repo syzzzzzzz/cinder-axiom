@@ -1,3 +1,4 @@
+import { sensoryOf } from './SensoryDirector';
 import type { GameSession } from './GameSession';
 import type { WebGLRenderer } from '../render/WebGLRenderer';
 
@@ -24,6 +25,10 @@ export class PresentationOptics {
       const b = sim.explosions;
       this.x = b.centerX; this.y = b.centerY; this.at = tick;
       this.amplitude = Math.min(0.85, b.waveRadius / 26);
+    }
+    const cue = sensoryOf(s)?.image;
+    if (cue?.tick === tick && (this.at !== tick || cue.strength > this.amplitude)) {
+      this.x = cue.x; this.y = cue.y; this.at = tick; this.amplitude = cue.strength;
     }
     this.wave = nextWave;
     this.stamp = tick;

@@ -161,6 +161,7 @@ export class PhysicalEventRing {
   sample(i: number, t: number, tick: number) { this.append(observationCode.extreme, i, i, t, tick); }
   beforeIgnition(i: number, m: number) { this.append(observationCode.beforeIgnition, i, i, m, 0, m); }
   afterIgnition(i: number) { this.append(observationCode.afterIgnition, i, i); }
+  combustionFlash(i: number, material: number) { this.append(observationCode.afterIgnition, i, i, 0, 0, material); }
 }
 
 function deliver(sink: PhysicalObserver, q: PhysicalEventRing, k: number) {
@@ -179,7 +180,7 @@ function deliver(sink: PhysicalObserver, q: PhysicalEventRing, k: number) {
     case code.flux: return sink.thermal?.flux(a, b, c);
     case code.extreme: return sink.thermal?.sample(a, b, c);
     case code.beforeIgnition: return sink.thermal?.beforeIgnition(a, b);
-    case code.afterIgnition: return sink.thermal?.afterIgnition(a);
+    case code.afterIgnition: if (!q.cause[k]) return sink.thermal?.afterIgnition(a);
   }
 }
 

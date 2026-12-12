@@ -5,9 +5,9 @@ import { pixelAABBBlocked } from './Player';
 import { drawEnemySprites } from './EnemySprites';
 import { classifyPhysicalHit } from './PhysicalCriticals';
 
-type Cause = 'impact' | 'brittle' | 'acid' | 'arc' | 'crush' | 'boss';
+export type DeathCause = 'impact' | 'brittle' | 'acid' | 'arc' | 'crush' | 'boss';
 type Packet = {
-  cause: Cause;
+  cause: DeathCause;
   sprite: Enemy[];
   x: number; y: number; vx: number; vy: number;
   width: number; height: number; age: number; collided: boolean;
@@ -26,7 +26,7 @@ export function deathJournal() {
 }
 type Journal = ReturnType<typeof deathJournal>;
 
-function causeOf(e: Enemy): Cause {
+export function deathCauseOf(e: Enemy): DeathCause {
   if (e.brittleExecution) return 'brittle';
   const source = e.fatalSource;
   if (/坍塌|下砸|刚体砸击|断链|落石|压碎/.test(source)) return 'crush';
@@ -51,7 +51,7 @@ function admit(j: Journal, x: number, y: number, enemy?: Enemy) {
     cause: 'boss', sprite: [], x, y, vx: 0, vy: 0, width: 0, height: 0,
     age: 0, collided: false, used: 0, size: 0,
   };
-  p.cause = enemy ? causeOf(enemy) : 'boss';
+  p.cause = enemy ? deathCauseOf(enemy) : 'boss';
   p.width = enemy?.width ?? 36;
   p.height = enemy?.height ?? 36;
   p.size = enemy ? Math.min(16, Math.ceil(p.width * p.height / 6)) : 32;

@@ -24,7 +24,7 @@ import { BIOMES, type BiomeId } from './Biomes';
 import { GroundGearPool } from './GroundGear';
 import { OptionalRoom } from './OptionalRoom';
 import { WizardLab } from './WizardLab';
-import type { DungeonCue } from './DungeonAudioCues';
+import { bindSpellCues, physicalNotice, type DungeonCue } from './DungeonAudioCues';
 import { drawDungeonPrompt, localContract, dungeonAccidentReport, VaultScene } from './DungeonInteractionPrompt';
 import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
@@ -196,7 +196,7 @@ export class DungeonLab {
     this.camera.snap(this.sim.world, p.x + p.width / 2, p.y + p.height / 2); this.updateWindow();
   }
   bindCombatNotifications() {
-    const p = this.wizard.player;
+    const p = this.wizard.player; bindSpellCues(this);
     this.enemies.onDropGear = (x, y, elite) => this.gear.drop(x, y, elite);
     this.sim.explosions.onImpact = (kind, x, y, strength, radius) => {
       this.juice.impact(kind, x, y, strength);
@@ -210,7 +210,7 @@ export class DungeonLab {
     this.wizard.wands.onNotice = (text, x, y) => {
       if (text === 'WET CRIT!') {
         this.juice.impact('blast',x,y,21);
-        this.onAudioCue?.('heavy',x,y);
+        this.onAudioCue?.('critArc',x,y);
       }
       this.juice.notify(text, x, y);
     };
@@ -220,7 +220,7 @@ export class DungeonLab {
         emitDiscovery(this.sim.world,'D01');
         this.juice.impact('breach', x, y, 42);
       }
-      this.juice.notify(text, x, y);
+      this.juice.notify(text, x, y); const cue = physicalNotice(text); if (cue) this.onAudioCue?.(cue,x,y);
     };
     this.enemies.onWarning = k => p.onDangerCue?.(k === 'stone' || k === 'frost' || k === 'hiss' ? k : 'attack');
     this.sim.particles.onShardContact = (x, y, speed, mat) => {

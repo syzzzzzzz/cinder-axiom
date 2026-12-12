@@ -2,8 +2,10 @@ import { CRYO_GEL, OIL, WATER } from '../core/materials';
 import type { SpaceId } from '../audio/SpaceDSP';
 import type { GameSession } from './GameSession';
 import type { SoundEngine } from '../audio/SoundEngine';
+import type { SensoryKind } from './SensoryDirector';
 
-export function createAudioEnvironment(session: GameSession, sound: SoundEngine) {
+export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
+  hazard: (kind: SensoryKind, x: number, y: number) => void) {
   let lastFlash: object | null = null, lastBreak: object | null = null;
   let wasProtected = false, nextFootstep = 0;
   function submerged() {
@@ -32,7 +34,8 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine)
   }
   function scene(rest: boolean, running: boolean, underwaterOverride?: boolean) {
     const d = session.dungeon, p = session.wizard.player, rogue = session.isDungeon();
-    const space: SpaceId = !rogue ? 'TIGHT_TUNNEL' : rest ? 'SANCTUM' : nearbyBoss() ? 'CATHEDRAL_HALL' : d.run.biomeId;
+    const space: SpaceId = !rogue ? 'TIGHT_TUNNEL' : rest ? 'SANCTUM' : nearbyBoss() ? 'CATHEDRAL_HALL' :
+      (d.tower?.biomeId ?? d.run.biomeId);
     sound.mixer.setSpace(space);
     const underwater = underwaterOverride ?? (session.isWizard() && submerged());
     sound.mixer.setUnderwater(underwater);
@@ -61,11 +64,11 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine)
     const field = session.sim.atmosphere, flash = field.lastBackdraft, burst = field.steam.lastBreak;
     if (flash !== lastFlash) {
       lastFlash = flash;
-      if (flash) sound.backdraftWave(flash.x,flash.y);
+      if (flash) hazard('backdraft',flash.x,flash.y);
     }
     if (burst !== lastBreak) {
       lastBreak = burst;
-      if (burst) sound.pressureBurst(burst.x,burst.y);
+      if (burst) hazard('pressure',burst.x,burst.y);
     }
   }
   function movement(now: number) {

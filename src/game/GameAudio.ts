@@ -1,3 +1,6 @@
+import { bindSensory, type SensoryKind } from './SensoryDirector';
+import { HYDROGEN } from '../core/materials';
+import { observationCode, type PhysicalEventRing } from '../core/PhysicalObservations';
 import type { GameSession } from './GameSession';
 import { SoundEngine, type AudioFrame } from '../audio/SoundEngine';
 import { bindAudioControls, setAudioReadout } from '../ui/AudioControls';
@@ -19,22 +22,28 @@ export function createGameAudio(session: GameSession) {
   const musicScene: ScoreScene = {};
   const landmark=new LandmarkListener(),door=new SecretDoorListener();
   const blocked=(x:number,y:number)=>hard(session.sim,x,y);
-  const environment = createAudioEnvironment(session,sound);
-  const structureKinds = ['stress','collapse','splash'] as const;
-  const structureEvents = structureKinds.map(() => ({x:0,y:0,strength:0,score:0}));
-  session.structures.onSound = (kind,x,y,strength) => {
-    const event = structureEvents[kind==='stress'?0:kind==='collapse'?1:2], view = session.viewport;
-    const d = ((x-view.x-view.width/2)**2+(y-view.y-view.height/2)**2)/view.width**2;
-    const score = d < 1.32**2 ? strength/(1+3*d) : 0;
-    if(score > event.score){event.x=x;event.y=y;event.strength=strength;event.score=score;}
-  };
+  const sensory = bindSensory(session);
+  let lastAccent = -100, lastBoss: object | undefined, lastBossPhase = 0;
+  function offer(kind: SensoryKind, x: number, y: number, level = 1) {
+    const tick = session.sim.ticks;
+    if (!sensory.emit(tick, kind, x, y, level)) return;
+    const f = sensory.image, v = session.viewport;
+    if (session.isDungeon() && f.tick === tick && tick !== lastAccent && f.strength > .46 &&
+      f.x >= v.x - 32 && f.x <= v.x + v.width + 32 && f.y >= v.y - 32 && f.y <= v.y + v.height + 32) {
+      lastAccent = tick;
+      session.dungeon.juice.impact('blast', f.x, f.y, 13 + f.strength * 14);
+    }
+  }
+  const environment = createAudioEnvironment(session, sound, offer);
+  session.structures.onSound = offer;
   let preview: { trackId?: TrackId; cueId?:string; intensity: number; underwater: boolean } | undefined;
   let previewRevision = 0;
   session.wizard.player.onDangerCue = cue => {
     const p = session.wizard.player;
     sound.warning(cue,p.x,p.y);
   };
-  session.dungeon.enemies.onKill = (kind,x,y) => {
+  session.dungeon.enemies.onKill = (kind,x,y,cause) => {
+    if (cause) offer(cause,x,y,.8);
     pulse(.6);
     if (kind === 'kill') sound.kill(x,y);
     else sound.signature(kind,x,y);
@@ -49,10 +58,13 @@ export function createGameAudio(session: GameSession) {
     }
     else if (cue === 'chain' || cue === 'slam') {
       pulse(1);
+      offer('crush',x ?? 0,y ?? 0,1);
       sound.signature('chain',x,y);
-      sound.hitStop(x,y);
-    } else if (cue === 'bossDefeat') sound.stinger('victory');
-    else sound.hitStop(x,y);
+    } else if (cue === 'bossDefeat') {
+      offer('boss',x ?? 0,y ?? 0);
+      sound.stinger('victory');
+    } else if (cue === 'heavy') sound.hitStop(x,y);
+    else offer(cue,x ?? 0,y ?? 0);
   };
   const materialSampler=new MaterialAudioFrame();
   let soundBurn = 0,
@@ -107,7 +119,7 @@ export function createGameAudio(session: GameSession) {
       bgmVolume: sound.mixer.bgmVolume,
       sfxVolume: sound.mixer.sfxVolume,
       muted: sound.mixer.muted,
-      renderedEvents: sound.renderedEvents,
+      renderedEvents: sound.renderedEvents, sensoryDropped: sensory.drops,
     };
   }
   function showAudio() {
@@ -212,7 +224,18 @@ export function createGameAudio(session: GameSession) {
   function clearAudioEvents() {
     audioFrame.burningCount = audioFrame.vaporizeCount = audioFrame.acidDissolveCount = 0;
     for (const key of soundEventKeys) audioFrame[key] = 0;
-    for (const event of structureEvents) event.score = 0;
+
+  }
+  function playSensory(kind: SensoryKind, voice: import('../audio/SfxMaterials').SfxKind,
+    x: number, y: number, strength: number) {
+    if (kind === 'stress' || kind === 'collapse' || kind === 'splash') {
+      sound.structureCue(kind,x,y,strength);
+    } else if (kind === 'backdraft') sound.backdraftWave(x,y);
+    else if (kind === 'pressure') sound.pressureBurst(x,y);
+    else if (sound.sensoryVoice(voice,x,y,strength) &&
+      (kind === 'boss' || kind === 'bossPhase' || kind === 'crush' || kind === 'rail' || kind === 'hydrogen')) {
+      sound.mixer.triggerImpactDuck(strength * .82, undefined, true);
+    }
   }
   function flushAudio(now: number, ticked: boolean) {
     environment.listener();
@@ -229,16 +252,14 @@ export function createGameAudio(session: GameSession) {
     audioFrame.acidDissolveCount = 0;
     if (document.hidden) for (const key of soundEventKeys) audioFrame[key] = 0;
     sound.update(audioFrame);
-    if (!document.hidden) for(let i=0;i<structureKinds.length;i++){
-      const a=structureEvents[i];
-      if(a.score>0)sound.structureCue(structureKinds[i],a.x,a.y,a.strength);
-    }
+    if (!document.hidden) sensory.drain(playSensory);
+    else sensory.clear();
     clearAudioEvents();
   }
 
   function reset() {
     sound.resetScene();
-    environment.reset();
+    environment.reset(); sensory.reset(); lastAccent = -100; lastBoss = undefined;
     previewRevision++;
     preview = undefined;
     soundBurn = soundHiss = 0;
@@ -254,6 +275,12 @@ export function createGameAudio(session: GameSession) {
   }
   function afterCombat(castBefore: number) {
     const p = session.wizard.player, w = session.wizard.wands, now = performance.now();
+    const b = session.isDungeon() ? session.dungeon.boss : undefined;
+    if (b !== lastBoss) { lastBoss = b; lastBossPhase = b?.phase ?? 0; }
+    else if (b && b.phase !== lastBossPhase) {
+      lastBossPhase = b.phase;
+      if (!b.dead) offer('bossPhase', b.x, b.y);
+    }
     if (castBefore !== w.casts) {
       sound.element(w.slots[w.selected].projectile,p.x,p.y);
       pulse(.14);
@@ -265,8 +292,13 @@ export function createGameAudio(session: GameSession) {
     environment.movement(now);
     lastHealth = p.hp;
   }
+  function onPhysical(q: PhysicalEventRing, k: number) {
+    if (q.kinds[k] === observationCode.afterIgnition && q.cause[k] === HYDROGEN)
+      offer('hydrogen', q.x[k], q.y[k], .92);
+  }
   function sampleMaterial() {
     environment.physics();
+    session.sim.world.observations.forEach(onPhysical);
     materialSampler.sample(session.sim,audioFrame);
     const e = session.sim.frameEvents;
     audioFrame.burningCount = Math.max(audioFrame.burningCount, e.burningCount);

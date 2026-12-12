@@ -1,18 +1,18 @@
 // Deterministic procedural PCM: every layer is generated locally. Cache the dry one-shot, spatialize at emission.
 export type SfxKind = 'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
   'valve'|'discovery'|'wand'|'footstep'|'hit'|'pixel'|'coin'|'heartbeat'|'hitstop'|'dash'|'wood'|'blast'|'chest'|
-  'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|
+  'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|'acidBurst'|'inductionHit'|'hydrogenFlash'|
   'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
 export const duration: Record<SfxKind,number> = {
   breach:.72,backdraft:.62,brittle:.52,chain:.49,kill:.24,cryo:.31,thermite:.46,ether:.28,prism:.49,
   valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
   heartbeat:.34,hitstop:.045,dash:.12,wood:.12,blast:.60,chest:.45,
-  stress:.23,collapse:.58,splash:.37,spark:.092,pop:.081,wind:.9,
+  stress:.23,collapse:.58,splash:.37,spark:.092,pop:.081,wind:.9,acidBurst:.33,inductionHit:.29,hydrogenFlash:.38,
   oilWarning:.24,floodWarning:.31,attackWarning:.28,stoneWarning:.42,hissWarning:.37,frostWarning:.36,
 };
 export const soundGap = (id:SfxKind) =>
   id.endsWith('Warning')?.23:id==='stress'?.16:id==='collapse'?.19:id==='splash'?.14:id==='coin'?.04:.035;
-const heavy = ['breach','backdraft','brittle','chain','hitstop','heartbeat','collapse'];
+const heavy = ['breach','backdraft','brittle','chain','hitstop','heartbeat','collapse','hydrogenFlash'];
 const distinct = ['kill','discovery','prism','chest','splash'];
 export const priority = (s:SfxKind) => heavy.includes(s)||s.endsWith('Warning')?2:
   distinct.includes(s)?1:0;
@@ -85,6 +85,12 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
       case 'wand':v=.27*dec(t,.055)*sweep(t,1180,280,.1)+.11*hi*dec(t,.04);break;
       case 'spark':v=.29*hi*dec(t,.012)+.20*dec(t,.042)*sweep(t,3600,730,.044);break;
       case 'pop':v=.32*lp*dec(t,.022)+.15*dec(t,.023)*sweep(t,690,160,.038);break;
+      case 'acidBurst':
+        v=.32*hi*dec(t,.145)*(1+.25*sin(t*34))+.24*lp*dec(t-.058,.066)*sweep(t-.058,260,82,.15);break;
+      case 'inductionHit':
+        v=.24*dec(t,.092)*sweep(t,898,196,.18)+.18*bell(t,2269)+.31*hi*dec(t-.026,.039);break;
+      case 'hydrogenFlash':
+        v=.26*hi*dec(t,.033)+.49*lp*dec(t,.135)+.38*dec(t,.12)*sweep(t,166,38,.27);break;
       case 'wind':v=.49*lp*(.6+.15*sin(t/.9)+.20*sin(t*3/.9))*Math.min(1,t/.06,(duration[id]-t)/.06);break;
       case 'oilWarning':v=.20*hi*(dec(t,.023)+dec(t-.095,.041))+.08*bell(t-.05,670);break;
       case 'floodWarning':v=.38*lp*dec(t,.12)+.22*dec(t,.12)*sweep(t,390,122,.28);break;

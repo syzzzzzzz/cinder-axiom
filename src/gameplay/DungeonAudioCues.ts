@@ -4,7 +4,22 @@ import type { SimulationEngine } from '../core/SimulationEngine';
 import { enemyLineOfSight } from './EnemyTerrain';
 import type { Enemy } from './EnemyBody';
 
-export type DungeonCue = 'dash' | 'chest' | 'chain' | 'slam' | 'bossDefeat' | 'heavy';
+import type { SensoryKind } from '../game/SensoryDirector';
+export type DungeonCue = 'dash' | 'chest' | 'chain' | 'slam' | 'bossDefeat' | 'heavy' | SensoryKind;
+
+export function physicalNotice(label: string): DungeonCue | undefined {
+  switch (label) {
+    case '爆燃暴击': return 'critFire';
+    case '感电暴击': return 'critArc';
+    case '碎裂暴击': return 'critBrittle';
+    case '涡流过载': return 'critFlux';
+  }
+}
+export function bindSpellCues(d: DungeonLab) {
+  d.wizard.wands.programs.onAction = (_event, result) => {
+    if (result.card === 'RAIL_IMPULSE' && result.impulse > 0) d.onAudioCue?.('rail', result.x, result.y);
+  };
+}
 
 export function bossAudio(dungeon: DungeonLab, boss: Pick<BossCrucible, 'onCue' | 'x' | 'y'>) {
   boss.onCue = (kind, x = boss.x, y = boss.y) => {

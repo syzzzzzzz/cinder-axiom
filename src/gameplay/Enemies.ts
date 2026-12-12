@@ -1,4 +1,5 @@
-import { admitBoss, admitEnemy, advanceDeaths, deathJournal, drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
+import { admitBoss, admitEnemy, advanceDeaths, deathCauseOf, deathJournal, type DeathCause,
+  drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
 import { preparePhysicalContact } from './EnemyPhysicalContact';
 import { pushActor } from './WaveImpulse';
 import { emitDiscovery } from '../progression/DiscoverySignals';
@@ -40,7 +41,8 @@ export class Enemies {
   onDropGear?: (x: number, y: number, elite: boolean) => void;
   onNotice?: (text: import('../ui/JuiceEffects').Notice, x: number, y: number) => void;
   onEnvironmentReward?: (x: number, y: number, multiplier?: 2 | 3) => void;
-  onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number) => void;
+  onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number,
+    cause?: DeathCause) => void;
   private notices: {
     x: number;
     y: number;
@@ -339,7 +341,7 @@ export class Enemies {
       if (breach) this.breachKills++;
       if (e.fatalSource === '环境回燃') this.backdraftKills++;
       this.onKill?.(breach ? 'breach' : e.fatalSource === '环境回燃' ? 'backdraft' :
-        e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y);
+        e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y, deathCauseOf(e));
       if (e.env) {
         this.ne++;
         this.onEnvironmentReward?.(x, y, breach ? 3 : 2);

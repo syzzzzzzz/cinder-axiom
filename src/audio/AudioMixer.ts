@@ -79,7 +79,10 @@ export class AudioMixer {
     } catch {}
     this.notify();
   }
-  attach(c: BaseAudioContext) {
+  /** Optional same-clock diagnostic channels. Live contexts always retain their stereo graph. */
+  attach(c: BaseAudioContext, capture = false) {
+    if (capture && (!('startRendering' in c) || c.destination.channelCount !== 8))
+      throw new RangeError('Audit requires an eight-channel offline context');
     if (this.ctx === c) return;
     if (this.ctx) throw new Error('Mixer already attached');
     this.nodes = 6;
@@ -105,13 +108,16 @@ export class AudioMixer {
     this.musicOutput = c.createGain(); this.nodes++;
     this.musicOutput.gain.value = 1;
     this.musicOutput.connect(master);
+    const world = capture ? c.createGain() : master;
+    const output = capture ? c.createGain() : c.destination;
+    if (capture) world.connect(master);
     if (advanced) {
-      this.buildDSP(c, music, filter, duck, sfx, master);
+      this.buildDSP(c, music, filter, duck, sfx, world);
     } else {
       music.connect(duck);
       duck.connect(filter);
       filter.connect(this.musicOutput);
-      sfx.connect(master);
+      sfx.connect(world);
     }
     master.connect(lim);
     if (advanced) {
@@ -121,8 +127,19 @@ export class AudioMixer {
         curve[i] = a <= .76 ? x : Math.sign(x) * (.76 + .07 * Math.tanh((a - .76) / .07));
       }
       ceiling.curve = curve; this.nodes++;
-      lim.connect(ceiling); ceiling.connect(c.destination);
-    } else lim.connect(c.destination);
+      lim.connect(ceiling); ceiling.connect(output);
+    } else lim.connect(output);
+    if (capture) {
+      const merger = c.createChannelMerger(8);
+      [output, this.musicOutput, world, this.musicReturn].forEach((node, pair) => {
+        if (!node) return;
+        const split = c.createChannelSplitter(2);
+        node.connect(split);
+        split.connect(merger, 0, pair * 2);
+        split.connect(merger, 1, pair * 2 + 1);
+      });
+      merger.connect(c.destination);
+    }
     this.ctx = c;
     this.musicBus = music;
     this.sfxBus = sfx;

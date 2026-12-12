@@ -49,6 +49,7 @@
     "src/game/FrameClock.ts",
     "src/game/TimeScale.ts",
     "src/game/DungeonCheckpoint.ts",
+    "src/game/SensoryDirector.ts",
     "src/render/Camera2D.ts",
     "src/puzzle/**/*.ts"
   ]

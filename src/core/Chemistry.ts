@@ -374,6 +374,7 @@ export class Chemistry {
         const products = M.properties[m].burnProducts;
         const residue = products.includes(M.ASH) ? M.ASH : products[0] ?? M.SMOKE;
         const pulse=M.properties[m].flashPulse;
+        if (pulse && m === M.HYDROGEN) this.w.observations.combustionFlash(i, m);
         this.write(i,residue);
         if (pulse && this.atmosphere?.enabled) this.atmosphere.quenchPulse(x,y,pulse);
         if (y && products.length > 1 && w.mat[i-w.width] === M.AIR)

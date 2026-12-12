@@ -274,6 +274,7 @@ export class SoundEngine {
     const id=signatureId(type),ok=this.emit(id,x,y,true);
     if(ok&&id==='backdraft')this.mixer.triggerImpactDuck(.95);return ok;
   }
+  sensoryVoice(id:SfxKind,x:number,y:number,level:number){return this.emit(id,x,y,false,false,level);}
   kill(x?:number,y?:number){return this.emit('kill',x,y,true);}
   structureCue(id:'stress'|'collapse'|'splash',x:number,y:number,strength:number) {
     const proximity=this.emitter.proximity(x,y);

@@ -1,0 +1,2780 @@
+{
+  "passed": true,
+  "method": "Production MusicEngine and AudioMixer, unnormalized OfflineAudioContext",
+  "pcm": "Stereo f32le. Peak, clips (>=.999), RMS, 4x resampled peak, EBU R128 and SHA use identical unfaded bytes.",
+  "lanes": "One 8-channel render. Master post limiter; music after returns and world dry+wet before master; music wet.",
+  "source": "Context room from production AudioEnvironment; unbound narrative cues in MINES. No normalization.",
+  "impulseTests": [
+    {
+      "space": "TIGHT_TUNNEL",
+      "seconds": 0.55,
+      "wet": 0.14,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000004468671249924228,
+      "lateWorldPeak": 0.000007447752977896016,
+      "afterPeak": 0
+    },
+    {
+      "space": "CATHEDRAL_HALL",
+      "seconds": 1.65,
+      "wet": 0.36,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000004907751645077951,
+      "lateWorldPeak": 0.000008179615178960375,
+      "afterPeak": 0
+    },
+    {
+      "space": "MINES",
+      "seconds": 0.57,
+      "wet": 0.16,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000005206189143791562,
+      "lateWorldPeak": 0.000008677016012370586,
+      "afterPeak": 0
+    },
+    {
+      "space": "FLOODED",
+      "seconds": 0.9,
+      "wet": 0.23,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000005560457793762907,
+      "lateWorldPeak": 0.000009267276254831813,
+      "afterPeak": 0
+    },
+    {
+      "space": "CORROSIVE",
+      "seconds": 0.7,
+      "wet": 0.18,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000004855788120039506,
+      "lateWorldPeak": 0.000008092998541542329,
+      "afterPeak": 0
+    },
+    {
+      "space": "FOUNDRY",
+      "seconds": 0.87,
+      "wet": 0.21,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000004364400410850067,
+      "lateWorldPeak": 0.00000727397446098621,
+      "afterPeak": 0
+    },
+    {
+      "space": "FROZEN_VAULT",
+      "seconds": 1.28,
+      "wet": 0.27,
+      "stereoError": 0,
+      "lateMusicPeak": 0.0000042517435758782085,
+      "lateWorldPeak": 0.000007086100595188327,
+      "afterPeak": 0
+    },
+    {
+      "space": "CRYSTAL_HALL",
+      "seconds": 1.73,
+      "wet": 0.33,
+      "stereoError": 0,
+      "lateMusicPeak": 0.000004473914941627299,
+      "lateWorldPeak": 0.000007456432285835035,
+      "afterPeak": 0
+    },
+    {
+      "space": "SANCTUM",
+      "seconds": 1.91,
+      "wet": 0.34,
+      "stereoError": 0,
+      "lateMusicPeak": 0.0000050925559662573505,
+      "lateWorldPeak": 0.000008487446393701248,
+      "afterPeak": 0
+    }
+  ],
+  "plaque": {
+    "passed": true,
+    "browser": "143.0.7499.4",
+    "seed": "GRAMMAR-BLIND-14",
+    "plaque": {
+      "x": 1048,
+      "y": 505,
+      "biome": "MINES"
+    },
+    "passBy": {
+      "readableFrames": 17,
+      "archive": [],
+      "cues": [
+        "title_astral",
+        "landmark_mines"
+      ],
+      "plaqueCueFrames": 0,
+      "dxRange": [
+        -34.27682641904232,
+        13.747147715106621
+      ],
+      "ticks": [
+        1,
+        248
+      ],
+      "frames": 54
+    },
+    "activeRead": {
+      "title": "勘探残牌 · 编号 014",
+      "archive": [
+        "MINES"
+      ],
+      "cueId": "lore_plaque",
+      "cueReason": "plaque",
+      "state": "running",
+      "tick": 278,
+      "keys": [
+        {
+          "code": "KeyD",
+          "trusted": true,
+          "t": 5406.25
+        },
+        {
+          "code": "KeyA",
+          "trusted": true,
+          "t": 6298.585000000894
+        },
+        {
+          "code": "KeyD",
+          "trusted": true,
+          "t": 7054.570000000298
+        },
+        {
+          "code": "KeyE",
+          "trusted": true,
+          "t": 7771.550000000745
+        }
+      ]
+    },
+    "errors": []
+  },
+  "browser": "143.0.7499.4",
+  "rate": 44100,
+  "channels": 2,
+  "count": 24,
+  "durationSeconds": 326.5121088435373,
+  "cues": [
+    {
+      "id": "mines",
+      "title": "矿道行军",
+      "zone": "MINES",
+      "bpm": 122,
+      "mode": "D Phrygian",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.027495491111985116,
+          "peak": 0.11689406633377075,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.025514217176848753,
+          "peak": 0.10812518000602722,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.005092949430847227,
+          "peak": 0.028373360633850098,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 9.633863814420796e-12,
+          "peak": 3.862732703141525e-11,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 9.633863814420796e-12,
+          "peak": 3.862732703141525e-11,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.05836999809412992,
+          "peak": 0.6568756103515625,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.05399132190330304,
+          "peak": 0.6075995564460754,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.010805151213633223,
+          "peak": 0.09291236847639084,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 0,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 122,
+      "pcmRmsDbFS": -24.67621369170816,
+      "peakDbFS": -3.6503372618494083,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -3.641028631745855,
+      "integratedLUFS": -21.5,
+      "highBandRmsDbFS": -47.72969027751551,
+      "excerptSha256": "f73416bb68a881f2293415256be627faed037e0b54f08ad6ea60e4bcdcd2ae83"
+    },
+    {
+      "id": "frozen_crystal",
+      "title": "冰晶回廊",
+      "zone": "FROZEN_VAULT",
+      "bpm": 114,
+      "mode": "F# Natural Minor",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FROZEN_VAULT",
+      "ir": {
+        "seconds": 1.28,
+        "wet": 0.27,
+        "tone": 0.5,
+        "shimmer": 0.13,
+        "spread": 1.68
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.008341095210862725,
+          "peak": 0.0847780704498291,
+          "samples": 112894
+        },
+        "musicAfterReturns": {
+          "rms": 0.007423571073011725,
+          "peak": 0.07841838151216507,
+          "samples": 112894
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 112894
+        },
+        "musicWetReturn": {
+          "rms": 0.0037625554207031957,
+          "peak": 0.04073980823159218,
+          "samples": 112894
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.050656929244932286,
+          "peak": 0.5511103868484497,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.04685685563412846,
+          "peak": 0.5097683668136597,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.012012070106965497,
+          "peak": 0.10096355527639389,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 13.538004535147392,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 114,
+      "pcmRmsDbFS": -25.90723007622824,
+      "peakDbFS": -5.175228073867047,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -5.173387022698846,
+      "integratedLUFS": -22,
+      "highBandRmsDbFS": -48.803627637973925,
+      "excerptSha256": "65df85f57e22756cf3a3999208a222b7a846d3490e1d7feb35b3069c3a7d7433"
+    },
+    {
+      "id": "boss_crucible",
+      "title": "炼金聚合炉心",
+      "zone": "BOSS",
+      "bpm": 134,
+      "mode": "E Phrygian Dominant",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 667586,
+      "space": "CATHEDRAL_HALL",
+      "ir": {
+        "seconds": 1.65,
+        "wet": 0.36,
+        "tone": 0.29,
+        "shimmer": 0.04,
+        "spread": 2.3
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 9.6,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.021137347310041722,
+          "peak": 0.25524330139160156,
+          "samples": 145528
+        },
+        "musicAfterReturns": {
+          "rms": 0.019058969834110352,
+          "peak": 0.23609596490859985,
+          "samples": 145528
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 145528
+        },
+        "musicWetReturn": {
+          "rms": 0.013479606566060915,
+          "peak": 0.1073688343167305,
+          "samples": 145528
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 2.2802226433775477e-12,
+          "peak": 6.958170584853152e-12,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 2.2802226433775477e-12,
+          "peak": 6.958170584853152e-12,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.09759165307789901,
+          "peak": 0.7659803628921509,
+          "samples": 1335170
+        },
+        "musicAfterReturns": {
+          "rms": 0.09027073038934381,
+          "peak": 0.7085334658622742,
+          "samples": 1335170
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1335170
+        },
+        "musicWetReturn": {
+          "rms": 0.03826242292580713,
+          "peak": 0.22795186936855316,
+          "samples": 1335170
+        }
+      },
+      "breath": {
+        "start": 3.3849455782312923,
+        "end": 3.4889455782312924,
+        "worldOnset": null,
+        "programmedMs": 104.00000000000009,
+        "exactZeroFrames": 4454,
+        "zeroMs": 100.99773242630386,
+        "pre": {
+          "master": {
+            "rms": 0.07894747709721076,
+            "peak": 0.26487672328948975,
+            "samples": 4408
+          },
+          "musicAfterReturns": {
+            "rms": 0.0682216259329018,
+            "peak": 0.24500672519207,
+            "samples": 4408
+          },
+          "worldDryWet": {
+            "rms": 0,
+            "peak": 0,
+            "samples": 4408
+          },
+          "musicWetReturn": {
+            "rms": 0.025150324319968154,
+            "peak": 0.09276219457387924,
+            "samples": 4408
+          }
+        },
+        "inside": {
+          "master": {
+            "rms": 0.008580839325022238,
+            "peak": 0.15433013439178467,
+            "samples": 8730
+          },
+          "musicAfterReturns": {
+            "rms": 0,
+            "peak": 0,
+            "samples": 8730
+          },
+          "worldDryWet": {
+            "rms": 0,
+            "peak": 0,
+            "samples": 8730
+          },
+          "musicWetReturn": {
+            "rms": 0,
+            "peak": 0,
+            "samples": 8730
+          }
+        },
+        "post": {
+          "master": {
+            "rms": 0.16845383833612249,
+            "peak": 0.4964880347251892,
+            "samples": 4408
+          },
+          "musicAfterReturns": {
+            "rms": 0.160334935307618,
+            "peak": 0.4592435657978058,
+            "samples": 4408
+          },
+          "worldDryWet": {
+            "rms": 0,
+            "peak": 0,
+            "samples": 4408
+          },
+          "musicWetReturn": {
+            "rms": 0.004286164594624364,
+            "peak": 0.020099129527807236,
+            "samples": 4408
+          }
+        }
+      },
+      "startSeconds": 27.076009070294784,
+      "seconds": 15.138004535147392,
+      "realizedBpm": 150,
+      "pcmRmsDbFS": -20.21175301630317,
+      "peakDbFS": -2.3156472808961324,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -2.3156472808961324,
+      "integratedLUFS": -16.4,
+      "highBandRmsDbFS": -35.073406962564405,
+      "excerptSha256": "1a7bab5a7bfd99d85455072bc7d536dc5785d35ef72df8e630cf94f618772f67"
+    },
+    {
+      "id": "sanctum",
+      "title": "圣山休整",
+      "zone": "SANCTUM",
+      "bpm": 84,
+      "mode": "D Minor 9",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "SANCTUM",
+      "ir": {
+        "seconds": 1.91,
+        "wet": 0.34,
+        "tone": 0.39,
+        "shimmer": 0.11,
+        "spread": 2.39
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.005755511129194698,
+          "peak": 0.05089402198791504,
+          "samples": 168460
+        },
+        "musicAfterReturns": {
+          "rms": 0.005185355763839128,
+          "peak": 0.04707617312669754,
+          "samples": 168460
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 168460
+        },
+        "musicWetReturn": {
+          "rms": 0.004614518765255006,
+          "peak": 0.04139656201004982,
+          "samples": 168460
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.025278147414606576,
+          "peak": 0.1822195053100586,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.0233818851982039,
+          "peak": 0.16855014860630035,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.009851139498323705,
+          "peak": 0.06731964647769928,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 42.214013605442176,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 84,
+      "pcmRmsDbFS": -31.945102430431813,
+      "peakDbFS": -14.788102734403425,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -14.76346910783288,
+      "integratedLUFS": -27.8,
+      "highBandRmsDbFS": -65.25308668438994,
+      "excerptSha256": "994b248adafa033132da186c46c30962aaad3ab99a3f12ba83f5329140417712"
+    },
+    {
+      "id": "title_astral",
+      "title": "星盘初转",
+      "zone": "MENU",
+      "bpm": 82,
+      "mode": "D Lydian",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "TIGHT_TUNNEL",
+      "ir": {
+        "seconds": 0.55,
+        "wet": 0.14,
+        "tone": 0.34,
+        "shimmer": 0,
+        "spread": 0.8
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.002086318200023782,
+          "peak": 0.01546013355255127,
+          "samples": 48508
+        },
+        "musicAfterReturns": {
+          "rms": 0.0017697391468655867,
+          "peak": 0.010553187690675259,
+          "samples": 48508
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 48508
+        },
+        "musicWetReturn": {
+          "rms": 0.00031586166357374507,
+          "peak": 0.002189700026065111,
+          "samples": 48508
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02620700803901958,
+          "peak": 0.4538295865058899,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.024241066529097743,
+          "peak": 0.41978517174720764,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.0037524076123897606,
+          "peak": 0.054058339446783066,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 55.75201814058957,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 82,
+      "pcmRmsDbFS": -31.63165843592459,
+      "peakDbFS": -6.862143891481023,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -6.862143891481023,
+      "integratedLUFS": -27.8,
+      "highBandRmsDbFS": -58.771042588493565,
+      "excerptSha256": "8004a26eba1fb3830398c52efa286f430ea21fdafccb3a54680a8dda837b485e"
+    },
+    {
+      "id": "lab_alembic",
+      "title": "蒸馏器的钟摆",
+      "zone": "LAB",
+      "bpm": 96,
+      "mode": "C Dorian",
+      "meter": "5/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "TIGHT_TUNNEL",
+      "ir": {
+        "seconds": 0.55,
+        "wet": 0.14,
+        "tone": 0.34,
+        "shimmer": 0,
+        "spread": 0.8
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.0119477264128943,
+          "peak": 0.02681910991668701,
+          "samples": 48508
+        },
+        "musicAfterReturns": {
+          "rms": 0.01102140220390201,
+          "peak": 0.024807214736938477,
+          "samples": 48508
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 48508
+        },
+        "musicWetReturn": {
+          "rms": 0.0018110291370066573,
+          "peak": 0.00543633010238409,
+          "samples": 48508
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.024360296845339184,
+          "peak": 0.2416524887084961,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02253288798060303,
+          "peak": 0.22352465987205505,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.003767856881352213,
+          "peak": 0.03153453394770622,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 69.29002267573696,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 96,
+      "pcmRmsDbFS": -32.26635575148491,
+      "peakDbFS": -12.336174556597499,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -12.336174556597499,
+      "integratedLUFS": -28.4,
+      "highBandRmsDbFS": -64.79909287806936,
+      "excerptSha256": "0d92fabcc7eceece938e7caa42ef6c7ee2a2f0d0e0788f224acdb7d9b2050e13"
+    },
+    {
+      "id": "puzzle_prism",
+      "title": "棱镜的第三种解",
+      "zone": "PUZZLE",
+      "bpm": 88,
+      "mode": "E major",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "TIGHT_TUNNEL",
+      "ir": {
+        "seconds": 0.55,
+        "wet": 0.14,
+        "tone": 0.34,
+        "shimmer": 0,
+        "spread": 0.8
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.0002715796401018152,
+          "peak": 0.0026466846466064453,
+          "samples": 48508
+        },
+        "musicAfterReturns": {
+          "rms": 0.00022600042504490703,
+          "peak": 0.002179126488044858,
+          "samples": 48508
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 48508
+        },
+        "musicWetReturn": {
+          "rms": 0.0002235201488636637,
+          "peak": 0.002225615084171295,
+          "samples": 48508
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02865732593576549,
+          "peak": 0.4182569980621338,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.026507571714095637,
+          "peak": 0.3868810534477234,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.004602232323103505,
+          "peak": 0.052868735045194626,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 82.82802721088436,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 88,
+      "pcmRmsDbFS": -30.855294010524894,
+      "peakDbFS": -7.571135678233379,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.566902189311994,
+      "integratedLUFS": -26.6,
+      "highBandRmsDbFS": -56.510633953841364,
+      "excerptSha256": "2b4fc1367acfc556be3d27367eeac1c10059e4d3d5873e1ce7977543141ebe5d"
+    },
+    {
+      "id": "flooded_aqueduct",
+      "title": "闸门以下",
+      "zone": "FLOODED",
+      "bpm": 76,
+      "mode": "G Dorian",
+      "meter": "6/8",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FLOODED",
+      "ir": {
+        "seconds": 0.9,
+        "wet": 0.23,
+        "tone": 0.2,
+        "shimmer": 0,
+        "spread": 1.23
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.01381756942606728,
+          "peak": 0.0405958890914917,
+          "samples": 79378
+        },
+        "musicAfterReturns": {
+          "rms": 0.012684358164165205,
+          "peak": 0.03755057603120804,
+          "samples": 79378
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 79378
+        },
+        "musicWetReturn": {
+          "rms": 0.0026391580253196153,
+          "peak": 0.009550072252750397,
+          "samples": 79378
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02997160494648354,
+          "peak": 0.3848980665206909,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02772325893893182,
+          "peak": 0.3560245931148529,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.009411272861097527,
+          "peak": 0.1070060282945633,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 96.36603174603175,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 76,
+      "pcmRmsDbFS": -30.465807283099267,
+      "peakDbFS": -8.293085410298561,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -8.293085410298561,
+      "integratedLUFS": -27.1,
+      "highBandRmsDbFS": -58.31289140960557,
+      "excerptSha256": "add1e95c73e99efb265ade17eb5e24d611fbff29ea0a4e5b595347ba1bdf5291"
+    },
+    {
+      "id": "corrosive_spores",
+      "title": "孢子潜行",
+      "zone": "CORROSIVE",
+      "bpm": 71,
+      "mode": "B Phrygian",
+      "meter": "5/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "CORROSIVE",
+      "ir": {
+        "seconds": 0.7,
+        "wet": 0.18,
+        "tone": 0.43,
+        "shimmer": 0,
+        "spread": 0.96
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.00043357001648738344,
+          "peak": 0.003004789352416992,
+          "samples": 61738
+        },
+        "musicAfterReturns": {
+          "rms": 0.0003686870559890719,
+          "peak": 0.002758183516561985,
+          "samples": 61738
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 61738
+        },
+        "musicWetReturn": {
+          "rms": 0.000319042848218999,
+          "peak": 0.0019553368911147118,
+          "samples": 61738
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.024924005609197514,
+          "peak": 0.424835205078125,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.023054309612786886,
+          "peak": 0.3929658532142639,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.0041037795869517885,
+          "peak": 0.046332597732543945,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 109.90403628117915,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 71,
+      "pcmRmsDbFS": -32.06765046787212,
+      "peakDbFS": -7.435590029791147,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.4245908882379705,
+      "integratedLUFS": -28.1,
+      "highBandRmsDbFS": -61.109465282125484,
+      "excerptSha256": "450a7a5e682b45375718108c0fc207cb1792eca6e97cd86a4d24604d10bf88d4"
+    },
+    {
+      "id": "foundry_gilded",
+      "title": "炉前镀金",
+      "zone": "FOUNDRY",
+      "bpm": 106,
+      "mode": "A harmonic minor",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FOUNDRY",
+      "ir": {
+        "seconds": 0.87,
+        "wet": 0.21,
+        "tone": 0.49,
+        "shimmer": 0.01,
+        "spread": 1.39
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.012286734939913085,
+          "peak": 0.08738553524017334,
+          "samples": 76732
+        },
+        "musicAfterReturns": {
+          "rms": 0.010832478125772921,
+          "peak": 0.06030451878905296,
+          "samples": 76732
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 76732
+        },
+        "musicWetReturn": {
+          "rms": 0.005027584831284182,
+          "peak": 0.04284298047423363,
+          "samples": 76732
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 1.4519175947431902e-10,
+          "peak": 6.451817413655192e-10,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 1.4519175947431902e-10,
+          "peak": 6.451817413655192e-10,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02933213445445904,
+          "peak": 0.4196888208389282,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.027131758896944115,
+          "peak": 0.38820546865463257,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.005635159155938666,
+          "peak": 0.0668870359659195,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 123.44204081632654,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 106,
+      "pcmRmsDbFS": -30.653133932820815,
+      "peakDbFS": -7.5414519768674895,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.468394814776662,
+      "integratedLUFS": -26.9,
+      "highBandRmsDbFS": -56.72064262891951,
+      "excerptSha256": "ee500d65c378eb3648ad3d37c4f5fe6f12d21c5f9411f810ba8c3d8ce683e026"
+    },
+    {
+      "id": "crystal_cathedral",
+      "title": "紫晶有穹",
+      "zone": "CRYSTAL_HALL",
+      "bpm": 68,
+      "mode": "Ab Lydian",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "CRYSTAL_HALL",
+      "ir": {
+        "seconds": 1.73,
+        "wet": 0.33,
+        "tone": 0.57,
+        "shimmer": 0.18,
+        "spread": 2.12
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.02370937867399625,
+          "peak": 0.2138441801071167,
+          "samples": 152584
+        },
+        "musicAfterReturns": {
+          "rms": 0.02142577735275151,
+          "peak": 0.16589626669883728,
+          "samples": 152584
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 152584
+        },
+        "musicWetReturn": {
+          "rms": 0.009542776290859289,
+          "peak": 0.09070779383182526,
+          "samples": 152584
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.028541197299125434,
+          "peak": 0.4362465739250183,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02640015455731108,
+          "peak": 0.4035211503505707,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.008195717325402781,
+          "peak": 0.09070779383182526,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 136.98004535147393,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 68,
+      "pcmRmsDbFS": -30.890563519266088,
+      "peakDbFS": -7.205359415270831,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.205359415270831,
+      "integratedLUFS": -27.8,
+      "highBandRmsDbFS": -56.590841268739396,
+      "excerptSha256": "bfa96a6aed3f088cf2fa95d328676033316216b13d8c0462336729c84c6ff950"
+    },
+    {
+      "id": "landmark_mines",
+      "title": "斜塔上的空矿斗",
+      "zone": "MINES",
+      "bpm": 91,
+      "mode": "D minor",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.026433591238269754,
+          "peak": 0.14750182628631592,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.023120398193948347,
+          "peak": 0.12306275963783264,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.007188872961296881,
+          "peak": 0.055592119693756104,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.03341903174542521,
+          "peak": 0.4518108367919922,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.030912073984904965,
+          "peak": 0.4179179072380066,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.00605014532949498,
+          "peak": 0.060517095029354095,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 150.51804988662133,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 91,
+      "pcmRmsDbFS": -29.52013001708241,
+      "peakDbFS": -6.900867132654785,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -6.67688503575334,
+      "integratedLUFS": -26.2,
+      "highBandRmsDbFS": -56.96184248410107,
+      "excerptSha256": "aee35aa793278139a31a08d0e158c79fcd27af067f25156ce544f7cf20c9dd27"
+    },
+    {
+      "id": "landmark_flooded",
+      "title": "倾轮之歌",
+      "zone": "FLOODED",
+      "bpm": 84,
+      "mode": "Bb major",
+      "meter": "6/8",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FLOODED",
+      "ir": {
+        "seconds": 0.9,
+        "wet": 0.23,
+        "tone": 0.2,
+        "shimmer": 0,
+        "spread": 1.23
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.0027087214663100243,
+          "peak": 0.03187286853790283,
+          "samples": 79378
+        },
+        "musicAfterReturns": {
+          "rms": 0.002359619594357261,
+          "peak": 0.02948187291622162,
+          "samples": 79378
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 79378
+        },
+        "musicWetReturn": {
+          "rms": 0.001559432443818323,
+          "peak": 0.012333872728049755,
+          "samples": 79378
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.03265234770486388,
+          "peak": 0.429085910320282,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.030202903444712714,
+          "peak": 0.39689764380455017,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.010560438308799736,
+          "peak": 0.11581053584814072,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 164.05605442176872,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 84,
+      "pcmRmsDbFS": -29.72171902388146,
+      "peakDbFS": -7.349114918883577,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.347939805599749,
+      "integratedLUFS": -26,
+      "highBandRmsDbFS": -58.62708134185468,
+      "excerptSha256": "8b2f327139e3d9d01e19abd0baf98e684c6b753cd72fd029e42dd247698fcc2d"
+    },
+    {
+      "id": "landmark_corrosive",
+      "title": "破釜的呼吸",
+      "zone": "CORROSIVE",
+      "bpm": 80,
+      "mode": "F Phrygian",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "CORROSIVE",
+      "ir": {
+        "seconds": 0.7,
+        "wet": 0.18,
+        "tone": 0.43,
+        "shimmer": 0,
+        "spread": 0.96
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.008072372180865704,
+          "peak": 0.04967308044433594,
+          "samples": 61738
+        },
+        "musicAfterReturns": {
+          "rms": 0.007329511096961194,
+          "peak": 0.04594683274626732,
+          "samples": 61738
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 61738
+        },
+        "musicWetReturn": {
+          "rms": 0.0017485442300938273,
+          "peak": 0.011995123699307442,
+          "samples": 61738
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 7.236022492534461e-8,
+          "peak": 2.384185791015625e-7,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 6.067602929781109e-8,
+          "peak": 2.0203540884722315e-7,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 6.20072036830503e-9,
+          "peak": 2.2621675199729907e-8,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.025388918247563865,
+          "peak": 0.3650933504104614,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.023484346485830896,
+          "peak": 0.3377055525779724,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.0041013207738702755,
+          "peak": 0.04637403413653374,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 177.59405895691611,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 80,
+      "pcmRmsDbFS": -31.90712333097035,
+      "peakDbFS": -8.751921539106926,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -8.749807488988168,
+      "integratedLUFS": -28.3,
+      "highBandRmsDbFS": -59.50233375551604,
+      "excerptSha256": "758394f99775db1fcb1f0eb95536c73048d0090a4dd187f25278ed6c413126c3"
+    },
+    {
+      "id": "lore_plaque",
+      "title": "铜铭余字",
+      "zone": "LORE",
+      "bpm": 60,
+      "mode": "F major",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.006966340453871096,
+          "peak": 0.03159302473068237,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.006280315322815722,
+          "peak": 0.027250463142991066,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.0024591599373006384,
+          "peak": 0.012645025737583637,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02490340419516432,
+          "peak": 0.4109792113304138,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02303525365058305,
+          "peak": 0.380149245262146,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.004810780492211576,
+          "peak": 0.07343675196170807,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 191.1320634920635,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 60,
+      "pcmRmsDbFS": -32.074832925061024,
+      "peakDbFS": -7.723602912007892,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.7115720890096195,
+      "integratedLUFS": -28.2,
+      "highBandRmsDbFS": -59.878724374286406,
+      "excerptSha256": "0d2637291582c51eed21ec679adf95ecef4efc64967473b770ba4d1214a207c1"
+    },
+    {
+      "id": "abyss_whisper",
+      "title": "第五层没有回声",
+      "zone": "ABYSS",
+      "bpm": 57,
+      "mode": "C# minor",
+      "meter": "5/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.010742287031303721,
+          "peak": 0.026979684829711914,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.00995003253249491,
+          "peak": 0.024955783039331436,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.0022036191774615467,
+          "peak": 0.006181078497320414,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.02143893242663803,
+          "peak": 0.34339725971221924,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.01983067225624913,
+          "peak": 0.31763705611228943,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.0033217520357177116,
+          "peak": 0.05524969846010208,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 204.6700680272109,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 57,
+      "pcmRmsDbFS": -33.375944165795495,
+      "peakDbFS": -9.284063496059439,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -9.259862686278167,
+      "integratedLUFS": -30.4,
+      "highBandRmsDbFS": -61.78913856716797,
+      "excerptSha256": "07bc02696beb35aed3bce7b3f8a0245817090e270a5459b1ec7e0510250a31a7"
+    },
+    {
+      "id": "landmark_foundry",
+      "title": "炉心悬钟",
+      "zone": "FOUNDRY",
+      "bpm": 108,
+      "mode": "C Mixolydian",
+      "meter": "5/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FOUNDRY",
+      "ir": {
+        "seconds": 0.87,
+        "wet": 0.21,
+        "tone": 0.49,
+        "shimmer": 0.01,
+        "spread": 1.39
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.0036466098133146794,
+          "peak": 0.03377950191497803,
+          "samples": 76732
+        },
+        "musicAfterReturns": {
+          "rms": 0.0031993636007058234,
+          "peak": 0.031245524063706398,
+          "samples": 76732
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 76732
+        },
+        "musicWetReturn": {
+          "rms": 0.0014882715226705668,
+          "peak": 0.013917071744799614,
+          "samples": 76732
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.030875372416319453,
+          "peak": 0.4864966869354248,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.028559229498675103,
+          "peak": 0.45000171661376953,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.00622272412708956,
+          "peak": 0.07249578088521957,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 218.2080725623583,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 108,
+      "pcmRmsDbFS": -30.207763179798146,
+      "peakDbFS": -6.258402259014845,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -6.253302084426227,
+      "integratedLUFS": -26.4,
+      "highBandRmsDbFS": -58.92276140959777,
+      "excerptSha256": "3d8e2d9a809d8bf7738ffaefb8c9acb65f5538140486e05144bd0662792831dd"
+    },
+    {
+      "id": "landmark_frozen",
+      "title": "断桥下的白鲸",
+      "zone": "FROZEN_VAULT",
+      "bpm": 68,
+      "mode": "B Aeolian",
+      "meter": "6/8",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "FROZEN_VAULT",
+      "ir": {
+        "seconds": 1.28,
+        "wet": 0.27,
+        "tone": 0.5,
+        "shimmer": 0.13,
+        "spread": 1.68
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.025603206478755358,
+          "peak": 0.18989092111587524,
+          "samples": 112894
+        },
+        "musicAfterReturns": {
+          "rms": 0.02343924056616415,
+          "peak": 0.1756460964679718,
+          "samples": 112894
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 112894
+        },
+        "musicWetReturn": {
+          "rms": 0.007588363980816149,
+          "peak": 0.04814819246530533,
+          "samples": 112894
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.0299276417327086,
+          "peak": 0.40270519256591797,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02768259360236531,
+          "peak": 0.3724958896636963,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.00722187296679736,
+          "peak": 0.07830434292554855,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 231.7460770975057,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 68,
+      "pcmRmsDbFS": -30.478557349676784,
+      "peakDbFS": -7.900255409431396,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.898317577733227,
+      "integratedLUFS": -27.4,
+      "highBandRmsDbFS": -57.59799759680582,
+      "excerptSha256": "09155f23cf863d09be8ac53ea3709b49eecb6224dda9136377e3d8939bd230b1"
+    },
+    {
+      "id": "landmark_crystal",
+      "title": "七棱镜的螺旋阶",
+      "zone": "CRYSTAL_HALL",
+      "bpm": 93,
+      "mode": "Eb Lydian",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "CRYSTAL_HALL",
+      "ir": {
+        "seconds": 1.73,
+        "wet": 0.33,
+        "tone": 0.57,
+        "shimmer": 0.18,
+        "spread": 2.12
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.01370880363333304,
+          "peak": 0.06297588348388672,
+          "samples": 152584
+        },
+        "musicAfterReturns": {
+          "rms": 0.012610759543759275,
+          "peak": 0.058251719921827316,
+          "samples": 152584
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 152584
+        },
+        "musicWetReturn": {
+          "rms": 0.0052201262364495425,
+          "peak": 0.04227331280708313,
+          "samples": 152584
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.03419867562276126,
+          "peak": 0.4453237056732178,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.03163323215714923,
+          "peak": 0.4119173586368561,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.010621169445675944,
+          "peak": 0.08559630066156387,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 245.28408163265308,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 93,
+      "pcmRmsDbFS": -29.31982151625916,
+      "peakDbFS": -7.0264837138568845,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.023709686862661,
+      "integratedLUFS": -25.7,
+      "highBandRmsDbFS": -51.57286455254184,
+      "excerptSha256": "fce0d7768a2e7ddc2c95f251af4828c8d46c31be48235a75621ca2e17dc209ab"
+    },
+    {
+      "id": "void_fragments",
+      "title": "散失在第七层的名字",
+      "zone": "VOID",
+      "bpm": 63,
+      "mode": "F Phrygian",
+      "meter": "5/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.004469550064580713,
+          "peak": 0.02451348304748535,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.0039962051751363786,
+          "peak": 0.02267455868422985,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.0007799187300816473,
+          "peak": 0.005341504234820604,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.022003326350354277,
+          "peak": 0.40467947721481323,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.020352727649657735,
+          "peak": 0.3743220865726471,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.003976510395713162,
+          "peak": 0.06148152053356171,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 258.8220861678005,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 63,
+      "pcmRmsDbFS": -33.15024047022011,
+      "peakDbFS": -7.857776394420204,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.853932852563139,
+      "integratedLUFS": -29.2,
+      "highBandRmsDbFS": -60.44155812057082,
+      "excerptSha256": "ebaf715decc494751367e5fc18b4b0d5273237ba055652efffd710c9b7bcf71f"
+    },
+    {
+      "id": "eternal_night",
+      "title": "灯芯将尽",
+      "zone": "NIGHT",
+      "bpm": 57,
+      "mode": "G Dorian",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.0005988601360281792,
+          "peak": 0.0051940083503723145,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.0005097013132223342,
+          "peak": 0.004663210362195969,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.0005084516310991837,
+          "peak": 0.004629939794540405,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.022010481923124877,
+          "peak": 0.39641714096069336,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.02035934648269003,
+          "peak": 0.3666795790195465,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.004198044533769881,
+          "peak": 0.06683465838432312,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 272.36009070294784,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 57,
+      "pcmRmsDbFS": -33.14741624217132,
+      "peakDbFS": -8.03695150029941,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -8.035893707613338,
+      "integratedLUFS": -29.1,
+      "highBandRmsDbFS": -60.17766401392224,
+      "excerptSha256": "333341731e5d9fefde1110e4e4831a94f3e0ed49b5228c8943490aec37b90d7a"
+    },
+    {
+      "id": "skirmish_elite",
+      "title": "卫队的铜面具",
+      "zone": "ELITE",
+      "bpm": 148,
+      "mode": "A harmonic minor",
+      "meter": "6/8",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.01580697172282577,
+          "peak": 0.11927962303161621,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.013847818692544134,
+          "peak": 0.10922453552484512,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.005464192814377686,
+          "peak": 0.05697126314043999,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.04130485262930101,
+          "peak": 0.4898092746734619,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.03820633322002512,
+          "peak": 0.45306578278541565,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.008226646271303376,
+          "peak": 0.07616676390171051,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 285.8980952380952,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 148,
+      "pcmRmsDbFS": -27.679985734479793,
+      "peakDbFS": -6.199459912957385,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -6.199459912957385,
+      "integratedLUFS": -23.6,
+      "highBandRmsDbFS": -51.617369909121805,
+      "excerptSha256": "1e66dac9ea01a63f2402c6e6ed2d622d3191b01089286bb65011c1af78ecee4e"
+    },
+    {
+      "id": "boss_omen",
+      "title": "炉壳里的第二颗心",
+      "zone": "BOSS",
+      "bpm": 134,
+      "mode": "E Phrygian Dominant",
+      "meter": "4/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "CATHEDRAL_HALL",
+      "ir": {
+        "seconds": 1.65,
+        "wet": 0.36,
+        "tone": 0.29,
+        "shimmer": 0.04,
+        "spread": 2.3
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.007829656751564518,
+          "peak": 0.04931318759918213,
+          "samples": 145528
+        },
+        "musicAfterReturns": {
+          "rms": 0.007178217581206056,
+          "peak": 0.045613933354616165,
+          "samples": 145528
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 145528
+        },
+        "musicWetReturn": {
+          "rms": 0.005454932683359883,
+          "peak": 0.03697428107261658,
+          "samples": 145528
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 9.986479720287438e-12,
+          "peak": 3.7790475609922325e-11,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 9.986479720287438e-12,
+          "peak": 3.7790475609922325e-11,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.03153553507481273,
+          "peak": 0.4372676610946655,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.029169869471235663,
+          "peak": 0.40446561574935913,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.012519804557235016,
+          "peak": 0.11942385137081146,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 299.4360997732426,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 134,
+      "pcmRmsDbFS": -30.02400318984023,
+      "peakDbFS": -7.185052809721735,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -7.1812743441524205,
+      "integratedLUFS": -26.6,
+      "highBandRmsDbFS": -56.67233448507155,
+      "excerptSha256": "78ff674fdc0a0f9fcfe44e0916d730ceb2d80363fd99d56800fca333e802e9ca"
+    },
+    {
+      "id": "epitaph_elegy",
+      "title": "留给下一盏灯",
+      "zone": "DEATH",
+      "bpm": 58,
+      "mode": "Db major / borrowed iv",
+      "meter": "3/4",
+      "stressCycles": 0,
+      "frames": 597026,
+      "space": "MINES",
+      "ir": {
+        "seconds": 0.57,
+        "wet": 0.16,
+        "tone": 0.27,
+        "shimmer": 0,
+        "spread": 0.86
+      },
+      "startTime": 0.1306122448979592,
+      "voiceSeconds": 8,
+      "releaseSeconds": 3.5,
+      "tailSeconds": 1.91,
+      "release": {
+        "master": {
+          "rms": 0.011704587277872483,
+          "peak": 0.029187500476837158,
+          "samples": 50272
+        },
+        "musicAfterReturns": {
+          "rms": 0.010775560362976213,
+          "peak": 0.026997987180948257,
+          "samples": 50272
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 50272
+        },
+        "musicWetReturn": {
+          "rms": 0.002921973873439005,
+          "peak": 0.006520833820104599,
+          "samples": 50272
+        }
+      },
+      "endWindow": {
+        "master": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8818
+        }
+      },
+      "full": {
+        "master": {
+          "rms": 0.020917649914550817,
+          "peak": 0.2318054437637329,
+          "samples": 1194050
+        },
+        "musicAfterReturns": {
+          "rms": 0.01934849417122243,
+          "peak": 0.21441638469696045,
+          "samples": 1194050
+        },
+        "worldDryWet": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 1194050
+        },
+        "musicWetReturn": {
+          "rms": 0.00369168605802127,
+          "peak": 0.03222440555691719,
+          "samples": 1194050
+        }
+      },
+      "breath": null,
+      "startSeconds": 312.97410430838994,
+      "seconds": 13.538004535147392,
+      "realizedBpm": 58,
+      "pcmRmsDbFS": -33.5897494700873,
+      "peakDbFS": -12.697527383946372,
+      "clippedSamples": 0,
+      "samplePeak4xDbTP": -12.681908040757413,
+      "integratedLUFS": -29.5,
+      "highBandRmsDbFS": -66.70158378805044,
+      "excerptSha256": "78712dd905e697ce63412f12f794b591a7861da7923ba9efd1c9e72fb7954cbc"
+    }
+  ],
+  "stress": {
+    "id": "boss_crucible",
+    "title": "炼金聚合炉心",
+    "zone": "BOSS",
+    "bpm": 134,
+    "mode": "E Phrygian Dominant",
+    "meter": "4/4",
+    "stress": true,
+    "stressCycles": 18,
+    "frames": 667586,
+    "space": "CATHEDRAL_HALL",
+    "ir": {
+      "seconds": 1.65,
+      "wet": 0.36,
+      "tone": 0.29,
+      "shimmer": 0.04,
+      "spread": 2.3
+    },
+    "startTime": 0.1306122448979592,
+    "voiceSeconds": 9.6,
+    "releaseSeconds": 3.5,
+    "tailSeconds": 1.91,
+    "release": {
+      "master": {
+        "rms": 0.05838621753283464,
+        "peak": 0.5190902352333069,
+        "samples": 145528
+      },
+      "musicAfterReturns": {
+        "rms": 0.020103596086367522,
+        "peak": 0.2468230426311493,
+        "samples": 145528
+      },
+      "worldDryWet": {
+        "rms": 0.04848023218445388,
+        "peak": 0.3866063356399536,
+        "samples": 145528
+      },
+      "musicWetReturn": {
+        "rms": 0.014983729003398753,
+        "peak": 0.12545713782310486,
+        "samples": 145528
+      }
+    },
+    "endWindow": {
+      "master": {
+        "rms": 0,
+        "peak": 0,
+        "samples": 8818
+      },
+      "musicAfterReturns": {
+        "rms": 5.070833484628891e-12,
+        "peak": 1.4542062866385042e-11,
+        "samples": 8818
+      },
+      "worldDryWet": {
+        "rms": 0,
+        "peak": 0,
+        "samples": 8818
+      },
+      "musicWetReturn": {
+        "rms": 5.070833484628891e-12,
+        "peak": 1.4542062866385042e-11,
+        "samples": 8818
+      }
+    },
+    "full": {
+      "master": {
+        "rms": 0.18641175321651682,
+        "peak": 0.8298528790473938,
+        "samples": 1335170
+      },
+      "musicAfterReturns": {
+        "rms": 0.1266666061578869,
+        "peak": 1.0253673791885376,
+        "samples": 1335170
+      },
+      "worldDryWet": {
+        "rms": 0.12632786846278343,
+        "peak": 1.1391432285308838,
+        "samples": 1335170
+      },
+      "musicWetReturn": {
+        "rms": 0.054630808879086515,
+        "peak": 0.4356660842895508,
+        "samples": 1335170
+      }
+    },
+    "breath": {
+      "start": 3.3849455782312923,
+      "end": 3.4889455782312924,
+      "worldOnset": 3.3291609977324264,
+      "programmedMs": 104.00000000000009,
+      "exactZeroFrames": 4454,
+      "zeroMs": 100.99773242630386,
+      "pre": {
+        "master": {
+          "rms": 0.1990866022584053,
+          "peak": 0.7161048650741577,
+          "samples": 4408
+        },
+        "musicAfterReturns": {
+          "rms": 0.15002519086280536,
+          "peak": 0.5296452045440674,
+          "samples": 4408
+        },
+        "worldDryWet": {
+          "rms": 0.08707961332819626,
+          "peak": 0.31572309136390686,
+          "samples": 4408
+        },
+        "musicWetReturn": {
+          "rms": 0.05588337586458841,
+          "peak": 0.20603980123996735,
+          "samples": 4408
+        }
+      },
+      "inside": {
+        "master": {
+          "rms": 0.256496619733218,
+          "peak": 0.8298528790473938,
+          "samples": 8730
+        },
+        "musicAfterReturns": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8730
+        },
+        "worldDryWet": {
+          "rms": 0.2784839268180687,
+          "peak": 1.1391432285308838,
+          "samples": 8730
+        },
+        "musicWetReturn": {
+          "rms": 0,
+          "peak": 0,
+          "samples": 8730
+        }
+      },
+      "post": {
+        "master": {
+          "rms": 0.35590580461965904,
+          "peak": 0.8100554347038269,
+          "samples": 4408
+        },
+        "musicAfterReturns": {
+          "rms": 0.15921701219476644,
+          "peak": 0.45609620213508606,
+          "samples": 4408
+        },
+        "worldDryWet": {
+          "rms": 0.24680115884733927,
+          "peak": 0.5497887134552002,
+          "samples": 4408
+        },
+        "musicWetReturn": {
+          "rms": 0.0050693668112810055,
+          "peak": 0.024689598008990288,
+          "samples": 4408
+        }
+      }
+    },
+    "startSeconds": null,
+    "seconds": 15.138004535147392,
+    "realizedBpm": 150,
+    "pcmRmsDbFS": -14.590540684559624,
+    "peakDbFS": -1.6199778990154126,
+    "clippedSamples": 0,
+    "samplePeak4xDbTP": -0.567576306992668,
+    "integratedLUFS": -11.5,
+    "highBandRmsDbFS": -27.312077596135325,
+    "excerptSha256": "3784f509c3a3d1a59a70b8a162cb46259d5c9281c2804dbe13392398a522840d"
+  }
+}
