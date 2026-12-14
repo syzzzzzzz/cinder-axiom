@@ -1,4 +1,4 @@
-import { BASE_RIG, isRig, readyRig, rigWand, type Rig } from './ModularWeapons';
+import { BASE_RIG, isRig, readyRig, rigStats, rigWand, type Rig } from './ModularWeapons';
 import { AMPS, startPair, type Amp, type START_KITS } from './WandChains';
 import { MODIFIERS, PROJECTILES, ROLE_MODS, wand, defaults, type WandSlot } from './WandCatalog';
 import { isElement } from './ElementSpellStats';
@@ -42,6 +42,20 @@ export abstract class WandFrames {
       const ready = this.slots.findIndex(s => s.rig && readyRig(s.rig));
       if (ready >= 0) this.selected = ready;
     }
+    return true;
+  }
+
+  /** Tactical swaps retain the physical slot identity, cadence, capacitor and thermal state. */
+  hotSwapPayload(i: number, rig: Rig) {
+    const w = this.slots[i], current = w?.rig;
+    if (!Number.isInteger(i) || !current || w.aliquot || !isRig(rig) || !readyRig(rig) ||
+        current.CHASSIS !== rig.CHASSIS || current.FIELD_MOD !== rig.FIELD_MOD || current.COUPLER !== rig.COUPLER ||
+        current.PAYLOAD === rig.PAYLOAD) return false;
+    const next = Object.freeze({ ...rig });
+    const stats = rigStats(next);
+    // Projectiles already in flight retain their own immutable rig record.
+    w.rig = next;
+    w.name = stats.name;
     return true;
   }
 

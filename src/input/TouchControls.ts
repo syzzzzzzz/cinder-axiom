@@ -1,3 +1,4 @@
+import { CombatChord } from './CombatChord';
 import { readyRig } from '../gameplay/ModularWeapons';
 import { mobileDungeonAction, nearbyMobileMedium, type FieldAction } from './MobileDungeonAction';
 import { markTouchGlyph } from '../ui/TouchGlyphs';
@@ -15,7 +16,7 @@ import { DUNGEON_CAST_DRAG_PX, DUNGEON_CAST_HOLD_MS, TouchState, type Role } fro
 import { bindMobileDismiss, closeLabFactors } from '../ui/MobileDismiss';
 
 const wandKeys = ['wand1', 'wand2', 'wand3', 'wand4'] as const;
-const heldKeys: readonly Role[] = ['stick', 'cast', 'jump', 'flask'];
+const heldKeys: readonly Role[] = ['stick', 'cast', 'jump', 'flask', 'dash', 'kick', 'interact'];
 type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu' | 'resumeGame' | 'stopInput'>;
 export function mountTouchControls(s: GameSession, hud: GameHud, actions: Actions, canvas: HTMLCanvasElement,
   resize: (w: number, h: number) => void) {
@@ -56,6 +57,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     for (const id of wandKeys) delete keys[id].dataset.label;
   });
   const layout = mountTouchLayout(root), state = new TouchState(), flask = touchFlask(s);
+  const combat = new CombatChord();
   let erase = false, wasJump = false, wasCast = false, lastEnergy = -1, lastZoom = -1;
   let castTimer = 0, liveCast = false;
   let field: FieldAction | undefined, refill: { x: number; y: number } | undefined, sample = 0;
@@ -73,12 +75,16 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     // Dust, fluids and reachability are live; don't sweep a 45px square every rendered frame.
     if (sample++ % 8 === 0) refill = nearbyMobileMedium(s);
     field = mobileDungeonAction(s, refill);
-    const label = field?.label ?? (s.wizard.player.grounded ? '踢击' : '下砸');
+    const p = s.wizard.player, combo = p.rolling || (!p.grounded && state.down);
+    const label = combo ? p.rolling ? '扫踢' : '下砸' : field?.label ?? '踢击';
+    const combatKey = String(combo || !field);
+    if (keys.interact.dataset.combatAction !== combatKey) keys.interact.dataset.combatAction = combatKey;
     if (keys.interact.textContent !== label) {
       keys.interact.textContent = label;
       keys.interact.setAttribute('aria-label', label);
     }
-    keys.interact.dataset.field = field?.kind ?? '';
+    const kind = combo ? '' : field?.kind ?? '';
+    if (keys.interact.dataset.field !== kind) keys.interact.dataset.field = kind;
     if (!field) return hide(fieldHint, true);
     const r = canvas.getBoundingClientRect(), v = s.viewport;
     const x = r.left + (field.x - v.x) * r.width / v.width;
@@ -86,7 +92,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     hide(fieldHint, x < 165 || x > innerWidth - 150 || y < 96 || y > innerHeight - 52);
     if (!fieldHint.hidden) {
       fieldHint.style.left = x + 'px'; fieldHint.style.top = y + 'px';
-      if (fieldHint.textContent !== label) fieldHint.textContent = label;
+      if (fieldHint.textContent !== field.label) fieldHint.textContent = field.label;
     }
   }
   const data = (key: string, value: string) => { if (root.dataset[key] !== value) root.dataset[key] = value; };
@@ -106,6 +112,14 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   bindMobileDismiss(() => !s.qaOpen && layout.enabled(), () => hud.hub.setDrawer(false), () => setTools(false));
   const clearCanvas = mountCanvasGestures(canvas, s,
     () => !s.qaOpen && mode() === 'tools' && s.mode === 'SANDBOX' && !s.training, resize);
+  function stepCombat(now: number) {
+    if (!s.isDungeon() || s.pausedByMenu || s.qaOpen) return combat.clear();
+    const p = s.wizard.player;
+    const strike = combat.resolve(now, !p.grounded, state.down, p.rolling);
+    if (!strike) return;
+    if (state.axis) p.facing = Math.sign(state.axis);
+    DungeonCombat.handle(s.dungeon, strike);
+  }
   function sync() {
     const w = s.wizard, p = w.player;
     w.input.touchAxis = state.axis; w.input.dive = state.down;
@@ -146,7 +160,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     clearTimeout(castTimer); liveCast = false;
     if (wasCast) s.wizard.fireTap = false;
     s.wizard.input.thrustTap = false;
-    state.clear(); clearCanvas(); sync();
+    combat.clear(); state.clear(); clearCanvas(); sync();
     keys.stick.style.removeProperty('left'); keys.stick.style.removeProperty('top');
     keys.stick.style.setProperty('--dx', '0px'); keys.stick.style.setProperty('--dy', '0px');
   }
@@ -186,12 +200,14 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   }, true);
   function action(id: KeyId) {
     if (id === 'interact' && compact() && !hud.hub.drawerOpen) {
+      const p = s.wizard.player;
+      if (p.rolling || !p.grounded && state.down) return action('kick');
       const now = mobileDungeonAction(s, nearbyMobileMedium(s));
       if (field?.kind !== now?.kind || field?.label !== now?.label) return;
       if (now?.kind === 'bench') hud.openRigging();
       else if (now?.kind === 'fill') hud.rigging.scoop();
       else if (now && (now.label !== '阅读' || !s.lore.key('KeyE', false))) actions.enterPortal();
-      else if (!now) action(s.wizard.player.grounded ? 'kick' : 'dive');
+      else if (!now) action('kick');
       return;
     }
     if (id === 'interact' && nearInteraction(s) &&
@@ -208,8 +224,10 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (state.axis) s.wizard.player.facing = Math.sign(state.axis);
       if (id === 'dash') {
         if (s.isDungeon()) s.dungeon.triggerDash(); else s.wizard.player.triggerDash();
-      } else if (s.isDungeon()) DungeonCombat.handle(s.dungeon, id === 'kick' ? 'KeyF' : 'KeyX');
-      else if (id === 'dive') s.wizard.player.triggerDive(s.sim);
+      } else if (s.isDungeon()) {
+        if (id === 'kick') combat.pressKick(performance.now());
+        else DungeonCombat.handle(s.dungeon, 'KeyX');
+      } else if (id === 'dive') s.wizard.player.triggerDive(s.sim);
       else s.wizard.player.triggerKick(s.sim);
     }
     if (id === 'drawer') setTools(!document.body.classList.contains('touch-tools-open'));
@@ -236,11 +254,21 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if ((!btn || !root.contains(btn)) && !floating) return;
     const id = floating ? 'stick' : btn!.dataset.touchId as KeyId;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (id !== 'stick' && id !== 'jump' && id !== 'cast' && id !== 'flask') { action(id); return; }
+    if (!heldKeys.includes(id as Role)) { action(id); return; }
+    const role = id as Role;
+    if (role === 'dash' || role === 'kick' || role === 'interact') {
+      if (state.start(role, e.pointerId, e.clientX, e.clientY)) {
+        btn?.setPointerCapture(e.pointerId);
+        action(id);
+        stepCombat(performance.now());
+        if (id === 'dash' && compact() && s.wizard.player.rolling) keys.interact.dataset.combatAction = 'true';
+      }
+      return;
+    }
     const r = keys[id].getBoundingClientRect(), rel = root.getBoundingClientRect();
     const x = id === 'stick' && !config.floating ? r.left + r.width/2 : e.clientX;
     const y = id === 'stick' && !config.floating ? r.top + r.height/2 : e.clientY;
-    if (!state.start(id, e.pointerId, x, y)) return;
+    if (!state.start(role, e.pointerId, x, y)) return;
     (btn ?? canvas).setPointerCapture(e.pointerId);
     if (id === 'stick' && config.floating) {
       const sx = compact() ? Math.max(40, Math.min(innerWidth * .25 - 40, x-rel.left)) : x-rel.left;
@@ -262,6 +290,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (id === 'jump') s.wizard.input.thrustTap = true;
     move(e); sync();
   }
+  const movedCompact = () => root.dataset.compact === 'true';
   function move(e: PointerEvent) {
     const role = state.role(e.pointerId);
     if (!role) return;
@@ -273,6 +302,9 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       clearTimeout(castTimer); liveCast = s.wizard.fireTap = true;
     }
     if (role === 'stick') {
+      stepCombat(performance.now());
+      if (movedCompact()) keys.interact.dataset.combatAction = String(
+        !field || s.wizard.player.rolling || !s.wizard.player.grounded && state.down);
       const dx = e.clientX-f.x, dy = e.clientY-f.y, k = Math.min(1, config.radius/Math.max(1, Math.hypot(dx,dy)));
       keys.stick.style.setProperty('--dx', (dx*k*.65) + 'px'); keys.stick.style.setProperty('--dy', (dy*k*.65) + 'px');
     }
@@ -335,9 +367,11 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     }
     hide(keys.interact, !condensed && !nearInteraction(s)); hide(keys.flask, condensed || !s.isDungeon());
     hide(keys.inspect, condensed || m !== 'play');
-    hide(keys.codex, condensed); hide(keys.dive, condensed); hide(keys.kick, condensed);
+    hide(keys.codex, condensed); hide(keys.dive, s.isDungeon()); hide(keys.kick, condensed);
+    if (m === 'play') stepCombat(performance.now());
     if (condensed) mobileField();
     else {
+      delete keys.interact.dataset.combatAction;
       if (keys.interact.textContent !== KEY_NAMES.interact) {
         keys.interact.textContent = KEY_NAMES.interact;
         keys.interact.setAttribute('aria-label', KEY_NAMES.interact);

@@ -2,13 +2,12 @@ import { absorbDamage, acquireShell, addWound, consumeWound, livingResources, PR
   sampleLivingResources } from './LivingResources';
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { FOUNDATION } from '../core/TerrainHardness';
-import { AIR, ICE, SAND, LIQUID, phase, WATER, ignition } from '../core/materials';
+import { AIR, ICE, LIQUID, phase, WATER, ignition } from '../core/materials';
 import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
 import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose, stepUpHeight } from './PlayerCollision';
-import { scatterFooting } from './PlayerFooting';
+import { clearBuriedSand, scatterFooting } from './PlayerFooting';
 export { pixelAABBBlocked, registerOneWayPlatforms } from './PlayerCollision';
 
 export interface PlayerInput {
@@ -82,10 +81,11 @@ export class Player {
   private dashCooldown = 0;
   private dashDirection = 1;
   private kickCooldown = 0;
-  private plunge = false;
-  onSlam?: (x: number, y: number, radius: number) => void;
+  private plunge: boolean | 'heavy' = false;
+  onSlam?: (x: number, y: number, radius: number, strength: number) => void;
   get rolling() { return this.dashTicks > 0; }
-  get diving() { return this.plunge; }
+  get dashActiveTicks() { return this.dashTicks; }
+  get diving() { return !!this.plunge; }
   get rollRecovery() { return this.dashCooldown; }
   get kicking() { return this.kickCooldown > 12; }
   triggerDash() { return this.triggerRoll(); }
@@ -97,11 +97,12 @@ export class Player {
     this.stamina -= 16;
     return true;
   }
-  triggerDive(sim: SimulationEngine) {
-    if (this.dead || this.stunTicks || this.rolling || this.plunge || this.stamina < 8) return false;
+  triggerDive(sim: SimulationEngine, heavy = false) {
+    const upgrade = this.plunge === true && heavy, cost = heavy ? (upgrade ? 4 : 12) : 8;
+    if (this.dead || this.stunTicks || this.rolling || this.plunge && !upgrade || this.stamina < cost) return false;
     if (pixelAABBBlocked(sim, this.x, this.y + .16, this.width, this.height, this.y + this.height)) return false;
-    this.plunge = true;
-    this.stamina -= 8;
+    this.plunge = heavy ? 'heavy' : true;
+    this.stamina -= cost;
     this.jetting = this.hotJet = false;
     return true;
   }
@@ -110,6 +111,14 @@ export class Player {
     this.kickCooldown = 18;
     const dir = this.facing < 0 ? -1 : 1;
     sweepKick(sim, this.x + (dir > 0 ? this.width : 0), this.y + 9, dir, targets, hit);
+    return true;
+  }
+  triggerDashKick<T extends CombatTarget>(sim: SimulationEngine, targets: readonly T[] = [], hit?: CombatHit<T>) {
+    if (this.dead || this.stunTicks || this.plunge || this.kickCooldown || (!this.rolling && !this.triggerRoll()))
+      return false;
+    this.kickCooldown = 18;
+    const dir = this.dashDirection;
+    sweepKick(sim, this.x + (dir > 0 ? this.width : 0), this.y + 9, dir, targets, hit, true);
     return true;
   }
   staminaMax = 100;
@@ -243,40 +252,6 @@ export class Player {
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     return true;
   }
-  // Move only loose sand in contact with the body, preserving every grain and its cell state.
-  private clearSand(s: SimulationEngine, x: number, y: number, dir: number) {
-    const l = Math.floor(x), r = lastTouchedPixel(x, this.width) + 1;
-    const t = Math.max(0, Math.floor(y)), b = Math.min(s.world.height, lastTouchedPixel(y, this.height) + 1);
-    for (let j = t; j < b; j++)
-      for (let i = Math.max(0, l); i < Math.min(s.world.width, r); i++) {
-        const k = j * s.world.width + i;
-        if (s.world.mat[k] !== SAND || (s.world.flags[k] & FOUNDATION) || s.world.isBedrock(i, j)) continue;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const d = attempt ? -dir : dir;
-          let dst = d > 0 ? r : l - 1;
-          while (
-            dst >= 0 &&
-            dst < s.world.width &&
-            Math.abs(dst - i) <= 12 &&
-            s.world.mat[j * s.world.width + dst] === SAND
-          )
-            dst += d;
-          if (
-            dst < 0 ||
-            dst >= s.world.width ||
-            Math.abs(dst - i) > 12 ||
-            s.world.isBedrock(dst, j) ||
-            s.world.mat[j * s.world.width + dst] !== AIR
-          )
-            continue;
-          s.world.swap(k, j * s.world.width + dst);
-          s.dirty.paint(i, j);
-          s.dirty.paint(dst, j);
-          s.changed = true;
-          break;
-        }
-      }
-  }
   step(s: SimulationEngine, input: PlayerInput) {
     if (this.dead) {
       this.jetting = this.hotJet = this.plunge = false;
@@ -293,7 +268,7 @@ export class Player {
     this.dropping = !this.plunge && Boolean(input.dive);
     const dir = this.stunTicks ? 0 : (Number(input.right) - Number(input.left)) || input.touchAxis || 0;
     if (dir) this.facing = Math.sign(dir);
-    this.clearSand(s, this.x, this.y, this.facing);
+    clearBuriedSand(s, this.x, this.y, this.width, this.height, this.facing);
     this.recoverFromTerrain(s);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
@@ -362,7 +337,7 @@ export class Player {
       -2.5,
       Math.min(3, (this.vy + 0.16 + buoyancy - (this.jetting ? 0.4 : 0)) * (1 - 0.22 * water)),
     );
-    if (this.plunge) this.vy = 6.6 * (1 - .65 * liquid);
+    if (this.plunge) this.vy = (this.plunge === 'heavy' ? 8.2 : 6.6) * (1 - .65 * liquid);
     const stride = this.stains.movementScale;
     const dx = this.vx * stride, dy = this.vy * (this.jetting || this.vy < 0 ? stride : 1);
     const n = Math.ceil(Math.max(1, Math.abs(dx) * 2, Math.abs(dy) * 2));
@@ -386,12 +361,13 @@ export class Player {
           : Math.floor(ny) + 1;
         if (!this.blocked(s, this.x, snapped)) this.y = snapped;
         if (this.plunge && this.vy > 0) {
+          const strength = this.plunge === 'heavy' ? 1.45 : 1;
           this.plunge = false;
           const footX = Math.floor(this.x + this.width / 2), footY = Math.round(this.y + this.height) - 1;
           if (footY + 1 < s.world.height) {
-            const radius = Math.round(14 + this.vy * 1.5);
-            groundImpact(s, footX, footY, radius);
-            this.onSlam?.(footX, footY, radius);
+            const radius = Math.round((14 + this.vy * 1.5) * (strength > 1 ? 1.2 : 1));
+            groundImpact(s, footX, footY, radius, strength);
+            this.onSlam?.(footX, footY, radius, strength);
           }
         }
         this.vy = 0;

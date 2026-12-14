@@ -11,6 +11,8 @@ import * as ui from '../ui/HUD';
 import { seedMenuScene } from '../ui/MenuScene';
 import { readRunRecords } from '../gameplay/RoguelikeRun';
 import { gameState } from './RuntimeSnapshot';
+declare const __QA_RECORDER__: boolean;
+
 /** Releases the previous mode before binding the next world. Scene replacement resets clock, pools, audio and camera. */
 export function createModeRouter(
   session: GameSession,
@@ -127,6 +129,9 @@ export function createModeRouter(
     )
       return;
     actions.stopInput();
+    if (__QA_RECORDER__ && !session.paused && !session.isMenu()) {
+      window.dispatchEvent(new Event('cinder:qa-before-pause'));
+    }
     session.resumeOnClose = !session.paused;
     if (session.isPuzzle() && session.resumeOnClose) session.puzzle.pause();
     session.pausedByMenu = true;

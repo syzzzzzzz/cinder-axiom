@@ -11,10 +11,16 @@ function touchKey(target: Element) {
 }
 
 function hud(target: Element) {
-  // The active movement axes are simultaneous game input, not UI clicks.
+  // Combat input on a second finger must not cancel an existing cast.
   switch (touchKey(target)) {
-    case 'cast': case 'stick': case 'jump': return false;
+    case 'cast': case 'stick': case 'jump': case 'dash': case 'kick': case 'dive': return false;
+    case 'interact': {
+      if (target.closest('[data-touch-id][data-combat-action=true]')) return false;
+      break;
+    }
   }
+  // Cartridge changes are a part of firing, not a UI modal. All other HUD controls stay protected.
+  if (target.closest('#riggingDock [data-rig=reload]')) return false;
   return !!target.closest(
     'button,input,select,textarea,label,summary,a,dialog,[role=dialog],[role=button],[role=slider],' +
     '#playhead,#wandInspector,#dungeonRest,#hubDrawer,#modeHub,#wandConsole,#wizardHUD,#tacticalMapDock',

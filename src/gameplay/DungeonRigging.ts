@@ -5,7 +5,7 @@ import { clear } from './PocketBottlePhysics';
 import { cartridgeAccepts, TANK_CAPACITY } from './RigEnergy';
 import type { DungeonLab } from './DungeonLab';
 import { enemyLineOfSight } from './EnemyTerrain';
-import { BASE_RIG, PARTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
+import { BASE_RIG, PARTS, SLOTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
 import { addPart, editParts, FIELD_LOCK, mayAssemble, newToolbox, ownedParts,
   PORTABLE_WELDER, RELOAD_TICKS } from './PartsInventory';
 import { bankParts, readPartsArchive, saveRigRecipe } from './PartsCodex';
@@ -67,8 +67,7 @@ export function beginReload(d: DungeonLab, id?: PartId) {
   const choices = listCartridges(d), old = item.rig.PAYLOAD;
   id ??= choices[(choices.findIndex(p => p === old) + 1) % choices.length];
   if (!id || id === old || !choices.includes(id)) return false;
-  box.reload = { index, target: id, remaining: RELOAD_TICKS };
-  d.wizard.resetCast();
+  box.reload = { index, target: id, remaining: RELOAD_TICKS, source: item.rig };
   d.onAudioCue?.('reloadRig', ...position(d));
   return true;
 }
@@ -80,14 +79,16 @@ function position(d: DungeonLab): [number, number] {
 export function stepRigging(d: DungeonLab) {
   const box = d.run.parts, q = box?.reload;
   if (!box || !q) return;
-  d.wizard.resetCast();
-  if (d.wizard.wands.selected !== q.index || d.wizard.player.dead) {
+  const wands = d.wizard.wands, active = wands.slots[q.index], current = active?.rig, source = q.source;
+  if (wands.selected !== q.index || d.wizard.player.dead || !current || active.aliquot ||
+      (source && SLOTS.some(slot => source[slot] !== current[slot]))) {
     delete box.reload;
     return;
   }
   if (--q.remaining > 0) return;
   delete box.reload;
-  if (change(d, q.index, 'PAYLOAD', q.target, false)) d.onAudioCue?.('reloadRig', ...position(d));
+  const next = editParts(box, frames(d), q.index, 'PAYLOAD', q.target, false);
+  if (next && wands.hotSwapPayload(q.index, next)) d.onAudioCue?.('reloadRig', ...position(d));
 }
 
 // Shared reachability and capacity for both prompt and actual intake. Probe exits at the first eligible cell.

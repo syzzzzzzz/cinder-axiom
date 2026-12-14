@@ -285,3 +285,13 @@ body[data-mode=ROGUELIKE] #touch-controls[data-mining=true] [data-touch-id=cast]
   #touch-controls [data-touch-id] { transition: none; }
   #touch-controls [data-touch-id]:is(:active,[data-held=true]) { transform: translate(-50%, -50%); }
 }
+
+/* Every gameplay finger keeps its native pointer capture instead of scrolling or zooming the WebView. */
+body.touch-enabled:has(#touch-controls[data-mode=play]) {
+  overscroll-behavior: none;
+}
+body.touch-enabled:has(#touch-controls[data-mode=play]) :is(#stage,#riggingDock [data-rig=reload],#touch-controls) {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

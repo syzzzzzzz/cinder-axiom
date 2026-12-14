@@ -14,6 +14,8 @@
     "src/input/TouchLayout.ts",
     "src/input/TouchState.ts",
     "src/input/CastGuard.ts",
+    "src/input/CombatChord.ts",
+    "src/input/PhysicalChords.ts",
     "src/lab/**/*.ts",
     "src/progression/**/*.ts",
     "src/lore/**/*.ts",

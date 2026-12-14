@@ -30,6 +30,7 @@ try {
   });
   const url = server.resolvedUrls.local[0] + '?skipBench=1&touch=1';
   await page.goto(url);
+  await page.waitForFunction(() => !!window.__GAME_API__);
   await page.evaluate(() => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
@@ -39,11 +40,17 @@ try {
   const button = page.locator('#hubPauseLayer #qaBug');
   async function showPause() {
     const layer = page.locator('#hubPauseLayer');
-    if (!await layer.isVisible()) await page.locator('[data-touch-id=pause]').tap();
+    if (!await layer.isVisible()) {
+      const control = page.locator('[data-touch-id=pause]');
+      await control.waitFor({ state: 'visible' });
+      const r = await control.boundingBox();
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    }
     await button.waitFor({ state: 'visible' });
   }
   assert.ok(!await button.isVisible(), 'BUG must be absent from combat');
   await showPause();
+  await page.waitForTimeout(1800); // Overwrite the ordinary 120-frame panel ring before opening BUG.
   const modal = page.locator('#qaRecorder');
   assert.equal(await modal.isVisible(), false);
   await page.evaluate(() => console.error('qa-recorder-test marker'));
@@ -105,6 +112,7 @@ try {
   assert.equal(r.tag, 'UI遮挡');
   assert.equal(r.note, '热修验证：横屏下记录现场');
   assert.equal(captured.mode, 'ROGUELIKE');
+  assert.equal(captured.timingSource, 'before-pause');
   assert.equal(captured.depth, 1);
   assert.equal(captured.biome, 'MINES');
   assert.equal(captured.viewport.width, 915);

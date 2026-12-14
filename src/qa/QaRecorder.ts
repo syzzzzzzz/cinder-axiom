@@ -40,6 +40,10 @@ export function mountQaRecorder(session: GameSession, stopInput: () => void, rea
   let busy = false, confirmClear = false, viewEpoch = 0, exportFile: File | null = null;
   let startPaused = false, identity = session.sim, mode = session.mode;
   let at = '', context: unknown, errors: QaRecord['errors'] = [];
+  let gameplay: { sim: GameSession['sim']; tick: number; data: ReturnType<typeof qaContext> } | undefined;
+  window.addEventListener('cinder:qa-before-pause', () => {
+    gameplay = { sim: session.sim, tick: session.sim.ticks, data: qaContext(session) };
+  });
   let screenshot: Awaited<ReturnType<typeof qaImage>>;
   function message(text: string) { status.textContent = text; }
   function lock(on: boolean) {
@@ -94,7 +98,9 @@ export function mountQaRecorder(session: GameSession, stopInput: () => void, rea
     stopInput();
     session.paused = true;
     at = new Date().toISOString();
-    context = qaContext(session);
+    const prior = gameplay?.sim === session.sim && gameplay.tick === session.sim.ticks ? gameplay.data : undefined;
+    const current = prior ?? qaContext(session);
+    context = { ...current, timingSource: prior ? 'before-pause' : startPaused ? 'paused-untrusted' : 'live' };
     errors = readErrors();
     screenshot = await qaImage();
     form.reset();

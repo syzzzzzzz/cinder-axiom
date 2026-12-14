@@ -8,7 +8,7 @@ import './rigging-dock.css';
 export class RiggingDock {
   readonly root = node('aside');
   private readonly tools = control('改装', () => this.open());
-  private readonly reload = control('弹仓', () => this.cycle());
+  private readonly reload = control('弹仓', () => {});
   private readonly fill = control('灌装', () => this.scoop());
   private readonly progress = node('progress');
   private readonly level = node('meter');
@@ -20,6 +20,7 @@ export class RiggingDock {
     this.root.hidden = true;
     this.tools.dataset.rig = 'bench';
     this.reload.dataset.rig = 'reload';
+    this.bindReload();
     this.fill.dataset.rig = 'fill';
     this.progress.max = RELOAD_TICKS;
     this.progress.setAttribute('aria-label', '更换弹仓进度');
@@ -31,13 +32,33 @@ export class RiggingDock {
     this.root.append(this.tools, this.reload, this.fill, this.progress, this.notice);
     mount.append(this.root);
   }
+  private bindReload() {
+    // Chromium may omit click for a non-primary touch while a cast still owns the primary finger.
+    let finger = -1;
+    this.reload.onpointerdown = e => {
+      if (e.pointerType !== 'touch' || e.button !== 0 || finger >= 0) return;
+      e.preventDefault();
+      finger = e.pointerId;
+      this.reload.setPointerCapture(finger);
+    };
+    this.reload.onpointerup = e => {
+      if (e.pointerId !== finger) return;
+      finger = -1;
+      const b = this.reload.getBoundingClientRect();
+      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) this.cycle();
+    };
+    const cancel = (e: PointerEvent) => { if (e.pointerId === finger) finger = -1; };
+    this.reload.onpointercancel = this.reload.onlostpointercapture = cancel;
+    window.addEventListener('blur', () => { finger = -1; });
+    this.reload.onclick = e => { if (!(e instanceof PointerEvent) || e.pointerType !== 'touch') this.cycle(); };
+  }
   open() {
     if (canBuild(this.lab())) this.request();
     else this.status(FIELD_LOCK);
   }
   cycle() {
     if (this.root.hidden) return;
-    if (beginReload(this.lab())) { this.status(''); this.stop(); }
+    if (beginReload(this.lab())) this.status('');
     else if (!toolbox(this.lab()).reload) this.status('没有可换的弹仓，或须先打空已灌装介质');
     this.update(true);
   }

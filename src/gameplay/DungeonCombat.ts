@@ -1,4 +1,5 @@
 import { drawAscension } from './Ascension';
+import { onDash } from './AscensionPowers';
 import { drawEncounterTrail } from './EncounterTrail';
 import { reducedMotion } from '../ui/MotionPreference';
 import { drawBattleMarks, markEnvironmentalKill, resetBattleMarks } from './BattleMarks';
@@ -20,9 +21,9 @@ function bind(d: DungeonLab, loot: EnvironmentalSupplies) {
   d.enemies.onEnvironmentReward = (x, y, multiplier = 2) => {
     loot.drop(x, y); markEnvironmentalKill(d.sim, x, y, multiplier);
   };
-  d.wizard.player.onSlam = (x, y, r) => {
-    slamTargets(d.sim, x, y, r, d.enemies.targets);
-    d.juice.impact('blast', x, y, 19);
+  d.wizard.player.onSlam = (x, y, r, strength) => {
+    slamTargets(d.sim, x, y, r, d.enemies.targets, undefined, strength);
+    d.juice.impact('blast', x, y, 19 * strength);
     d.onAudioCue?.('heavy', x, y);
   };
 }
@@ -61,6 +62,17 @@ function draw(d: DungeonLab, c: CanvasRenderingContext2D) {
 function handle(d: DungeonLab, code: string) {
   if (d.run.state !== 'playing') return false;
   switch (code) {
+    case 'AirSlam': return d.wizard.player.triggerDive(d.sim, true);
+    case 'DashKick': {
+      const p = d.wizard.player, wasRolling = p.rolling;
+      if (!p.triggerDashKick(d.sim, d.enemies.targets)) return false;
+      if (!wasRolling) {
+        onDash(d);
+        d.onAudioCue?.('dash', p.x, p.y);
+      }
+      kickPocketBottle(d);
+      return true;
+    }
     case 'KeyX': d.wizard.player.triggerDive(d.sim); return true;
     case 'KeyF': {
       const p = d.wizard.player;

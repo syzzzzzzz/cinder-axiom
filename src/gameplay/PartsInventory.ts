@@ -1,4 +1,4 @@
-import { PARTS, SLOTS, type PartId, type Rig, type RigSlot } from './ModularWeapons';
+import { PARTS, SLOTS, isRig, readyRig, type PartId, type Rig, type RigSlot } from './ModularWeapons';
 
 export const TOOLBOX_CAPACITY = 64;
 export const RELOAD_TICKS = 24;
@@ -8,7 +8,7 @@ export const PORTABLE_WELDER = 'portable-welder';
 export interface PartsInventory {
   counts: Partial<Record<PartId, number>>;
   recovered: PartId[];
-  reload?: { index: number; target: PartId; remaining: number };
+  reload?: { index: number; target: PartId; remaining: number; source?: Rig };
 }
 
 export function isPart(id: unknown): id is PartId {
@@ -75,5 +75,6 @@ export function validateToolbox(raw: unknown): raw is PartsInventory {
   const q = box.reload;
   return total <= TOOLBOX_CAPACITY && (q === undefined || !!q && isPart(q.target) &&
     PARTS[q.target].slot === 'PAYLOAD' && !!box.counts[q.target] && Number.isInteger(q.index) &&
-    q.index >= 0 && q.index < 2 && Number.isInteger(q.remaining) && q.remaining > 0 && q.remaining <= RELOAD_TICKS);
+    q.index >= 0 && q.index < 2 && Number.isInteger(q.remaining) && q.remaining > 0 && q.remaining <= RELOAD_TICKS &&
+    (q.source === undefined || isRig(q.source) && readyRig(q.source) && q.source.PAYLOAD !== q.target));
 }

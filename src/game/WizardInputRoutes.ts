@@ -1,0 +1,96 @@
+import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
+import { DungeonCombat } from '../gameplay/DungeonCombat';
+import { nearbyStation } from '../gameplay/DungeonRigging';
+import { VaultScene } from '../gameplay/DungeonVaultPlacement';
+import { CombatChord } from '../input/CombatChord';
+import type { GamepadControls } from '../input/GamepadControls';
+import type { KeyBindings } from '../input/KeyBindings';
+import type { GameHud } from './GameHud';
+import type { GameSession } from './GameSession';
+import type { RuntimeActions } from './RuntimeActions';
+
+export function createWizardInputRoutes(
+  session: GameSession,
+  hud: GameHud,
+  actions: Pick<RuntimeActions, 'toggle' | 'enterPortal'>,
+  bindings: KeyBindings,
+  pad: GamepadControls,
+  spellMode: () => boolean,
+  blocked: () => boolean,
+) {
+  const combatChord = new CombatChord();
+  function movement(code: string) {
+    if (code === 'KeyA' || code === 'ArrowLeft') return 'left';
+    if (code === 'KeyD' || code === 'ArrowRight') return 'right';
+    if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') return 'thrust';
+    return null;
+  }
+  function wizardPlaying() {
+    return session.isWizard() && !session.pausedByMenu && !session.pendingStarter &&
+      (!session.isDungeon() || session.dungeon.run.state === 'playing');
+  }
+  function routeWizard(code: string, token: string, down: boolean) {
+    if (!down) {
+      const held = bindings.release(token);
+      if (held === 'cast') session.wizard.casting = pad.casting || session.brush.pointer >= 0;
+      else if (held) session.wizard.input[held] = held === 'thrust' && pad.thrust;
+      return;
+    }
+    if (session.qaOpen || session.benchmarkActive || !wizardPlaying() || hud.riggingBench.visible ||
+        document.querySelector('dialog[open]')) return;
+    const loot = session.isDungeon() && code === 'KeyE' && session.dungeon.gear.nearby?.beacon;
+    if (!loot && session.lore.key(code, false)) return;
+    if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused) {
+      if (code === 'KeyF') {
+        combatChord.pressKick(performance.now());
+        resolveCombat();
+        return;
+      }
+      if (DungeonCombat.handle(session.dungeon, code)) return;
+    }
+    if (session.isDungeon() && (code === 'ShiftLeft' || code === 'ShiftRight')) {
+      if (!hud.hub.drawerOpen) {
+        if (session.paused) actions.toggle();
+        session.dungeon.triggerDash();
+        resolveCombat();
+      }
+      return;
+    }
+    if (session.isDungeon() && (code === 'KeyE' || code === 'KeyS' || code === 'ArrowDown')) {
+      const d = session.dungeon;
+      if (d.overExit || d.chestNearby >= 0 || d.nearContract || (code === 'KeyE' &&
+          (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
+            d.biomeContraptions?.nearPressure(d.wizard.player.x + 3, d.wizard.player.y + 6)))) {
+        actions.enterPortal();
+        return;
+      }
+      if (code !== 'KeyE') {
+        bindings.press(token, 'dive');
+        d.wizard.input.dive = true;
+      }
+      resolveCombat();
+      return;
+    }
+    const move = movement(code);
+    if (move) {
+      bindings.press(token, move);
+      session.wizard.input[move] = true;
+      if (move === 'thrust') session.wizard.input.thrustTap = true;
+      if (session.paused) actions.toggle();
+    } else if (code === 'KeyC' && spellMode() && !blocked()) {
+      bindings.press(token, 'cast');
+      session.wizard.casting = session.wizard.fireTap = true;
+      if (session.paused) actions.toggle();
+    }
+  }
+  function resolveCombat(now = performance.now()) {
+    if (!wizardPlaying() || !session.isDungeon() || session.paused || hud.hub.drawerOpen) {
+      combatChord.clear();
+      return;
+    }
+    const player = session.wizard.player;
+    const action = combatChord.resolve(now, !player.grounded, bindings.down('dive'), player.rolling);
+    if (action) DungeonCombat.handle(session.dungeon, action);
+  }
+  return { playing: wizardPlaying, route: routeWizard, resolveCombat, clear: () => combatChord.clear() };
+}

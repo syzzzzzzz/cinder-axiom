@@ -108,11 +108,14 @@ jobs:
           node scripts/verify-cast-guard.mjs
           node scripts/verify-p0-mining.mjs
           node scripts/verify-p0-room-hardness.mjs
+          node scripts/verify-input-chords.mjs "$RUNNER_TEMP/input-chords.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: first-hour-e2e
-          path: ${{ runner.temp }}/first-hour-e2e.json
+          path: |
+            ${{ runner.temp }}/first-hour-e2e.json
+            ${{ runner.temp }}/input-chords.json
           if-no-files-found: warn
       - run: node scripts/phase13-browser-smoke.mjs
       - name: Confirm software cold-wall readbacks
