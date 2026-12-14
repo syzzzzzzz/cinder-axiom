@@ -1,4 +1,8 @@
-import { ACID, AIR, BRINE, MERCURY, OIL } from '../core/materials';
+import { AIR, IRON } from '../core/materials';
+import { DETACHED } from '../core/Acid';
+import { FOUNDATION } from '../core/TerrainHardness';
+import { clear } from './PocketBottlePhysics';
+import { cartridgeAccepts, TANK_CAPACITY } from './RigEnergy';
 import type { DungeonLab } from './DungeonLab';
 import { enemyLineOfSight } from './EnemyTerrain';
 import { BASE_RIG, PARTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
@@ -86,29 +90,46 @@ export function stepRigging(d: DungeonLab) {
   if (change(d, q.index, 'PAYLOAD', q.target, false)) d.onAudioCue?.('reloadRig', ...position(d));
 }
 
-const liquids: Partial<Record<PartId, number>> = { oil: OIL, brine: BRINE, acid: ACID, mercury: MERCURY };
 export function fillCartridge(d: DungeonLab) {
   const p = playerAt(d), w = d.sim.world, xi = Math.floor(p.x), yi = Math.floor(p.y);
   const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
-  if (!id || !liquids[id] || d.run.state !== 'playing' || toolbox(d).reload || d.wizard.player.dead) return 0;
-  const mat = liquids[id], limit = 24 - (slot.aliquot ?? 0);
-  let count = 0;
-  for (let r = 2; r <= 22 && count < limit; r += 2) {
+  if (!id || id === 'empty' || d.run.state !== 'playing' || toolbox(d).reload || d.wizard.player.dead) return 0;
+  const limit = TANK_CAPACITY - (slot.aliquot ?? 0);
+  let count = 0, material = slot.aliquot ? slot.aliquotMaterial : undefined;
+  if (slot.aliquot && material === undefined) return 0; // Old snapshots retain their prepaid dose.
+  for (let r = 0; r <= 22 && count < limit; r++) {
     for (let y = Math.max(1, yi-r); y <= Math.min(w.height-2, yi+r) && count < limit; y++) {
       for (let x = Math.max(1, xi-r); x <= Math.min(w.width-2, xi+r) && count < limit; x++) {
-        if (Math.max(Math.abs(x-xi), Math.abs(y-yi)) < r-1 || w.mat[y*w.width+x] !== mat ||
-            !enemyLineOfSight(d.sim, xi, yi, x, y)) continue;
-        w.set(x, y, AIR, true); d.sim.dirty.curr.rect(x, y, x, y); count++;
+        if (Math.max(Math.abs(x-xi), Math.abs(y-yi)) !== r || w.isBedrock(x, y)) continue;
+        const i = y * w.width + x, mat = w.mat[i];
+        if ((material !== undefined && mat !== material) || !cartridgeAccepts(id, mat) || w.flags[i] & FOUNDATION)
+          continue;
+        if (mat === IRON ? !(w.flags[i] & DETACHED) || !scrapReachable(w, p.x, p.y, x, y)
+          : !clear(w, p.x, p.y, x+.5, y+.5)) continue;
+        w.set(x, y, AIR, true);
+        if (w.mat[i] !== AIR) continue;
+        d.sim.dirty.touch(x, y);
+        material = mat;
+        count++;
       }
     }
   }
   if (count) {
     d.sim.changed = true;
     slot.aliquot = (slot.aliquot ?? 0) + count;
+    slot.aliquotMaterial = material;
     d.wizard.resetCast();
     d.onAudioCue?.('reloadRig', ...position(d));
   }
   return count;
+}
+
+// The endpoint is the piece to be collected, not an obstacle; its adjacent air face has to be reachable.
+function scrapReachable(w: DungeonLab['sim']['world'], a: number, b: number, x: number, y: number) {
+  for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1])
+    if (Math.abs(dx) + Math.abs(dy) === 1 && Math.abs(a - x - dx) + Math.abs(b - y - dy) <
+      Math.abs(a - x) + Math.abs(b - y) && clear(w, a, b, x + dx + .5, y + dy + .5)) return true;
+  return false;
 }
 
 const canSave = (d: DungeonLab) => canBuild(d) && !d.run.parts?.reload;

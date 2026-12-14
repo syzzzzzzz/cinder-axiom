@@ -61,7 +61,8 @@ async function run(ctx, mobile, url) {
     }
     return { dx: p.x - s.x, dy: p.y - s.y, ground: p.grounded, hp: p.hp, casts: w.casts,
       material: w.slots[0].rig.PAYLOAD, guide: g.hidden ? null : Number(g.dataset.step),
-      cue: document.body.dataset.guide, status: localStorage.getItem(key), oil, wood, fire, burningOil };
+      cue: document.body.dataset.guide, status: localStorage.getItem(key), oil, wood, fire, burningOil,
+      tick: d.sim.ticks, reload: d.run.parts?.reload?.remaining ?? 0 };
   }, key);
   const check = async n => {
     const state = await read();
@@ -174,9 +175,21 @@ async function run(ctx, mobile, url) {
   assert.ok(peakFire >= 2 && burningOil > 0, JSON.stringify(ignition));
   if (mobile) await tap(dock('reload'));
   else await page.keyboard.press('r');
-  await step(7, 70);
-  const changed = await read();
-  assert.equal(changed.material, 'oil');
+  // Wait for the real tick-driven reload. One fake rAF can run fewer than four physics steps on
+  // a slow software renderer; do not infer that the reload finished from nominal wall-clock time.
+  const pressed = await read();
+  let pending = pressed;
+  for (let i = 0; i < 8 && pending.reload === 0 && pending.material !== 'oil'; i++) {
+    await step(4);
+    pending = await read();
+  }
+  assert.ok(pending.reload > 0 || pending.material === 'oil', JSON.stringify({ pressed, pending }));
+  let changed = pending;
+  for (let i = 0; i < 18 && changed.material !== 'oil'; i++) {
+    await step(4);
+    changed = await read();
+  }
+  assert.equal(changed.material, 'oil', JSON.stringify({ pending, changed }));
   assert.equal(changed.guide, 3);
   assert.equal(changed.cue, 'shoot');
   await shoot(61, 9);

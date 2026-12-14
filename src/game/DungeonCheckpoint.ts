@@ -1,3 +1,4 @@
+import { livingResources, validLivingResources } from '../gameplay/LivingResources';
 import { isModular, toolbox } from '../gameplay/DungeonRigging';
 import { mayAssemble, validateToolbox } from '../gameplay/PartsInventory';
 import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
@@ -97,8 +98,11 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
     d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
   d.enemies.deaths ??= deathJournal();
   const p = d.wizard.player;
+  if (p.resources === undefined) p.resources = livingResources();
+  insist(p.resources && validLivingResources(p.resources), 'invalid living resources');
   insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
-    p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= 100, 'invalid player');
+    p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= p.maxHp &&
+    p.hp + p.resources.wound <= p.maxHp + 1e-9, 'invalid player');
   insist(host.actorCells instanceof Map && host.actorCells.size <= 256 && host.pocket &&
     Array.isArray(host.pocket.held) && host.pocket.held.length <= 24 &&
     typeof host.requestedIgnition === 'boolean' && typeof host.paused === 'boolean' &&

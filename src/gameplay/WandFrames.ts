@@ -30,6 +30,8 @@ export abstract class WandFrames {
     next.cooldown = w.cooldown;
     next.remaining = w.remaining;
     next.heat = w.heat;
+    next.charge = w.charge;
+    next.aliquotMaterial = w.aliquotMaterial;
     next.overheated = w.overheated;
     next.aliquot = w.aliquot;
     this.carry.set(next, this.carry.get(w) ?? 0);

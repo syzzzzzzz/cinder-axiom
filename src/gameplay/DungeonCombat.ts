@@ -30,7 +30,7 @@ function step(d: DungeonLab) {
   stepPocketBottles(d);
   const p = d.wizard.player, w = d.wizard.wands;
   if (supplies.get(d)?.step(d.sim, p, w.slots[w.selected])) {
-    d.juice.notify('炼金补给 +生命 / 法力', p.x, p.y);
+    d.juice.notify(w.slots[w.selected].rig ? '炼金补给 +生命 / 蓄能' : '炼金补给 +生命 / 法力', p.x, p.y);
   }
 }
 function bossWaves(d: DungeonLab, c: CanvasRenderingContext2D) {

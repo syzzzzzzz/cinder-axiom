@@ -193,7 +193,7 @@ export function createGameAudio(session: GameSession) {
     musicScene.depth = rogue ? session.dungeon.run.floor : 1;
     musicScene.mutators = mutators;
     musicScene.combat = quiet || rest ? 0 : scoreThreat;
-    musicScene.hp = rogue ? p.hp / 100 : 1;
+    musicScene.hp = rogue ? p.hp / p.maxHp : 1;
     musicScene.chaos = scoreChaos;
     musicScene.bossPhase = preview && (preview.trackId||preview.cueId) === 'boss_crucible' ?
       (preview.intensity >= 0.85 ? 3 : preview.intensity >= 0.55 ? 2 : 1) : phase;

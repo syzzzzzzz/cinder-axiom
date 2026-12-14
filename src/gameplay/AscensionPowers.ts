@@ -1,3 +1,4 @@
+import { refreshWeapon } from './RigEnergy';
 import { AIR, OIL, STICKY_TAR } from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { DungeonLab } from './DungeonLab';
@@ -82,7 +83,7 @@ export function onDash(d: DungeonLab) {
 export function onKill(d: DungeonLab, enemy: Enemy) {
   const wands = d.wizard.wands, slot = wands.slots[wands.selected];
   if (wands.ascensions.includes('siphon') && !slot.program && slot.projectile !== 'MINING_LASER') {
-    slot.mana = slot.manaMax;
+    refreshWeapon(slot, Infinity);
     slot.cooldown = 0;
     slot.remaining = slot.burst;
   }

@@ -1,3 +1,4 @@
+import { chestVitality, environmentVitality } from './DungeonResourceRewards';
 import { drawRiggingStations, settleParts, stepRigging } from './DungeonRigging';
 import { bindAscension, stepAscension } from './Ascension';
 import { onDash } from './AscensionPowers';
@@ -129,7 +130,7 @@ export class DungeonLab {
   private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test) {
     this.biomeContraptions?.dispose(); this.discoveries.floor(keepHealth);
     const p = this.wizard.player,
-      health = p.hp, curse = p.cursedVulnerable;
+      health = p.hp, capacity = p.maxHp, curse = p.cursedVulnerable;
     if (this.large) {
       const t=openBoss && physicalBossDepth(this.run.floor) ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
         !test && this.run.floor === 4 && this.cathedralFactory ?
@@ -165,7 +166,6 @@ export class DungeonLab {
     this.fixtures = new DungeonFixtures(this.sim.world, this.layout.fixtures ?? []);
     const marks = this.tower?.entities ?? [];
     this.contraptions = new Contraptions(this.sim, marks, this.run.biomeId);
-    // Mounted tethers have consumed their placeholder markers; those cells are no longer reserved air.
     const mounted = this.contraptions.chains;
     if (this.tower && mounted.length) this.tower.entities = marks.filter((_, i) => !mounted.some(c => c.id === i));
     this.biomeContraptions = undefined;
@@ -193,9 +193,8 @@ export class DungeonLab {
     p.reset(spawn.x, spawn.y);
     p.rogueFairness = true;
     p.floodGates = this.tower?.weakPoints ?? [];
-    if (keepHealth) { p.hp = health; p.cursedVulnerable = curse; }
-    resetDungeonFeedback(this); stepDungeonFeedback(this, 0);
-    this.wizard.wands.restock();
+    if (keepHealth) { p.resources.maxHealth = capacity; p.hp = health; p.cursedVulnerable = curse; }
+    resetDungeonFeedback(this); stepDungeonFeedback(this, 0); this.wizard.wands.restock();
     this.camera.snap(this.sim.world, p.x + p.width / 2, p.y + p.height / 2); this.updateWindow();
   }
   bindCombatNotifications() {
@@ -298,7 +297,7 @@ export class DungeonLab {
       this.countedEnv += env;
       this.countedGold += g;
       this.picked += g;
-      if (this.run.perks.lifesteal && env && !p.dead) p.hp = Math.min(100, p.hp + 4 * env);
+      environmentVitality(this, env);
     }
     stepAscension(this);
     stepDungeonFeedback(this, g);
@@ -368,6 +367,7 @@ export class DungeonLab {
       const room = tower?.grammar?.secretRoom ?? (tower?.macro ? tower.rooms[tower.macro.secret] : undefined);
       if (room && chest && chest.x >= room.x && chest.y >= room.y &&
         chest.x < room.x + room.width && chest.y < room.y + room.height) this.gear.treasure(chest.x,chest.y);
+      chestVitality(this, chest, this.opened.size === 1);
       const reward = 8 + this.run.floor * 2;
       this.run.addLoot(reward, 0, 0); noteDungeonGold(this, reward);
       this.picked++;

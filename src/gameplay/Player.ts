@@ -1,3 +1,5 @@
+import { absorbDamage, acquireShell, addWound, consumeWound, livingResources, PRESSURE_CAPACITY,
+  sampleLivingResources } from './LivingResources';
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { AIR, ICE, SAND, LIQUID, phase, WATER, ignition } from '../core/materials';
@@ -28,6 +30,37 @@ export class Player {
   vy = 0;
   hp = 100;
   stamina = 100;
+  resources = livingResources();
+  get maxHp() { return this.resources.maxHealth; }
+  growHealth(amount: number) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || this.dead ||
+        !Number.isSafeInteger(this.maxHp + amount)) return false;
+    this.resources.maxHealth += amount;
+    this.hp += amount;
+    return true;
+  }
+  reinforceShell() { if (!this.dead) acquireShell(this.resources); }
+  heal(amount: number) {
+    if (this.dead || !Number.isFinite(amount) || amount <= 0) return 0;
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    const r = this.resources;
+    if (r.wound > this.maxHp - this.hp) consumeWound(r, r.wound - (this.maxHp - this.hp));
+    return this.hp - before;
+  }
+  salvageWound(fraction: number) {
+    const r = this.resources;
+    if (this.dead || !r.woundTicks || !r.wound) return 0;
+    const returned = Math.min(this.maxHp - this.hp, r.wound * fraction);
+    consumeWound(r, returned);
+    return this.heal(returned);
+  }
+  recoverMomentum(amount: number) {
+    if (this.dead) return;
+    const r = this.resources;
+    r.pressure = Math.min(PRESSURE_CAPACITY, r.pressure + amount);
+    this.stamina = Math.min(this.staminaMax, this.stamina + amount * .65);
+  }
   facing = 1;
   stunTicks = 0;
   grounded = false;
@@ -122,7 +155,8 @@ export class Player {
     this.dashTicks = this.dashCooldown = this.kickCooldown = 0;
     this.plunge = this.dropping = false;
     this.fallDistance=this.impulseTicks=0;
-    this.hp = 100;
+    this.resources = livingResources();
+    this.hp = this.maxHp;
     this.stamina = this.staminaMax;
     this.facing = 1;
     this.grounded = this.jetting = this.hotJet = false;
@@ -135,11 +169,27 @@ export class Player {
     this.protectionTicks = this.voluntaryDescent = 0;
   }
   hurt(amount: number, source: string, voluntaryLava = false) {
-    if (this.dead || this.invulnerable || !(amount > 0)) return false;
+    if (this.dead || !(amount > 0) || !Number.isFinite(amount)) return false;
+    if (this.rolling) {
+      if (this.dashTicks >= 3 && this.rogueFairness && amount >= 6 &&
+          !/窒息|缺氧|溺水|高压|熔岩|腐蚀/.test(source)) {
+        this.recoverMomentum(16);
+        this.dashCooldown = Math.min(this.dashCooldown, 27);
+        this.dashTicks = Math.min(this.dashTicks, 2);
+      }
+      return false;
+    }
+    if (this.immunity) return false;
     if (this.cursedVulnerable && ['游火灵', '石炮塔', '油泥怪', '火药甲虫'].includes(source)) amount *= 2;
     amount *= this.stains.physicalScale(source);
-    const saved = this.rogueFairness && this.hp > 40 && amount >= this.hp && !(voluntaryLava && source === '熔岩');
+    const r = this.resources, previous = this.hp;
+    if (this.rogueFairness) amount = absorbDamage(r, amount, source);
+    const saved = this.rogueFairness && this.hp > this.maxHp * .4 && amount >= this.hp &&
+      !(voluntaryLava && source === '熔岩');
     this.hp = saved ? 1 : Math.max(0, this.hp - amount);
+    if (this.rogueFairness && !this.dead && !saved) {
+      addWound(r, (previous - this.hp) * .45);
+    }
     if (saved) this.protectionTicks = 36;
     if (this.rogueFairness) this.trail.record(this.ticks, source, saved ? source + '（一血保护）' : source);
     this.lastDamageSource = source;
@@ -243,6 +293,8 @@ export class Player {
     this.recoverFromTerrain(s);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
+    const r = this.resources;
+    if (this.rogueFairness && sampleLivingResources(r, s, this.x + 3, this.y + 2)) this.salvageWound(.65);
     let water = 0, liquid = 0;
     for (let j = 0; j < this.height; j++)
       for (let i = 0; i < this.width; i++) {
@@ -259,12 +311,15 @@ export class Player {
     const canLift = !this.dropping && !this.plunge && !this.rolling && !this.stunTicks;
     const jumping = this.grounded && canLift && (input.thrustTap || this.thrustHeld === 1);
     if (jumping) this.vy = Math.min(this.vy, JUMP_VELOCITY);
-    this.jetting = !this.grounded && canLift && this.stamina >= 1 && this.thrustHeld >= THRUST_HOLD_TICKS;
+    const canPressurize = !this.rogueFairness || r.pressure >= 1;
+    this.jetting = !this.grounded && canLift && canPressurize && this.stamina >= 1 &&
+      this.thrustHeld >= THRUST_HOLD_TICKS;
     const oily = this.stains.oiled > 0 && this.stains.wet <= 20;
     this.hotJet = this.jetting && (oily || this.fireOverloadTicks > 0);
     if (this.fireOverloadTicks > 0) this.fireOverloadTicks--;
     if (this.jetting) {
       this.stamina -= 1;
+      if (this.rogueFairness) r.pressure = Math.max(0, r.pressure - 1);
       const px = Math.floor(this.x + this.width / 2),
         py = lastTouchedPixel(this.y, this.height) + 1;
       if (py < s.world.height && px >= 0 && px < s.world.width) {
@@ -281,7 +336,8 @@ export class Player {
         }
       }
     } else if (!input.thrust && !jumping)
-      this.stamina = Math.min(this.staminaMax, this.stamina + (this.grounded ? 1.5 : 0.45));
+      this.stamina = Math.min(this.staminaMax, this.stamina +
+        (this.grounded ? 1.5 : .45) * (this.rogueFairness ? r.breath : 1));
     const foot=Math.floor(this.y+this.height+0.16)*s.world.width+Math.floor(this.x+this.width/2);
     const icy=this.grounded && s.world.mat[foot]===ICE;
     const cap=this.impulseTicks?6:1.65, friction=icy?0.987:this.stains.oiled>0?0.97:0.66;
@@ -354,7 +410,7 @@ export class Player {
       this.fallDistance=0;
     }
     if (this.stunTicks) this.stunTicks--;
-    const priorOil = this.stains.oiled, priorBurn = this.stains.burning;
+    const priorOil = this.stains.oiled, priorBurn = this.stains.burning, priorAcid = this.stains.corroded;
     this.stains.step(s, this.x, this.y, this.width, this.height, Math.abs(this.vx) > 0.1, this.hotJet);
     if (this.rogueFairness) {
       if (priorBurn <= 0 && this.stains.burning > 0 && priorOil > 0)
@@ -365,6 +421,7 @@ export class Player {
       else if (this.grounded || this.stunTicks || this.jetting) this.voluntaryDescent = 0;
       else if (this.voluntaryDescent) this.voluntaryDescent--;
       this.sampleDanger(s);
+      if (priorAcid >= 16 && this.stains.corroded <= priorAcid - 3) this.salvageWound(.28);
     }
     if (this.insulated && this.stains.damageSource === '电击') this.stains.stunTicks = 0;
     if (this.stains.damage) {

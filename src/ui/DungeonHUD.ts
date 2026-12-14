@@ -345,7 +345,7 @@ export class DungeonHUD {
       say(this.title, r.selected < 0 ? '圣山 · 免费奖励三选一' : '圣山 · 已准备好下潜');
       say(
         this.note,
-        preview +
+        preview + (this.lab.wizard.wands.slots[0]?.rig ? '熔炉重铸：生命上限 +8，恢复半条生命。' : '') +
           (r.selected < 0 ? '点一张卡领取，无需购物或换装。' : '可直接进入下一层。'),
       );
       for (const [i, choice] of r.choices.entries()) {

@@ -1,3 +1,5 @@
+import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
+import './living-resources.css';
 import { BELT_SIZE } from '../gameplay/WandBelt';
 import { WandProgramEditor } from './WandProgramEditor';
 import { ALL_PROJECTILES, ROLE_MODS, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
@@ -40,6 +42,11 @@ export class WizardHUD {
   private readonly target = get('dummyStatus');
   private readonly message = get('wizardMessage');
   private readonly hp = get<HTMLMeterElement>('playerHp');
+  private readonly energyLabel = get('energyLabel');
+  private readonly wound = get('recoverableWound');
+  private readonly armor = get('outerArmor');
+  private readonly pressure = get<HTMLMeterElement>('playerPressure');
+  private readonly heat = get<HTMLMeterElement>('rigHeat');
   private readonly stamina = get<HTMLMeterElement>('playerStamina');
   private readonly mana = get<HTMLMeterElement>('playerMana');
   private readonly death = get('death');
@@ -160,7 +167,7 @@ export class WizardHUD {
         continue;
       }
       b.setAttribute('aria-pressed', String(i === w.selected));
-      b.title =
+      b.title = a.rig ? a.name + ' · 电容 ' + RIG_CAPACITY + ' · 入水冷却' :
         MODIFIER_NAMES[a.modifier] +
         ' ＋ ' +
         PROJECTILE_NAMES[a.projectile] +
@@ -179,7 +186,7 @@ export class WizardHUD {
     }
     say(
       this.stats,
-      '耗魔 ' +
+      slot.rig ? '耗能 ' + w.manaCost() + ' · 借火热 / 导电充能 · 液体散热' : '耗魔 ' +
         w.manaCost() +
         ' · 施放 ' +
         castDelayTicks(slot) +
@@ -195,11 +202,11 @@ export class WizardHUD {
     say(this.paint, lab.paint ? '切回法杖' : '切到画笔');
     this.update();
   }
-  private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number) {
+  private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number, label?: string) {
     n = Math.max(0, Math.round(n));
     if (meter.max !== max) meter.max = max;
     if (meter.value !== n) meter.value = n;
-    say(out, String(n));
+    say(out, label ?? String(n));
   }
   update() {
     const { player, target, wands } = this.lab,
@@ -219,9 +226,30 @@ export class WizardHUD {
     this.panel.dataset.x = player.x.toFixed(1);
     this.panel.dataset.y = player.y.toFixed(1);
     this.panel.dataset.casts = String(wands.casts);
-    this.stat(this.hp, this.hpText, player.hp, 100);
+    const live = this.run !== null, rig = !!slot.rig, r = player.resources;
+    this.panel.dataset.living = String(live);
+    this.panel.dataset.breath = live && r.breath < .36 ? 'low' : '';
+    this.stat(this.hp, this.hpText, player.hp, player.maxHp,
+      live ? Math.ceil(player.hp) + '/' + player.maxHp : undefined);
+    if (live) {
+      this.hp.title = '生命 ' + this.hpText.textContent + ' · 可抢救 ' + Math.ceil(r.wound) +
+        ' · 水膜 ' + Math.ceil(r.film) + ' · 铁壳 ' + Math.ceil(r.shell);
+    }
+    this.wound.style.left = (player.hp / player.maxHp * 100) + '%';
+    this.wound.style.width = (r.wound / player.maxHp * 100) + '%';
+    this.armor.style.width = Math.min(100, (r.film + r.shell) / 34 * 100) + '%';
+    this.armor.dataset.shell = String(r.shell > 0);
+    this.pressure.hidden = !live;
+    this.pressure.value = Math.round(r.pressure);
+    this.pressure.title = '气压囊 ' + this.pressure.value + '% · 蒸汽与上升风补充';
+    this.heat.hidden = !rig;
+    this.heat.value = Math.round(slot.heat ?? 0);
+    this.heat.title = '热容 ' + this.heat.value + '%' + (slot.overheated ? ' · 过载停机' : '');
+    say(this.energyLabel, rig ? '蓄能' : '法力');
     this.stat(this.stamina, this.staminaText, player.stamina, player.staminaMax);
-    this.stat(this.mana, this.manaText, slot.mana, slot.manaMax);
+    const energy = rig ? rigCharge(slot) : slot.mana;
+    const energyLabel = rig ? Math.round(energy) + '·' + this.heat.value + '%' : undefined;
+    this.stat(this.mana, this.manaText, energy, rig ? RIG_CAPACITY : slot.manaMax, energyLabel);
     say(this.wet, '湿 ' + Math.round(player.stains.wet) + '%');
     say(this.oil, '油 ' + Math.round(player.stains.oiled) + '%');
     say(this.acid, '酸 ' + Math.round(player.stains.corroded) + '%');

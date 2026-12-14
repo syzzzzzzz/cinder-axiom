@@ -11,6 +11,7 @@ export class RiggingDock {
   private readonly reload = control('弹仓', () => this.cycle());
   private readonly fill = control('灌装', () => this.scoop());
   private readonly progress = node('progress');
+  private readonly level = node('meter');
   private readonly notice = node('span');
   private timer = 0;
   constructor(mount: HTMLElement, private readonly lab: () => DungeonLab,
@@ -23,6 +24,10 @@ export class RiggingDock {
     this.progress.max = RELOAD_TICKS;
     this.progress.setAttribute('aria-label', '更换弹仓进度');
     this.notice.setAttribute('role', 'status');
+    this.level.id = 'payloadLevel';
+    this.level.max = 24;
+    this.level.setAttribute('aria-label', '实体弹仓液位');
+    this.reload.append(this.level);
     this.root.append(this.tools, this.reload, this.fill, this.progress, this.notice);
     mount.append(this.root);
   }
@@ -39,7 +44,7 @@ export class RiggingDock {
   scoop() {
     if (this.root.hidden) return;
     const n = fillCartridge(this.lab());
-    this.status(n ? '灌入 ' + n + ' 格介质 · 下一发释放' : '靠近与当前弹仓相符的液池再灌装');
+    this.status(n ? '灌入 ' + n + ' 格介质' : '靠近与当前弹仓相符的物质再抽吸');
     if (n) this.stop();
   }
   private status(label: string) {
@@ -58,11 +63,18 @@ export class RiggingDock {
     const q = d.run.parts?.reload;
     const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
     const state = q ? '换弹中' : slot?.overheated ? '过热 · 冷却中' : id ? PARTS[id].name : '无弹仓';
-    if (this.reload.textContent !== state) this.reload.textContent = state;
+    const volume = slot?.aliquot ?? 0;
+    const labelText = state + (id && id !== 'empty' ? ' ' + volume + '/24' : '');
+    if (this.reload.firstChild?.textContent !== labelText) {
+      if (this.reload.firstChild === this.level) this.reload.prepend(document.createTextNode(labelText));
+      else if (this.reload.firstChild) this.reload.firstChild.textContent = labelText;
+    }
+    this.level.value = volume;
+    this.level.hidden = !id || id === 'empty';
     this.reload.dataset.hot = String(!!slot?.overheated);
     this.reload.title = 'R · 更换当前物质弹仓' + (slot?.heat ? ' · 枪身热量 ' + Math.round(slot.heat) + '%' : '');
     this.progress.hidden = !q;
     if (q) this.progress.value = RELOAD_TICKS - q.remaining;
-    this.fill.hidden = !id || id === 'empty' || id === 'iron';
+    this.fill.hidden = !id || id === 'empty';
   }
 }

@@ -8,13 +8,6 @@ import { clear } from './PocketBottlePhysics';
 import { castFieldSpell, type FieldResult } from './WandFieldSpells';
 import { FOUNDATION } from '../core/TerrainHardness';
 
-export function coolFrame(w: WandSlot) {
-  if (!w.rig || !w.heat) return;
-  const rate = w.rig.FIELD_MOD === 'coolant' ? 1.45 : w.rig.FIELD_MOD === 'galvanic' ? .85 : .48;
-  w.heat = Math.max(0, w.heat - rate);
-  if (w.heat <= 40) w.overheated = false;
-}
-
 export function discharge(w: WandSlot, dx: number, dy: number, owner?: WandOwner) {
   if (!w.rig) return false;
   const stats = rigStats(w.rig);
@@ -122,8 +115,11 @@ export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number,
   const material = payloads[rig.PAYLOAD];
   if (material) {
     const count = material === M.IRON ? 4 : material === M.ACID ? 10 : 22;
-    scatter(sim, f, material, count + (s.aliquot ?? 0), mod, Math.hypot(s.vx, s.vy),
-      mod === 'igniter' && rig.COUPLER !== 'delay');
+    const extra = s.aliquot ?? 0, loaded = s.aliquotMaterial ?? material;
+    const velocity = Math.hypot(s.vx, s.vy);
+    const lightOil = mod === 'igniter' && rig.COUPLER !== 'delay';
+    scatter(sim, f, material, count + (loaded === material ? extra : 0), mod, velocity, lightOil);
+    if (extra && loaded !== material) scatter(sim, f, loaded, extra, mod, velocity);
   }
   if (s.venting || rig.CHASSIS === 'pulse' || rig.CHASSIS === 'mortar') shock(sim, f, targets, !!s.venting);
   const a = px - f.dx, b = py - f.dy;
