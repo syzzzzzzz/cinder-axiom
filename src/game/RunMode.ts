@@ -12,7 +12,7 @@ import { readRunRecords } from '../gameplay/RoguelikeRun';
 import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
 import { gameState } from './RuntimeSnapshot';
-import { equipArchetype, isArchetype, isArchetypeUnlocked, returnStartingKit } from '../progression/Archetypes';
+import { equipArchetype, isArchetype, isArchetypeUnlocked } from '../progression/Archetypes';
 import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { throwPocketBottle } from '../gameplay/PocketBottle';
 import { RunKitPicker } from '../ui/RunKitPicker';
@@ -57,12 +57,13 @@ export function createRunMode(
   function applyKit(kit: StarterKitId, payload?: string) {
     const { run, wizard } = session.dungeon;
     const wands = wizard.wands;
-    if (payload !== undefined && !ELEMENT_IDS.some(id => id === payload)) return false;
-    if (isArchetype(kit) || kit==='RANDOM')
-      return equipArchetype(run,wands,kit,session.compendium.count,session.compendium.bossDefeated);
-    if (!returnStartingKit(run) || !run.chooseKit(wands, kit)) return false;
-    if (!payload || !wands.configure(0, wands.slots[0].modifier, payload)) return true;
-    run.learnSpell(wands.slots[0].projectile);
+    const recipe = ELEMENT_IDS.find(id => id === payload);
+    if (payload !== undefined && !recipe) return false;
+    const granted = isArchetype(kit) || kit === 'RANDOM'
+      ? equipArchetype(run, wands, kit, session.compendium.count, session.compendium.bossDefeated)
+      : run.chooseKit(wands, kit);
+    if (!granted) return false;
+    if (recipe) run.learnSpell(recipe);
     return true;
   }
   function chooseStarter(kit: StarterKitId, payload?: string) {

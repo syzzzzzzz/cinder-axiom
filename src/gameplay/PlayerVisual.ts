@@ -5,7 +5,7 @@ import { playerPuppet, type PlayerPuppet } from './PlayerPuppet';
 type Ctx=CanvasRenderingContext2D;
 const hitInk=()=>reducedMotion()?'#bf9eab':white;
 const dark='#1f162d',lining='#513f83',violet='#8d72d9',gold='#ffd47d',aqua='#95fff1',white='#ffffff';
-const hues=['',violet,gold,aqua,'#ffe7ae','#93eaff'];
+const hues=['',violet,gold,aqua,'#ffe7ae','#93eaff','#ffad61'];
 const spark=['#ffdc81','#ff8948'];
 
 function bar(c:Ctx,x:number,y:number,w:number,h:number,color:string){
@@ -54,7 +54,7 @@ function wandArm(c:Ctx,a:PlayerPuppet,x:number,y:number,preheat:boolean,frame:nu
   thread(c,x,y,handX,handY,a.flash?hitInk():lining,2);
   thread(c,handX-u,handY-v,tipX,tipY,a.flash?hitInk():'#df9554');
   bar(c,handX,handY,1,1,a.flash?hitInk():gold);
-  bar(c,tipX,tipY,2,2,a.flash?hitInk():aqua);
+  bar(c,tipX,tipY,2,2,a.flash?hitInk():a.gemColor);
   bar(c,tipX+u,tipY+v,1,1,white);
   // Draw only on the actor canvas: no SPARK material, heat, light-field feedback or blast impulse.
   if(preheat){

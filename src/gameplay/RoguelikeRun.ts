@@ -1,3 +1,5 @@
+import { newAscension } from './Ascension';
+import { grantOpeningRecipe, type OpeningRecipe } from './OpeningRecipe';
 import { AlchemyAnvil } from './AlchemyAnvil';
 import { ELEMENT_IDS } from './ElementSpellStats';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
@@ -18,7 +20,7 @@ interface FloorPlan {
   biomeId: Biome;
   mutatorIds: Mutation[];
 }
-type RunState = 'playing' | 'rest' | 'choice' | 'victory' | 'dead';
+type RunState = 'playing' | 'ascend' | 'rest' | 'choice' | 'victory' | 'dead';
 type Kind = 'spell' | 'wand' | 'perk';
 export interface RewardCard {
   id: string;
@@ -92,6 +94,7 @@ export class RoguelikeRun {
   }
   seed = '';
   floor = 1;
+  ascension = newAscension();
   state: RunState = 'playing';
   gold = 0;
   kills = 0;
@@ -100,12 +103,15 @@ export class RoguelikeRun {
   choices: RewardCard[] = [];
   selected = -1;
   perks = perks();
+  openingRecipe?: OpeningRecipe;
   private chainLoadout = false;
   amplifiers: Amp[] = ['BALANCED'];
   chooseKit(wands: Wands, id: keyof typeof START_KITS) {
     if (this.state !== 'playing' || (id !== 'oil' && id !== 'storm')) return false;
     this.chainLoadout = true;
+    if (this.large) return grantOpeningRecipe(this, wands, id);
     wands.startRunKit(id);
+    wands.ascensions = this.ascension.owned;
     for (const w of wands.slots) {
       if (!this.projectiles.includes(w.projectile)) this.projectiles.push(w.projectile);
       if (!this.modifiers.includes(w.modifier)) this.modifiers.push(w.modifier);
@@ -185,12 +191,14 @@ export class RoguelikeRun {
     this.debugAssisted = false;
     this.isSandboxed = false;
     this.seed = seed;
+    this.ascension = newAscension();
     this.floor = 1;
     this.state = 'playing';
     this.gold = this.kills = this.envKills = this.activeTicks = 0;
     this.choices = [];
     this.selected = -1;
     this.perks = perks();
+    this.openingRecipe = undefined;
     this.chainLoadout = false;
     this.amplifiers = ['BALANCED'];
     this.modifiers = starterMods();

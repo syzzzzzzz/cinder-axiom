@@ -1,3 +1,4 @@
+import { AscensionHUD } from './AscensionHUD';
 import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { CrucibleHUD } from './CrucibleHUD';
@@ -8,6 +9,7 @@ import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
 import { AMPS } from '../gameplay/WandChains';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
+import { Wayfinder } from './Wayfinder';
 import { TacticalMap } from './TacticalMap';
 import { get } from './HUD';
 import { node } from './WandInspector';
@@ -50,6 +52,7 @@ export class DungeonHUD {
   private readonly home = this.console.parentElement!;
   private readonly anchor = this.console.nextElementSibling;
   private readonly mapCanvas = get<HTMLCanvasElement>('tacticalMap');
+  private readonly wayfinder = new Wayfinder(get('stage'));
   private readonly mapDock = get('tacticalMapDock');
   private readonly map = new TacticalMap(this.mapCanvas);
   private readonly sandboxBadge = document.createElement('span');
@@ -59,6 +62,7 @@ export class DungeonHUD {
   private current = false;
   private readonly core = new CrucibleHUD(get('stage'));
   private readonly comparison: GearComparison;
+  private readonly ascension: AscensionHUD;
   private readonly forge: ShrineForge;
   private readonly tools = node('details');
   private readonly loading = node('dialog');
@@ -73,10 +77,13 @@ export class DungeonHUD {
     finish: () => void,
     abyss: () => void,
     jump: (depth: number, biomeId?: string, ids?: string[]) => void,
+    stopInput: () => void,
+    resume: () => void,
     private readonly pickedReward: (id: string) => void = () => {},
   ) {
     this.gradient.id = 'depthGradientHUD';
     this.floor.after(this.gradient);
+    this.ascension = new AscensionHUD(stopInput, resume);
     this.comparison = new GearComparison(this.overlay.parentElement!);
     this.forge = new ShrineForge(lab, this.equip, () => {
       this.updateActions();
@@ -188,8 +195,10 @@ export class DungeonHUD {
     get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
     document.body.classList.toggle('dungeon-hide', active);
     if (!active) {
+      this.wayfinder.hide();
       this.core.root.hidden = true;
       this.comparison.box.hidden = true;
+      this.ascension.hide();
       this.forge.show(false);
       this.sandboxBadge.hidden = true;
       this.map.release();
@@ -208,6 +217,7 @@ export class DungeonHUD {
   }
   update() {
     if (!this.current) return;
+    this.wayfinder.update(this.lab);
     this.sandboxBadge.hidden = !this.lab.run.isSandboxed;
     const hall = this.hall ??= this.bar.querySelector<HTMLButtonElement>('#reselectArchetype') ?? undefined;
     if (hall) hall.hidden = !canReselectStarter(this.lab);
@@ -242,7 +252,9 @@ export class DungeonHUD {
     } else say(this.gradient,'');
     say(this.tally, '金币 ' + r.gold + ' · 击杀 ' + r.kills + ' · 环境击杀 ' + r.envKills);
     const w=this.lab.wizard.wands;
-    this.comparison.update(this.lab.gear.nearby,w.slots[w.selected],r.gold);
+    this.ascension.update(this.lab);
+    const nearby = this.lab.gear.nearby;
+    this.comparison.update(nearby, w.slots[w.selected], r.gold, w.slots.length, this.lab.camera);
     const bossPortal=this.lab.bossPortal;
     this.core.update(r.state==='playing' ? this.lab.boss?.snapshot() : undefined,bossPortal);
     const contract = this.lab.contract;
@@ -263,6 +275,7 @@ export class DungeonHUD {
           : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓'
           : vault ? '密库 · E 布置样品' : contract?.prompt ?? '',
     );
+    if (nearby?.beacon || key === 'ascend') this.portal.hidden = true;
     if (this.lastState !== key) {
       this.lastState = key;
       this.refresh();
@@ -282,7 +295,7 @@ export class DungeonHUD {
     const r = this.lab.run,
       rest = r.state === 'rest',
       choice = r.state === 'choice',
-      closed = r.state === 'playing' || r.state === 'dead';
+      closed = r.state === 'playing' || r.state === 'dead' || r.state === 'ascend';
     if (r.state !== 'playing') this.core.root.hidden = true;
     if (rest && this.tools.hidden) {
       this.tools.open = !matchMedia('(pointer: coarse), (max-height: 540px)').matches;

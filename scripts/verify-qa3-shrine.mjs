@@ -94,13 +94,16 @@ try {
     const d = window.__MININOITA__.dungeon;
     return {
       biome: d.run.biomeId, spawn: d.layout.spawn,
-      wand: d.wizard.wands.slots[0].name, spell: d.run.projectiles.includes('CHAIN_LIGHTNING'),
+      wand: d.wizard.wands.slots[d.wizard.wands.selected].name,
+      starters: d.wizard.wands.slots.slice(0, 2).map(q => q.projectile),
+      spell: d.run.projectiles.includes('CHAIN_LIGHTNING'),
       gold: d.run.gold, ...window.loadGate,
     };
   });
   assert.equal(next.biome, 'CRYSTAL_HALL');
   assert.deepEqual(next.spawn, { x: 792, y: 196 });
   assert.match(next.wand, /磁葬/);
+  assert.deepEqual(next.starters, ['SPARK_BOLT', 'MINING_LASER']);
   assert.equal(next.spell, true);
   assert.equal(next.gold, bought.gold);
   assert.equal(next.dialogs, 1);

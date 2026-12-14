@@ -1,3 +1,5 @@
+import { stageEncounters } from './EncounterPlacement';
+import { layTrail } from './TrailLights';
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, FIRE, LAVA, SOLID, SPARK, phase } from '../core/materials';
 import { enemyStats } from './EnemyBody';
@@ -37,8 +39,13 @@ function safeFooting(w: GridWorld, p: Point) {
 
 /** The starter cache is on the safe spawn apron. Real encounters occupy already reachable air.
  * This pass neither carves a route nor changes the layout of any later floor. */
-export function stockFirstDepth(w: GridWorld, d: TowerLayout, positions: readonly Point[]) {
-  if (!d.grammar || d.depth !== 1) return;
+export function stockFirstDepth(w: GridWorld, d: TowerLayout, positions: readonly Point[],
+  path?: readonly Point[]) {
+  if (!d.grammar) return true;
+  if (d.depth !== 1) {
+    if (path) layTrail(w, d, path);
+    return true;
+  }
   const spawn = d.spawn, feet = spawn.y + 12;
   const toward = Math.sign(d.exit.x - spawn.x) || 1;
   const nearby = [...d.chests, ...d.enemies, ...(d.entities ?? []), ...(d.biomeDevices ?? [])];
@@ -52,6 +59,8 @@ export function stockFirstDepth(w: GridWorld, d: TowerLayout, positions: readonl
   const cache = treasure && { x: treasure.x, y: treasure.y - 4 };
   if (cache) { d.chests.push(cache); nearby.push(cache); }
 
+  if (path) return stageEncounters(w, d, positions, path, FIRST[d.biomeId]);
+  // Small authored practice layouts do not expose a generated tower route.
   let first: Point | undefined;
   for (const kind of FIRST[d.biomeId]) {
     const [width, height] = enemyStats[kind];
@@ -74,4 +83,5 @@ export function stockFirstDepth(w: GridWorld, d: TowerLayout, positions: readonl
     nearby.push(actor);
     first ??= best;
   }
+  return true;
 }

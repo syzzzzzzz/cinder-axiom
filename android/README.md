@@ -19,9 +19,9 @@ In the repository root run, in order:
     npm run build
     python android/build_apk.py
 
-For the separate QA.4 flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
+For the separate QA.5 flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
 The `--playtest` flag selects a separate manifest with a different Android application ID;
-it does not replace the default app. Cover-installing QA.3 also requires the same signing certificate.
+it does not replace the default app. Cover-installing QA.4 also requires the same signing certificate.
 
 On Windows set ANDROID_HOME with PowerShell and use py -3 instead of python.
 The script checks dist assets byte for byte, verifies the signature and alignment.

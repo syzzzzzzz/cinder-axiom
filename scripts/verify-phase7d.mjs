@@ -61,7 +61,11 @@ try{
     })));
   };
   const oil=await startFromMenu('oil');
-  assert.equal(oil.length,2);assert.ok(oil.some(w=>w.amplifier==='OVERHEAT'));
+  assert.deepEqual(oil.map(w=>w.carrier),['SPARK_BOLT','MINING_LASER']);
+  assert.ok(await page.evaluate(()=>{
+    const r=window.__MININOITA__.dungeon.run;
+    return r.amplifiers.includes('OVERHEAT') && r.anvil.bottles.OIL===1;
+  }));
   await page.evaluate(()=>{
     const d=window.__MININOITA__.dungeon, p=d.wizard.player;
     p.x=d.layout.exit.x+1;p.y=d.layout.exit.y+1;p.vx=p.vy=0;
@@ -106,7 +110,11 @@ try{
   assert(restart.changedSeed);assert.equal(restart.state,'playing');assert.equal(restart.slots,2);
   await api('setMode','MENU');
   const storm=await startFromMenu('storm');
-  assert.equal(storm.length,2);assert.ok(storm.some(w=>w.carrier==='WATER_FLASK'));
+  assert.deepEqual(storm.map(w=>w.carrier),['SPARK_BOLT','MINING_LASER']);
+  assert.ok(await page.evaluate(()=>{
+    const r=window.__MININOITA__.dungeon.run;
+    return r.projectiles.includes('WATER_FLASK') && r.anvil.bottles.CRYO_GEL===1;
+  }));
   await api('setMode','MENU');
   let rows=[];
   for(let i=0;i<40;i++){

@@ -1,7 +1,7 @@
 import { FOUNDATION } from '../core/TerrainHardness';
 import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
 import { releaseCombatFlux } from './CombatInduction';
-import { affixDamage, affixImpact, affixMana, type WandAffix } from './WandAffixes';
+import { affixDamage, affixImpact, type WandAffix } from './WandAffixes';
 import { ShotPool, type Shot } from './ShotPool';
 import { WandGlowPool } from './WandGlowPool';
 import { group, targetAt, type Targets } from './SpellContact';
@@ -11,17 +11,18 @@ import { ROLE_MODS } from './WandCatalog';
 import { reserveInfusion, releaseInfusion, type ReservedInfusion } from './AlchemyAnvil';
 import { conductiveArc } from './ConductiveArc';
 import { isElement, elementImpact, heatMud, tracePrism, type PrismRay } from './ElementSpells';
-import { AMPS, castCost, crystalBend, smokeLoss, startPair, thawFace, oilPrimer, strikeCrack,
+import { AMPS, castCost, crystalBend, smokeLoss, startPair, thawFace, oilPrimer,
   type Amp, type WandOwner, type START_KITS } from './WandChains';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { ICE, CRYSTAL, AIR, GAS, phase, STONE, ROCK, WOOD, WATER, MUD, OIL, ACID, SPARK, FIRE
+import { ICE, CRYSTAL, AIR, GAS, phase, conducts, STONE, ROCK, WOOD, WATER, MUD, OIL, ACID, SPARK, FIRE
 } from '../core/materials';
 import { WandPrograms, previewProgram, type ProgramCard } from './WandProgram';
-import { MODIFIERS, PROJECTILES, wand, defaults, spells, castDelayTicks, wandSpread,
+import { MODIFIERS, PROJECTILES, wand, defaults, spells, wandSpread,
   type Projectile, type Modifier, type SpellTarget } from './WandCatalog';
 export { MODIFIERS, PROJECTILES, MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile,
   type SpellTarget, type WandSlot } from './WandCatalog';
-const costs=new WeakMap<readonly ProgramCard[],number>();
+import { arcCells, boltContact, isBolt } from './AscensionPowers';
+import { beginRecovery, volleyAngle, volleyCost } from './WandVolley';
 const valid = (s: SimulationEngine, x: number, y: number) =>
   x >= 0 && x < s.world.width && y >= 0 && y < s.world.height;
 export class Wands {
@@ -47,6 +48,7 @@ export class Wands {
     return this.emission > 0 ? 1 : 2;
   }
   onNotice?: (text: 'NO MANA' | 'WET CRIT!', x: number, y: number) => void;
+  ascensions: readonly string[] = [];
   slots = defaults();
   rogue = false;
   owner?: WandOwner;
@@ -83,6 +85,7 @@ export class Wands {
     this.roles.reset(); this.lastPrismRays = [];
     this.emission = 0;
     this.rogue = false;
+    this.ascensions = [];
     this.slots = defaults();
     this.selected = this.casts = this.shots = 0;
     this.seed = 37;
@@ -93,8 +96,8 @@ export class Wands {
     this.reset();
     this.rogue = true;
     this.slots = [
-      wand('矿灯火花杖', 'NONE', 'SPARK_BOLT', 7, 22, 90, 33, 0, 5),
-      wand('微型开掘杖', 'NONE', 'MINING_LASER', 9, 22, 110, 35, 0, 5),
+      wand('火矢 · 点油打怪', 'NONE', 'SPARK_BOLT', 7, 22, 90, 33, 0, 5),
+      wand('光束 · 长按破岩', 'NONE', 'MINING_LASER', 9, 22, 110, 35, 0, 5),
     ];
   }
   restock() {
@@ -110,19 +113,7 @@ export class Wands {
   }
   manaCost(i = this.selected) {
     const w = this.slots[i];
-    if (!w) return 0;
-    if(w.program){
-      const cached=costs.get(w.program);
-      if(cached!==undefined)return cached;
-      const preview=previewProgram(w.program);
-      if(!preview.ok)return Infinity;
-      costs.set(w.program,preview.cost);
-      return preview.cost;
-    }
-    return (
-      spells[w.projectile][0] * (w.modifier === 'TRIPLE_CAST' ? 3 : 1) +
-      (w.modifier === 'TRIGGER_LIGHTNING' ? 4 : w.modifier === 'FLAME_TRAIL' ? 3 : 0)
-    ) * (w.amplifier === 'FOCUS' ? 2 : 1) + affixMana(w.affix);
+    return w ? volleyCost(w, this.ascensions) : 0;
   }
   select(i: number) {
     if (Number.isInteger(i) && this.slots[i]) this.selected = i;
@@ -147,8 +138,11 @@ export class Wands {
     y = Math.floor(y);
     if (x >= 0 && y >= 0) this.fx.add(x, y, r, g, b, life);
   }
-  visitTrails(put:(x:number,y:number,vx:number,vy:number)=>void){
-    for(let i=0;i<Math.min(16,this.moving.length);i++){const f=this.moving[i];put(f.x,f.y,f.vx,f.vy);}
+  visitTrails(put:(x:number, y:number, vx:number, vy:number, ember?:boolean)=>void) {
+    for (let i=0; i<Math.min(16, this.moving.length); i++) {
+      const f = this.moving[i];
+      put(f.x, f.y, f.vx, f.vy, isBolt(f.p) && f.m !== 'TRIGGER_LIGHTNING');
+    }
     for(const f of this.programs.active)if(!f.held)put(f.x,f.y,f.vx,f.vy);
   }
   forEachGlow(fn: (x: number, y: number, r: number, g: number, b: number) => void) {
@@ -191,8 +185,8 @@ export class Wands {
     this.roles.impact(sim,s.role,prevX,prevY,s.vx,s.vy);
     releaseInfusion(s.infusion, sim, prevX, prevY, s.vx, s.vy);
     const direct = targetAt(t, x, y);
-    if (!direct && s.p === 'SPARK_BOLT') strikeCrack(sim, x, y, s.vx, s.vy);
-    if (direct && !s.sprayHits?.has(direct)) {
+    if (!direct || !s.pierced.has(direct)) boltContact(this.ascensions, sim, s, x, y, direct);
+    if (direct && !s.sprayHits?.has(direct) && !s.pierced.has(direct)) {
       this.hit(direct, s.p, s.m,'',undefined,x,y,s.affix);
       if (direct.dead && s.affix === 'FLUX_WAKE') releaseCombatFlux(sim,x,y,group(t),direct);
       s.sprayHits?.add(direct);
@@ -205,6 +199,11 @@ export class Wands {
       if (direct?.vx !== undefined) direct.vx += 3 * s.vx / d;
       if (direct?.vy !== undefined) direct.vy += 3 * s.vy / d - 0.6;
     }
+    const limit = arcCells(s, this.ascensions);
+    // Charge the connected path before a fireball or overheat burst evaporates it.
+    const earlyArc = limit > 0 && isBolt(s.p) && this.ascensions.includes('circuit') &&
+      conducts(sim.world.mat[y * sim.world.width + x]);
+    if (earlyArc) this.arc(sim, x, y, limit, t, direct);
     const oilReady = s.m === 'OIL_PRIMER' && oilPrimer(sim, x, y, direct?.stains?.oiled);
     if (s.p === 'FIREBALL' || s.amp === 'OVERHEAT' || oilReady) {
       const primed = s.m !== 'OIL_PRIMER' || oilReady;
@@ -235,15 +234,7 @@ export class Wands {
           }
         }
     }
-    if (s.m === 'TRIGGER_LIGHTNING' || s.p === 'CHAIN_LIGHTNING' || (s.p === 'SPARK_BOLT' && s.m !== 'TIMED_SPARK'))
-      this.arc(
-        sim,
-        x,
-        y,
-        s.p === 'CHAIN_LIGHTNING' ? 260 : s.m === 'TRIGGER_LIGHTNING' ? 125 : 8,
-        t,
-        direct,
-      );
+    if (limit && !earlyArc) this.arc(sim, x, y, limit, t, direct);
     const v = spells[s.p];
     this.light(x, y, v[5], v[6], v[7], 9);
   }
@@ -331,7 +322,8 @@ export class Wands {
     }
     const w = this.slots[this.selected],
       v = spells[w.projectile],
-      n = w.modifier === 'TRIPLE_CAST' ? 3 : 1,
+      paired = isBolt(w.projectile) && this.ascensions.includes('double'),
+      n = (w.modifier === 'TRIPLE_CAST' ? 3 : 1) * (paired ? 2 : 1),
       cost = this.manaCost();
     if (fire && !w.cooldown && w.mana < cost) this.onNotice?.('NO MANA', x, y);
     const allowed=fire&&!w.cooldown&&w.mana>=cost&&Math.hypot(aimX-x,aimY-y)>.01;
@@ -341,19 +333,14 @@ export class Wands {
       w.mana-=cost;
       this.casts++;
       this.emission=3;
-      const period = castDelayTicks(w) + (this.carry.get(w) ?? 0);
-      w.cooldown = Math.ceil(period - 1e-9);
-      this.carry.set(w, period - w.cooldown);
-      if (--w.remaining <= 0) {
-        w.cooldown += w.amplifier === 'BLOOD' ? Math.ceil(w.rechargeTime / 2) : w.rechargeTime;
-        w.remaining = w.burst;
-      }
+      beginRecovery(w, this.carry, this.ascensions);
       if(w.program)this.shots++;
     }
     this.programs.step(sim,target);
     if(accepted&&!w.program){
       const infusion = reserveInfusion(w), role=this.roles.ticket(w.modifier);
-      const speed=w.amplifier==='HIGH_PRESSURE'?1.8:1;
+      const hammer = isBolt(w.projectile) && this.ascensions.includes('hammer');
+      const speed = w.amplifier === 'HIGH_PRESSURE' || hammer ? 1.8 : 1;
       if (w.projectile === 'THERMITE_LANCE' && this.owner) {
         const d = Math.hypot(aimX - x, aimY - y);
         this.owner.vx -= 2.8 * (aimX - x) / d;
@@ -366,7 +353,7 @@ export class Wands {
           const spreadUnit = drops > 1 ? 2 * j / (drops - 1) - 1 : 2 * this.random() - 1;
           const theta =
             Math.atan2(aimY - y, aimX - x) +
-            ((spreadUnit * wandSpread(w) + (i - (n - 1) / 2) * 11) * Math.PI) / 180;
+            ((spreadUnit * wandSpread(w) + volleyAngle(i, n, paired)) * Math.PI) / 180;
           const s = this.shotPool.take();
           if (!s) continue;
           s.x = x; s.y = y; s.dist = 0;
@@ -398,6 +385,7 @@ export class Wands {
         s.vx += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityX(s.x, s.y) * 0.055));
         s.vy += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityY(s.x, s.y) * 0.055));
       }
+      const piercing = s.p === 'SPARK_BOLT' && this.ascensions.includes('pierce');
       const v = spells[s.p],
         dx = s.vx,
         dy = s.vy,
@@ -416,14 +404,17 @@ export class Wands {
         const cell = sim.world.mat[b * sim.world.width + a];
         if (a !== px || b !== py) s.dist += smokeLoss(cell, s.amp);
         const hit = targetAt(target, a, b);
-        if (hit && s.amp === 'FOCUS') {
+        const blocked = cell !== AIR && phase[cell] !== GAS && cell !== SPARK;
+        const pass = s.amp === 'FOCUS' || (piercing && !blocked && hit?.combatant && !!hit.stains);
+        if (hit && pass) {
           if (!s.pierced.has(hit) && !s.sprayHits?.has(hit)) {
+            boltContact(this.ascensions, sim, s, a, b, hit);
             this.hit(hit,s.p,s.m,'',undefined,a,b);
             s.sprayHits?.add(hit);
           }
           s.pierced.add(hit);
         }
-        if ((hit && s.amp !== 'FOCUS') || (cell !== AIR && phase[cell] !== GAS && cell !== SPARK)) {
+        if ((hit && !pass) || blocked) {
           this.impact(sim, s, a, b, px, py, target);
           return false;
         }

@@ -60,7 +60,7 @@ export function createInputController(
       hud.wizardHUD.select((w.selected + w.slots.length + (action === 'prev' ? -1 : 1)) % w.slots.length);
     } else if (session.isDungeon()) {
       if (action === 'interact') {
-        if (!session.lore.key('KeyE', false)) actions.enterPortal();
+        if (d.gear.nearby?.beacon || !session.lore.key('KeyE', false)) actions.enterPortal();
       } else if (action === 'roll') d.triggerDash();
       else DungeonCombat.handle(d, action === 'kick' ? 'KeyF' : 'KeyX');
     }
@@ -263,7 +263,8 @@ export function createInputController(
     const playing = session.isWizard() && !session.pausedByMenu && !session.pendingStarter &&
       (!session.isDungeon() || session.dungeon.run.state === 'playing');
     const code = playing ? bindings.resolve(e.code) : e.code;
-    if(!editing && !e.ctrlKey && !e.metaKey && !e.altKey && session.lore.key(code,e.repeat)){
+    const interactLoot = playing && session.isDungeon() && code === 'KeyE' && session.dungeon.gear.nearby?.beacon;
+    if (!editing && !e.ctrlKey && !e.metaKey && !e.altKey && !interactLoot && session.lore.key(code, e.repeat)) {
       e.preventDefault();return;
     }
     if (e.code === 'KeyR' && !editing && !e.ctrlKey && !e.metaKey && !e.altKey &&
@@ -373,12 +374,12 @@ export function createInputController(
             (code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
               supportsBossInteraction(session.dungeon)))) {
           e.preventDefault();
-          actions.enterPortal();
+          if (!e.repeat) actions.enterPortal();
         }
         return;
       }
       if (session.isDungeon() && session.dungeon.run.state !== 'playing') {
-        if (!e.repeat && e.key >= '1' && e.key <= '3') hud.wizardHUD.select(Number(e.key) - 1);
+        if (!e.repeat && e.key >= '1' && e.key <= '4') hud.wizardHUD.select(Number(e.key) - 1);
         return;
       }
       const move = movement(code);
@@ -415,7 +416,7 @@ export function createInputController(
         hud.wizardHUD.setPaint(!session.wizard.paint);
         return;
       }
-      if (e.key >= '1' && e.key <= '3') {
+      if (e.key >= '1' && e.key <= '4') {
         hud.wizardHUD.select(Number(e.key) - 1);
         return;
       }

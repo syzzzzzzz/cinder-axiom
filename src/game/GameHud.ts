@@ -67,6 +67,11 @@ export function createGameHud(
       }
     },
     actions.jumpDepth,
+    actions.stopInput,
+    () => {
+      wizardHUD.sync();
+      if (session.paused) actions.toggle();
+    },
     telemetry.pick,
   );
   wizardHUD.visible(false);

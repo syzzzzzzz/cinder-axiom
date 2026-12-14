@@ -2,6 +2,7 @@ import type { SimulationEngine } from '../core/SimulationEngine';
 import type { AirflowField } from '../physics/AirflowField';
 import type { Player } from './Player';
 import type { Wands } from './Wands';
+import { wandColor } from './WandBelt';
 import { clear } from './PocketBottlePhysics';
 
 const SEGMENT=1.42, POINTS=7, TAU=Math.PI*2;
@@ -58,6 +59,7 @@ export class PlayerPuppet {
   private castCount=0;
   private lastX=0;
   private lastY=0;
+  gemColor='#95fff1';
   stride=0;
   gait=0;
   recoil=0;
@@ -77,13 +79,14 @@ export class PlayerPuppet {
     this.x.fill(p.x+3);this.y.fill(p.y+6);
     this.oldX.set(this.x);this.oldY.set(this.y);
   }
-  private readonly streak=(x:number,y:number,vx:number,vy:number)=>{
-    this.ink.add(x-vx,y-vy,x,y,3);
+  private readonly streak=(x:number,y:number,vx:number,vy:number,ember=false)=>{
+    this.ink.add(x-vx,y-vy,x,y,ember ? 6 : 3);
   };
   step(s:SimulationEngine,p:Player,w:Wands,aimX:number,aimY:number,fired:boolean){
     if(this.map!==s.world||Math.abs(p.x-this.lastX)>16||Math.abs(p.y-this.lastY)>16){
       this.map=s.world;this.place(p,w.casts);
     }
+    this.gemColor = wandColor(w.slots[w.selected]);
     const dx=p.x-this.lastX,dy=p.y-this.lastY,cx=p.x+3;
     this.flash=this.hp>p.hp?2:Math.max(0,this.flash-1);
     this.hp=p.hp;

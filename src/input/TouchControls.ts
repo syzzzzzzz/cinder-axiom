@@ -11,7 +11,7 @@ import { guidedAngle, nearInteraction, touchFlask } from './TouchActions';
 import { DUNGEON_CAST_DRAG_PX, DUNGEON_CAST_HOLD_MS, TouchState, type Role } from './TouchState';
 import { bindMobileDismiss, closeLabFactors } from '../ui/MobileDismiss';
 
-const wandKeys = ['wand1', 'wand2', 'wand3'] as const;
+const wandKeys = ['wand1', 'wand2', 'wand3', 'wand4'] as const;
 type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu'>;
 export function mountTouchControls(s: GameSession, hud: GameHud, actions: Actions, canvas: HTMLCanvasElement,
   resize: (w: number, h: number) => void) {
@@ -127,7 +127,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       event.target.closest('#hubInks button,#hubEnemies button,#puzzleTools button')) chooseBrush();
   }, true);
   function action(id: KeyId) {
-    if (id === 'interact' && nearInteraction(s) && !s.lore.key('KeyE', false)) actions.enterPortal();
+    if (id === 'interact' && nearInteraction(s) &&
+        (s.dungeon.gear.nearby?.beacon || !s.lore.key('KeyE', false))) actions.enterPortal();
     if (id === 'pause') actions.showPauseMenu();
     if (id === 'codex') document.querySelector<HTMLButtonElement>('[data-open-compendium]')?.click();
     if (id === 'inspect') document.querySelector<HTMLButtonElement>('[aria-controls="wandInspector"]')?.click();
@@ -149,7 +150,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (!erase) { armBrush(); closeLabFactors(); setTools(false); }
       setErase(!erase);
     } else if (id !== 'drawer' && erase) setErase(false);
-    if (id === 'wand1' || id === 'wand2' || id === 'wand3') hud.wizardHUD.select(Number(id.slice(-1))-1);
+    if (id.startsWith('wand')) hud.wizardHUD.select(Number(id.slice(-1))-1);
   }
   function down(e: PointerEvent) {
     const m = mode();
@@ -252,14 +253,15 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       keys.sandbox.setAttribute('aria-label', label);
     }
     hide(keys.interact, !nearInteraction(s)); hide(keys.flask, !s.isDungeon());
-    hide(keys.wand3, w.wands.slots.length < 3); hide(keys.inspect, m !== 'play');
+    hide(keys.inspect, m !== 'play');
     if (m === 'play' && s.isDungeon()) {
       const label = flask.label();
       if (keys.flask.textContent !== label) keys.flask.textContent = label;
     }
     const { slots, selected } = w.wands;
-    for (let i = 0; i < slots.length; i++) {
+    for (let i = 0; i < wandKeys.length; i++) {
       const key = keys[wandKeys[i]], pressed = String(i === selected);
+      hide(key, !slots[i] && !s.isDungeon());
       if (key.getAttribute('aria-pressed') !== pressed) key.setAttribute('aria-pressed', pressed);
       updateWandWarning(key, slots[i], i, true);
     }

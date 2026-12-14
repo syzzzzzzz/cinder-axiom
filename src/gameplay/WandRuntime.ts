@@ -1,3 +1,4 @@
+import { BELT_SIZE } from './WandBelt';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { ReservedInfusion } from './AlchemyAnvil';
 import type { ArchetypeSpells, RoleTicket } from './ArchetypeSpells';
@@ -39,7 +40,7 @@ export type WandRuntime=ReturnType<typeof saveRuntime>;
 export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellTarget[],sim?:SimulationEngine){
   const data=structuredClone(snapshot);
   check(data.version===1&&data.moving.length<=4096&&data.lights.length<=4096*6&&data.lights.length%6===0);
-  check(data.slots.length>0&&data.slots.length<=3&&data.carry.length===data.slots.length);
+  check(data.slots.length>0&&data.slots.length<=(data.rogue ? BELT_SIZE : 3)&&data.carry.length===data.slots.length);
   check([data.shots,data.casts,data.emission,data.selected,data.seed].every(uint)&&data.selected<data.slots.length);
   check(data.seed<=0xffffffff&&typeof data.rogue==='boolean'&&data.lights.every(Number.isFinite));
   for(const w of data.slots){

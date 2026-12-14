@@ -57,14 +57,14 @@ body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
   transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
 }
 #touch-controls :is([data-touch-id=pause],[data-touch-id=codex],[data-touch-id=inspect]) { border-radius: 10px; }
-#touch-controls :is([data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=flask]) {
+#touch-controls :is([data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]) {
   border-radius: 10px; border-color: #b99b68;
 }
 :is(#touch-controls,.touch-designer-field)[data-mode=play] :is([data-touch-id=drawer],[data-touch-id=erase]),
 :is(#touch-controls,.touch-designer-field)[data-mode=tools] :is(
   [data-touch-id=kick],[data-touch-id=dive],
   [data-touch-id=stick],[data-touch-id=cast],[data-touch-id=jump],[data-touch-id=dash],[data-touch-id=interact],
-  [data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=flask]
+  [data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]
 ) { display: none; }
 #touch-orientation { display: none; }
 @media (orientation:portrait) {
@@ -237,4 +237,15 @@ body.touch-enabled[data-mode=ROGUELIKE]:has(#touch-controls[data-mode=tools]) #h
   .touch-enabled:has(#touch-controls[data-mode=play]) #portalHint:not([hidden]) {
     top: calc(24dvh + 70px); max-width: 80vw;
   }
+}
+
+#touch-controls [data-touch-id^=wand] {
+  white-space:pre; font-size:clamp(8px,calc(var(--ts) * .225),12px);
+  line-height:1.44; color:var(--wand-ink); border-color:#586374;
+}
+#touch-controls [data-touch-id^=wand][aria-pressed=true] {
+  opacity:1; border-color:var(--wand-ink); box-shadow:inset 0 -3px var(--wand-ink);
+}
+#touch-controls [data-touch-id^=wand]:disabled {
+  border-style:dashed; background:#141c2cd9; color:#acbbcb; opacity:.65;
 }

@@ -1,5 +1,6 @@
 import type { WandSlot } from '../gameplay/WandCatalog';
 import { wandHazard } from '../gameplay/WandSafety';
+import { wandColor, wandLabel } from '../gameplay/WandBelt';
 
 const notes = {
   dig: '开掘危险 · 按住 0.2 秒切削，轻点仅预热',
@@ -8,13 +9,29 @@ const notes = {
   '': '',
 };
 
-// Gear can be replaced or infused in place without selecting a different slot.
-export function updateWandWarning(button: HTMLButtonElement, slot: WandSlot, index: number, touch = false) {
-  const hazard = wandHazard(slot);
-  if (button.dataset.hazard === hazard && button.dataset.wandName === slot.name) return;
+// Both the phone and desktop belts must notice an in-place reforge or a pickup without reselecting.
+export function updateWandWarning(button: HTMLButtonElement, slot: WandSlot | undefined, index: number, touch = false) {
+  const hazard = slot ? wandHazard(slot) : '';
+  const label = slot ? wandLabel(slot) : '空槽';
+  const name = slot?.name ?? '';
+  if (button.dataset.hazard === hazard && button.dataset.wandName === name && button.dataset.label === label) return;
   button.dataset.hazard = hazard;
-  button.dataset.wandName = slot.name;
-  const name = index + 1 + ' ' + slot.name;
-  button.textContent = touch ? (index + 1) + '·' + (hazard === 'dig' ? '开掘' : slot.name.slice(0, 3)) : name;
-  button.setAttribute('aria-label', hazard ? name + '，' + notes[hazard] : name);
+  button.dataset.wandName = name;
+  button.dataset.label = label;
+  button.disabled = !slot;
+  button.style.setProperty('--wand-ink', slot ? wandColor(slot) : '#9eabc0');
+  const prefix = (index + 1) + ' ';
+  const full = prefix + label;
+  button.setAttribute('aria-label', hazard ? full + '，' + notes[hazard] : full);
+  if (touch) {
+    button.textContent = prefix + label.replace(' · ', '\n');
+    return;
+  }
+  button.textContent = full;
+  if (slot) {
+    const icon = document.createElement('i');
+    icon.className = 'wand-mark';
+    icon.setAttribute('aria-hidden', 'true');
+    button.prepend(icon);
+  }
 }

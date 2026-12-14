@@ -3,7 +3,7 @@ import type { WandSlot } from './WandCatalog';
 export const DIG_HOLD_MS = 200;
 
 // A program replaces the underlying projectile. Never infer capabilities from slot number:
-// the standard starter mines with [2], but existing saves and the demolition class can mine with [1].
+// all fresh runs mine with [2], but previous saves and reforged kits may mine with [1].
 export function isMiningWand(w: WandSlot) {
   return !w.program && w.projectile === 'MINING_LASER';
 }

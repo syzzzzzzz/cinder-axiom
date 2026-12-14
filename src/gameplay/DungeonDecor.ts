@@ -14,7 +14,8 @@ export type DungeonFixture = {
   material: number;
   phase: number;
   biome?: BiomeId;
-  kind: 'torch' | 'brazier' | 'canopy';
+  kind: 'torch' | 'brazier' | 'canopy' | 'waylight';
+  altar?: boolean;
 };
 type Options = {
   seed?: string;
