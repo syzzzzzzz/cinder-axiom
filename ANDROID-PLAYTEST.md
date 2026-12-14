@@ -1,8 +1,8 @@
-# 熔序 / Cinder Axiom 安卓测试版 · 2.3.1-qa.8
+# 熔序 / Cinder Axiom 安卓测试版 · 2.3.1-qa.9
 
-离线运行，需要 Android 8 及以上和支持 WebGL 2 的系统 WebView。应用 ID 为
-`com.mininoita.demo.playtest`，versionCode 为 `20310`。只有使用相同测试签名，才能覆盖安装 QA.7。
-保留旧存档时请勿卸载或清空应用数据。测试包与正式应用分开存储。
+离线运行，需要 Android 8 及以上和支持 WebGL 2 的系统 WebView。新版测试包采用正式应用 ID
+`com.cinderaxiom.game` 和持久化 Release 签名，与使用旧应用 ID 的 QA.8 并存，不自动读取旧存档。
+如需保留旧数据，请勿卸载或清空旧应用。
 
 ## 第一局怎么上手
 
@@ -27,10 +27,10 @@
 
 ## 手机复验与测试边界
 
-包体检查可核对版本、签名、对齐和离线资源。Playwright 在浏览器里模拟触屏和视口，
+包体检查可核对版本、三种签名、应用图标、权限、对齐和离线资源。Playwright 在浏览器里模拟触屏和视口，
 不等于 Android 真机安装、物理按键、扬声器或帧率测试。本页不是全量回归通过报告。
 
-真机建议先验证离线冷启动和 QA.7 存档，再试横竖屏切换、双指移动与施法、
+真机建议先验证桌面图标与离线冷启动，再试横竖屏切换、双指移动与施法、
 系统返回关闭改装台。按住移动键时切后台，再切回来，确认没有持续移动或重复播放音轨。
 
 ## 自行构建
@@ -41,8 +41,14 @@
 ```sh
 npm ci
 MININOITA_QA_RECORDER=1 npm run build
-python android/build_apk.py --playtest --qa --output cinder-axiom-2.3.1-qa.8.apk
+python android/init_keystore.py  # 只需初始化一次
+read -rsp 'Release passphrase: ' CINDER_ANDROID_KS_PASS; echo
+export CINDER_ANDROID_KS_PASS
+python android/build_apk.py --qa --output cinder-axiom-2.3.1-qa.9.apk
+unset CINDER_ANDROID_KS_PASS
 ```
 
-未指定现有签名时，构建脚本使用本机调试签名，不保证可覆盖安装。请勿分发签名私钥。
-默认不传 `--playtest` 时构建正式应用 ID，不能覆盖测试包。
+`--qa` 启用测试包原生导出桥；配合 Vite 的 `MININOITA_QA_RECORDER=1` 打开 BUG 按钮。
+若要覆盖老测试包，必须**同时**使用 `--playtest`、原签名库和别名
+（`--keystore`、`--key-alias`）和更高的 versionCode；新版正式签名不能覆盖旧签名。
+本地签名不等于应用商店背书，也不能保证某款手机安全软件不再提示。

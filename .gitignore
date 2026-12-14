@@ -24,3 +24,7 @@ __pycache__/
 *.phs3
 cinder-axiom-qa-*.zip
 bug 记录.zip
+
+# Android Release credentials and monotonic local release-version ledger.
+.android-signing/
+keystore.properties

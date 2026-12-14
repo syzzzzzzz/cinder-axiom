@@ -18,6 +18,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         immersive();
+        WebView.setWebContentsDebuggingEnabled(false);
         game = new WebView(this);
         WebSettings options = game.getSettings();
         options.setJavaScriptEnabled(true);

@@ -1,41 +1,54 @@
-# Cinder Axiom offline Android test build
+# 熔序 / Cinder Axiom Android Release
 
-Native Android WebView wrapper, no server, Internet permission or embedded browser.
-Requires Android 8+ and an updated Android System WebView supporting WebGL2.
-Includes exactly the contents of the production dist/ under assets/public/.
-Uses a local synthetic HTTPS origin for ES modules, Web Workers and local saves.
-Do not enable WebView debugging or file:// access to work around rendering issues.
-The default shell requests sensor landscape. The playtest shell follows the user’s rotation preference.
-Android back targets the game's pause/menu handler, not WebView navigation.
+The native Android wrapper runs the production web bundle fully offline.
+Minimum Android 8, target API 35; the system WebView must support WebGL2.
+The default application ID is `com.cinderaxiom.game`. Java class names are
+unchanged internally. Rotation follows the device preference. Android Back
+targets the active game dialog/pause handler, not a history of web pages.
 
-## Rebuild
+## Build & signing
 
-Install Android SDK Platform 35, Android SDK Build-Tools 35.0.0, JDK 17/21
-(including javac and keytool), Python 3.10+, and the Node toolchain.
-Point ANDROID_HOME at your local SDK; add the JDK bin directory to PATH.
-In the repository root run, in order:
+Android SDK Platform 35, Build Tools 35.0.0, JDK 17/21, Python 3.10+ and
+Node are required. Set `ANDROID_HOME` and put the JDK on PATH. Install the
+optional Rust wasm32 target before the web build to include WASM modules.
 
-    npm ci
-    npm run build
-    python android/build_apk.py
+```sh
+npm ci
+npm run build
+python android/init_keystore.py
+read -rsp 'Release passphrase: ' CINDER_ANDROID_KS_PASS; echo
+export CINDER_ANDROID_KS_PASS
+python android/build_apk.py --version-name 2.3.1 --output artifacts/cinder-axiom-release.apk
+unset CINDER_ANDROID_KS_PASS
+```
 
-For the separate QA flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
-The `--playtest` flag selects a separate manifest with a different Android application ID;
-it does not replace the default app. An in-place update requires the same signing certificate and a non-decreasing version code.
+The key initialization step runs only once, prompts without echo, and refuses
+to overwrite an existing key. On Windows use `py -3` for Python and inject the
+password through a private process environment, not on the command line.
+Back up the ignored `.android-signing/` key and version ledger securely and
+separately from the source package. Store the password separately. Never
+include credentials in source archives, CI logs, or Git.
 
-On Windows set ANDROID_HOME with PowerShell and use py -3 instead of python.
-The script checks dist assets byte for byte, verifies the signature and alignment.
-Output is artifacts/MiniNoita-Android-Test.apk. Private debug key is generated
-outside the checkout; retain it to install updates without erasing local saves.
-For an isolated CI environment without javac, ECJ_JAR may point at Eclipse
-ECJ 3.37.0 (published by org.eclipse.jdt on Maven Central); Android build tools
-still provide d8, aapt2, zipalign and apksigner. Never ship a keystore.
-No Gradle, Capacitor dependencies, telemetry endpoint or Android runtime download.
+This project intentionally uses official SDK tools directly instead of Gradle:
+compile app/launcher resources, compile Java/Dex, align, sign v1/v2/v3, and
+verify the APK before exporting it. Missing credentials stop the build; it
+never creates a debug key or publishes an unsigned APK. `versionCode` rises
+on every reservation, including failed attempts, per package and checkout.
+If transferring to another checkout, transfer the private ledger or supply
+`--version-code N` with a release code greater than the installed package.
+`--version-code` is a floor, not a way to roll the counter back.
 
-## Test on a phone
+The build-only icon generator emits a 66%-safe adaptive vector foreground,
+an obsidian background and five densities of PNG fallbacks for both icon
+shapes. These generated files are not committed. Release verifies label,
+icons, zero requested permissions, no debugging, no cleartext, signature
+schemes, alignment and identical assets. With platform minSdk 26, normal
+`apksigner verify` skips v1 if v2/v3 is usable; the second verification
+explicitly includes API 23 to verify v1 cryptographically. It does not
+change the APK's declared minSdk.
 
-Open the APK on the device and allow installation from that source for this test.
-Or use adb install -r artifacts/MiniNoita-Android-Test.apk from an authorized host.
-Test offline cold launch, dual-stick simultaneous gestures, back to pause, switch apps
-and resume with no stuck input or doubled voices, rotate, then revisit a save.
-Browser emulation and static APK validation are not substitutes for these checks.
+For the QA switch and compatibility instructions see [ANDROID-PLAYTEST.md](../ANDROID-PLAYTEST.md).
+For CI without javac, `ECJ_JAR` may point to Eclipse ECJ 3.37.0.
+Local release signing is not Google Play signing or a Play Protect
+reputation verdict; restricted installs and scanner warnings must still be
+verified on the recipient device.
