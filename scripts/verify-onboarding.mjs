@@ -48,6 +48,7 @@ async function run(ctx, mobile, url) {
     await tap('#hubRun button[type=submit]');
     await tap('#runKitPicker [data-starter-kit=oil]');
     await step(3);
+    if (mobile) await step(1, 2100); // Let the single entry capsule yield to the lesson.
   };
   const read = () => page.evaluate(key => {
     const { dungeon: d, wizard: { player: p, wands: w } } = window.__MININOITA__;
@@ -209,7 +210,8 @@ async function run(ctx, mobile, url) {
     return { chest: d.chestNearby, gear: d.gear.nearby?.kind, overExit: d.overExit };
   });
   console.log('TRIAL', JSON.stringify({ reloaded, peakFire, burningOil, peakOilAdded, prompt }));
-  await tap(dock('bench'));
+  const compactBench = mobile && await page.locator('#touch-controls').getAttribute('data-compact') === 'true';
+  await tap(compactBench ? touchId('interact') : dock('bench'));
   await step();
   assert.equal((await read()).cue, 'fit', await page.evaluate(() => JSON.stringify({
     modal: document.querySelector('dialog[open]')?.id,

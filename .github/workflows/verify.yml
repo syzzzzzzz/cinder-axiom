@@ -52,6 +52,7 @@ jobs:
           node scripts/verify-context-recovery.mjs "$RUNNER_TEMP/context-recovery.json"
           node scripts/verify-mainline-fields.mjs "$RUNNER_TEMP/mainline-fields.json"
           node scripts/verify-u6-entry.mjs "$RUNNER_TEMP/u6-entry.json"
+          SPRINT_EXPECT_QA=0 node scripts/verify-sprint1-hud.mjs "$RUNNER_TEMP/sprint1-hud"
       - name: Cold-restore real standard floors and check Depth 1 loot and chain deaths
         run: |
           node scripts/verify-standard-save.mjs "$RUNNER_TEMP/standard-save.json"
@@ -97,6 +98,7 @@ jobs:
             ${{ runner.temp }}/mobile-alchemy-ui.json
             ${{ runner.temp }}/onboarding.json
             ${{ runner.temp }}/u6-entry.json
+            ${{ runner.temp }}/sprint1-hud
             ${{ runner.temp }}/living-resources.json
             ${{ runner.temp }}/world-lettering.log
             ${{ runner.temp }}/u3-audio.json

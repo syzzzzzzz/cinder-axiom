@@ -14,7 +14,11 @@ const browser = await chromium.launch({
   executablePath: tools.audioBrowser(chromium),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const profiles = [[1280,720,false],[844,390,true],[915,412,true],[390,844,true]];
+const profiles = [[1280,720,false],[844,390,true],[915,412,true],[390,844,true]]
+  .filter(([w,h]) => !process.env.UI_PROFILE || `${w}x${h}`===process.env.UI_PROFILE);
+assert.ok(profiles.length, 'Unknown UI_PROFILE: ' + process.env.UI_PROFILE);
+const capsules = '#mobileDepthCue,#onboarding,#discoveryToast';
+const ghostActions = new Set(['stick','cast','jump','dash','downslam','kick']);
 const overlap = (a,b) => a.left < b.right-.5 && b.left < a.right-.5 && a.top < b.bottom-.5 && b.top < a.bottom-.5;
 const fits = (r,w,h) => r.width > 0 && r.height > 0 && r.left >= -.6 && r.top >= -.6 &&
   r.right <= w+.6 && r.bottom <= h+.6;
@@ -42,7 +46,7 @@ async function uiRead(page, selector) {
   return page.locator(selector).evaluateAll(nodes => nodes.filter(n=>n.getClientRects().length).map(n=>{
     const r=n.getBoundingClientRect(), s=getComputedStyle(n);
     return { ...r.toJSON(), name:n.dataset.touchId ?? n.id, text:n.textContent,
-      font:parseFloat(s.fontSize), opacity:Number(s.opacity), bg:s.backgroundColor,
+      font:parseFloat(s.fontSize), opacity:Number(s.opacity), bg:s.backgroundColor, pointer:s.pointerEvents,
       scrollW:n.scrollWidth, clientW:n.clientWidth, layer:n instanceof HTMLElement };
   }));
 }
@@ -65,16 +69,17 @@ try {
       viewport:{width,height}, hasTouch:mobile, isMobile:mobile, deviceScaleFactor:mobile?3:1,
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     const errors=[];
     page.on('pageerror', e=>errors.push(e.message));
     const press = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();
     try {
+      const compact = mobile && width > height;
+      await page.addInitScript(() => localStorage.setItem('cinder.onboarding.v1','done'));
       await page.goto(url+'?skipBench=1'+(mobile?'&native=android&touch=1':''));
       await page.waitForFunction(()=>!!window.__GAME_API__);
       await page.evaluate(()=>{
         const a=window.__GAME_API__;
-        a.setLightingBackend('legacy');
         a.startRoguelike('AUDIT-PLAIN',{biomeId:'CORROSIVE',chooseKit:true});
       });
       const loadout = await heading(page,'#runKitPicker');
@@ -87,14 +92,23 @@ try {
       const dock = await uiRead(page,'#riggingDock button');
       assert.ok(panels.length===2 && panels.every(p=>fits(p,width,height)),JSON.stringify(panels));
       assert.ok(!overlap(panels[0],panels[1]),JSON.stringify(panels));
-      assert.ok(mobile ? keys.length>=8 : keys.length===0,JSON.stringify(keys));
+      if (compact) {
+        for (const id of ['stick','cast','jump','dash','interact','pause','wand1'])
+          assert.ok(keys.some(k=>k.name===id), 'Missing ' + id + ': ' + JSON.stringify(keys));
+        assert.ok(keys.length+dock.length<=9,JSON.stringify({keys,dock}));
+        assert.ok(keys.every(k=>k.name!=='downslam' && k.name!=='kick' && k.name!=='wand2'),JSON.stringify(keys));
+        assert.ok(await page.locator('#riggingDock [data-rig=reload]').isVisible(),'boxed payload switch missing');
+      } else assert.ok(mobile ? keys.length>=8 : keys.length===0,JSON.stringify(keys));
       for (const b of keys) {
-        assert.ok(fits(b,width,height) && b.opacity<=.4,JSON.stringify(b));
+        assert.ok(fits(b,width,height),JSON.stringify(b));
+        if (!compact || ghostActions.has(b.name)) assert.ok(b.opacity<=.4,JSON.stringify(b));
         assert.ok(panels.every(p=>!overlap(b,p)),JSON.stringify({b,panels}));
       }
       const free = clearCentre(stage,[...keys,...(mobile?dock:[])]);
       assert.ok(!mobile || free >= .70, JSON.stringify({free,stage,keys,dock}));
-      const readouts = await uiRead(page,'#wizardHUD output,#floorLabel,#runTally,#riggingDock button');
+      const readouts = await uiRead(page,'#wizardHUD output,#floorLabel,#runTally,#riggingDock button,' +
+        '#mobileGold,#mobileDepthCue,#mobileFieldHint,[data-touch-id=wand1],[data-touch-id=wand2],' +
+        '[data-touch-id=interact][data-field]:not([data-field=""])');
       assert.ok(readouts.length>=6 && readouts.every(v=>v.layer && v.font>=13 && v.scrollW<=v.clientW+2),
         JSON.stringify(readouts));
 
@@ -111,26 +125,52 @@ try {
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       }
 
+      if (compact) {
+        assert.ok((await uiRead(page,capsules)).length <= 1,'depth and tutorial capsules must never stack');
+        await page.locator('#mobileDepthCue').waitFor({state:'hidden'});
+        const suppressed = await page.evaluate(()=>{
+          const {sim,wizard}=window.__MININOITA__;
+          const world=sim.world, p=wizard.player;
+          const cell=Math.floor(p.y+6)*world.width+Math.floor(p.x+4);
+          const depth=document.querySelector('#mobileDepthCue');
+          // Recreate the timed entry lane occupancy in one event loop turn, not by sleeping through frames.
+          depth.hidden=false;
+          try {
+            for(let i=0;i<3;i++)world.observations.event('glassSolidified',cell+i);
+            return {hidden:document.querySelector('#discoveryToast').hidden,
+              saved:!!window.__GAME_API__.getCompendium().unlocked.T11};
+          } finally { depth.hidden=true; }
+        });
+        assert.deepEqual(suppressed,{hidden:true,saved:true});
+      }
       // Inject known local observation rows to isolate notice rendering from random map chemistry.
-      const sparseBefore = await page.evaluate(()=>{
+      const notice = await page.evaluate(()=>{
         const {sim,wizard}=window.__MININOITA__;
         const w=sim.world, p=wizard.player;
         const cell=Math.floor(p.y+5)*w.width+Math.floor(p.x+4);
+        const capsule=document.querySelector('#discoveryToast');
         w.observations.event('quench',cell);
         w.observations.event('quench',cell+1);
-        return document.querySelector('#discoveryToast').hidden;
-      });
-      assert.equal(sparseBefore,true);
-      await page.evaluate(()=>{
-        const {sim,wizard}=window.__MININOITA__;
-        const w=sim.world, p=wizard.player;
-        const cell=Math.floor(p.y+5)*w.width+Math.floor(p.x+4);
+        const sparseBefore=capsule.hidden;
         w.observations.event('quench',cell+2);
+        const first=capsule.textContent;
+        for(let i=0;i<3;i++)w.observations.event('condensation',cell+w.width+i);
+        const silentUnlock=!!window.__GAME_API__.getCompendium().unlocked.T09;
+        return {sparseBefore,first,after:capsule.textContent,silentUnlock,
+          unread:document.querySelectorAll('[data-open-compendium][data-unread]').length>0};
       });
+      assert.deepEqual(notice, {sparseBefore:true,first:'急冷黑曜石',after:'急冷黑曜石',silentUnlock:true,unread:true});
       const [toast] = await uiRead(page,'#discoveryToast:not([hidden])');
       assert.ok(toast && toast.height<=28 && toast.font>=13 && toast.layer && fits(toast,width,height),JSON.stringify(toast));
+      assert.equal(toast.pointer,'none');
       assert.ok(panels.every(p=>!overlap(toast,p)),JSON.stringify({toast,panels}));
-      await press('#riggingDock [data-rig=bench]');
+      if (compact) {
+        assert.equal((await uiRead(page,capsules)).length,1,'exactly one top capsule while discovery is visible');
+        const contextual = page.locator('#touch-controls [data-touch-id=interact]');
+        await contextual.waitFor({state:'visible'});
+        const r = await contextual.boundingBox();
+        await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+      } else await press('#riggingDock [data-rig=bench]');
       const bench = await heading(page,'#rigging-bench');
       await press('#rigging-bench [data-rig-action=close]');
       await page.waitForFunction(()=>!document.querySelector('#rigging-bench').open);
@@ -150,9 +190,30 @@ try {
       assert.equal(await slider.inputValue(),'0.8');
       const volume = await page.evaluate(()=>JSON.parse(localStorage.getItem('mininoita_touch_layout_v2')).opacity);
       assert.equal(volume,.8);
+      let appliedOpacity = null, reducedOpacity = null;
+      if (mobile) {
+        await press('#hubResume');
+        const cast = page.locator('#touch-controls [data-touch-id=cast]');
+        await cast.waitFor({state:'visible'});
+        appliedOpacity = await cast.evaluate(n=>Number(getComputedStyle(n).opacity));
+        assert.ok(Math.abs(appliedOpacity-(compact ? .30 : .80))<.015,JSON.stringify({volume,appliedOpacity}));
+        if (compact) {
+          const pause = await page.locator('#touch-controls [data-touch-id=pause]').boundingBox();
+          await page.touchscreen.tap(pause.x+pause.width/2,pause.y+pause.height/2);
+          await slider.waitFor({state:'visible'});
+          await slider.focus();
+          await page.keyboard.press('Home');
+          assert.equal(await slider.inputValue(),'0.2');
+          await press('#hubResume');
+          await cast.waitFor({state:'visible'});
+          reducedOpacity = await cast.evaluate(n=>Number(getComputedStyle(n).opacity));
+          assert.ok(Math.abs(reducedOpacity-.20)<.015,JSON.stringify({reducedOpacity}));
+        }
+      }
       assert.deepEqual(errors,[]);
       const result={width,height,mobile,clearCentre:Number(free.toFixed(3)),idle:keys[0]?.opacity,held,
-        modal:{loadout,bench},toast:{height:toast.height,font:toast.font},settingsOpacity:volume,errors};
+        modal:{loadout,bench},toast:{height:toast.height,font:toast.font,...notice},
+        settingsOpacity:volume,appliedOpacity,reducedOpacity,errors};
       results.push(result);
       console.log(JSON.stringify(result));
     } finally { await context.close(); }

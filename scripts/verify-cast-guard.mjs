@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
   build: { outDir: process.env.HOTFIX_DIST || 'dist' },
@@ -11,6 +12,7 @@ const server = await preview({
 });
 const seed = '154L-R1K';
 const cast = '#touch-controls [data-touch-id=cast]';
+const dialogOnly = process.env.GUARD_DIALOG_ONLY === '1';
 
 async function run(browser, mobile) {
   const viewport = mobile ? { width: 788, height: 359 } : { width: 1440, height: 900 };
@@ -23,6 +25,7 @@ async function run(browser, mobile) {
   await page.clock.install({ time });
   await page.clock.pauseAt(new Date(+time + 1000));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
+  await waitForGame(page);
   const now = () => page.evaluate(() => performance.now());
   const advance = ms => page.clock.fastForward(ms);
   const snap = () => page.evaluate(() => {
@@ -85,7 +88,28 @@ async function run(browser, mobile) {
     await page.evaluate(() => window.__GAME_API__.stepTicks(25));
   }
 
+  async function checkDialog() {
+    const preModal = (await snap()).casts;
+    await page.keyboard.press('j');
+    assert.ok(await page.locator('#compendiumModal').isVisible());
+    await advance(236);
+    await page.keyboard.press('j');
+    assert.ok(!await page.locator('#compendiumModal').isVisible());
+    const modalClosed = await now();
+    await advance(17); // Touch controls reappear on the next HUD frame.
+    await check('keyboard dialog dismissal', modalClosed, preModal);
+  }
+
   await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  if (dialogOnly) {
+    await click('#hubStart');
+    await advance(17);
+    await advance(240);
+    await checkDialog();
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    return { viewport, mobile, checks, errors };
+  }
   await click('#hubUtility');
   await page.locator('#hubSeed').fill(seed);
   await click('#hubRun button[type=submit]');
@@ -131,15 +155,7 @@ async function run(browser, mobile) {
   await release();
   await check('window focus event cancels held pointer', await now(), preFocus);
 
-  const preModal = (await snap()).casts;
-  await page.keyboard.press('j');
-  assert.ok(await page.locator('#compendiumModal').isVisible());
-  await advance(236);
-  await page.keyboard.press('j');
-  assert.ok(!await page.locator('#compendiumModal').isVisible());
-  const modalClosed = await now();
-  await advance(17); // Touch controls reappear on the next HUD frame.
-  await check('keyboard dialog dismissal', modalClosed, preModal);
+  await checkDialog();
   const prePause = (await snap()).casts;
   await click(mobile ? '#touch-controls [data-touch-id=pause]' : '#hubPause');
   await advance(221);
@@ -175,12 +191,13 @@ try {
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const results = [];
-  for (const mobile of [false, true]) {
+  for (const mobile of dialogOnly ? [true] : [false, true]) {
     results.push(await run(browser, mobile));
     console.log(JSON.stringify(results.at(-1)));
   }
   if (process.argv[2]) await writeFile(process.argv[2],
-    JSON.stringify({ browser: browser.version(), seed, results }, null, 2) + '\n');
+    JSON.stringify({ browser: browser.version(), scope: dialogOnly ? 'mobile-dialog' : 'full',
+      seed: dialogOnly ? undefined : seed, results }, null, 2) + '\n');
 } finally {
   await browser?.close();
   await server.close();

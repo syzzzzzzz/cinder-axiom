@@ -32,8 +32,10 @@ async function hudGeometry(page, mobile, status = false, loading = false) {
   });
   const view = page.viewportSize();
   const keys = boxes.filter(q => q.touchId);
-  assert.ok(mobile ? keys.length >= 8 : !keys.length, JSON.stringify(keys));
-  const expected = ['wizardHUD', 'tacticalMapDock', 'bench', 'reload'];
+  const compact = mobile && view.width > view.height;
+  assert.ok(compact ? keys.length >= 6 && keys.length <= 8 : mobile ? keys.length >= 8 : !keys.length,
+    JSON.stringify(keys));
+  const expected = ['wizardHUD', 'tacticalMapDock', compact ? 'interact' : 'bench', 'reload'];
   if (status) expected.push('status');
   if (loading) expected.push('PROGRESS');
   for (const label of expected) assert.ok(boxes.some(q => q.label === label), label + ' is missing');
@@ -120,8 +122,9 @@ async function play(ctx, mobile, issues, url) {
     await page.mouse.down();
   };
   const release = () => mobile ? touch('touchEnd') : page.mouse.up();
+  const compact = mobile && page.viewportSize().width > page.viewportSize().height;
   const open = async () => {
-    if (mobile) await click(dock + '[data-rig=bench]');
+    if (mobile) await click(compact ? touchKey('interact') + '[data-field=bench]' : dock + '[data-rig=bench]');
     else await page.keyboard.press('e');
     assert.ok(await page.locator(bench).isVisible(), 'Spawn interaction did not open the bench');
     const r = await page.locator(bench).boundingBox(), view = page.viewportSize();
@@ -209,12 +212,17 @@ async function play(ctx, mobile, issues, url) {
   await step(3);
   const field = await snapshot();
   assert.ok(field.x >= initial.x + 40, JSON.stringify(field));
-  await click(dock + '[data-rig=bench]');
+  if (compact) {
+    assert.ok(!await page.locator(dock + '[data-rig=bench]').isVisible(), 'No fixed bench button in the field');
+    assert.notEqual(await page.locator(touchKey('interact')).getAttribute('data-field'), 'bench');
+  } else {
+    await click(dock + '[data-rig=bench]');
+    const warning = await page.locator(dock + '[role=status]').textContent();
+    assert.match(warning, /需前往安全工坊.*圣山/);
+  }
   assert.ok(!await page.locator(bench).isVisible());
-  const warning = await page.locator(dock + '[role=status]').textContent();
-  assert.match(warning, /需前往安全工坊.*圣山/);
   assert.deepEqual((await snapshot()).slots, [starter, {}]);
-  await hudGeometry(page, mobile, true);
+  await hudGeometry(page, mobile, !compact);
   if (mobile) await click(dock + '[data-rig=reload]');
   else await page.keyboard.press('r');
   await step(3);

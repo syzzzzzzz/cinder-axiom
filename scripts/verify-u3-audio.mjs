@@ -73,6 +73,8 @@ try {
       // The on-press action removes its own HUD before touchend, so never retry the same finger.
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     } else await page.keyboard.press('Escape');
+    const closedMixer = page.locator('#pauseAudio:not([open]) > summary');
+    if (await closedMixer.count()) await press(closedMixer);
     const rows = page.locator('[data-audio-controls=pause] .mix-track');
     await rows.first().waitFor();
     assert.equal(await rows.count(),3);

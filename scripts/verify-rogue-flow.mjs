@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
   build: { outDir: process.env.FLOW_DIST || 'dist' },
@@ -22,7 +23,7 @@ try {
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(+start + 1000));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
-  await page.waitForFunction(() => !!window.__GAME_API__);
+  await waitForGame(page);
   const seed = process.env.FLOW_SEED || 'AUDIT-PLAIN';
   const biome = process.env.FLOW_BIOME || 'CORROSIVE';
   await page.evaluate(({ seed, biome }) => {
@@ -301,7 +302,7 @@ async function checkHandset(browser, url, seed, biome) {
   page.on('pageerror', e => issues.push(e.message));
   try {
     await page.goto(url + '?skipBench=1&touch=1&native=android');
-    await page.waitForFunction(() => !!window.__GAME_API__);
+    await waitForGame(page);
     await page.evaluate(({ seed, biome }) => {
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
@@ -309,7 +310,10 @@ async function checkHandset(browser, url, seed, biome) {
       api.setPaused(false);
     }, { seed, biome });
     const belt = page.locator('#touch-controls [data-touch-id=wand2]');
-    assert.ok(await belt.isDisabled());
+    const main = page.locator('#touch-controls [data-touch-id=wand1]');
+    await page.locator('#touch-controls[data-compact=true][data-mode=play]').waitFor({state:'visible'});
+    assert.equal(await main.isVisible(), true);
+    assert.equal(await belt.isVisible(), false, 'the empty frame has no compact touch control');
     await page.locator('#riggingDock [data-rig=reload]').tap();
     await page.waitForFunction(() => window.__MININOITA__.wizard.wands.slots[0].rig.PAYLOAD === 'oil');
     const state = await page.evaluate(() => {
@@ -325,8 +329,40 @@ async function checkHandset(browser, url, seed, biome) {
     assert.equal(state.slots, 2);
     assert.equal(state.selected, 0);
     assert.ok(state.barSize.every(x => x > 0) && state.hpInside && !state.barOverTouch, JSON.stringify(state));
+
+    // Call the production elite-drop generator and stage the player beside the relic.
+    // The desktop route separately proves unassisted combat drops and keyboard pickup.
+    const relic = await page.evaluate(() => {
+      const { dungeon: d, wizard } = window.__MININOITA__, p = wizard.player;
+      const n = d.gear.items.length;
+      d.gear.drop(p.x + 9, p.y + 9, true);
+      const q = d.gear.items.slice(n).find(q => q.kind === 'wand' && q.wand?.affix);
+      if (!q) throw Error('no authored elite relic');
+      p.x = q.x - 3;
+      return { name: q.wand.name, affix: q.wand.affix };
+    });
+    const pickup = page.locator('#touch-controls [data-touch-id=interact][aria-label="拾取"]');
+    await pickup.tap();
+    await belt.waitFor({state:'visible'});
+    assert.equal(await belt.textContent(), '3');
+    const selected = () => page.evaluate(() => {
+      const w = window.__MININOITA__.wizard.wands;
+      return { index: w.selected, name: w.slots[w.selected].name, affix: w.slots[w.selected].affix };
+    });
+    assert.deepEqual(await selected(), { index: 2, ...relic });
+    assert.ok(!await belt.isDisabled());
+    await main.tap();
+    assert.equal((await selected()).index, 0);
+    await belt.tap();
+    const selectedAgain = await selected();
+    assert.deepEqual(selectedAgain, { index: 2, ...relic });
+    assert.equal(await belt.evaluate(e => {
+      const b = e.getBoundingClientRect(), r = document.querySelector('#essence-bar').getBoundingClientRect();
+      return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+    }), false);
     assert.deepEqual(issues, []);
-    return { ...state, viewport: [844, 390], method: 'Playwright touch emulation; not a handset' };
+    return { ...state, emptySecondaryHidden: true, relic: selectedAgain, viewport: [844, 390],
+      method: 'Playwright touch emulation; not a handset' };
   } finally {
     await context.close();
   }

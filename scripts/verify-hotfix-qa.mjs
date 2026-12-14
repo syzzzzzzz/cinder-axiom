@@ -36,16 +36,14 @@ try {
     api.startRoguelike('GRAMMAR-BLIND-14', { biomeId: 'MINES', starterKit: 'oil' });
     api.setPaused(false);
   });
-  const button = page.locator('#qaBug'), box = await button.boundingBox();
-  const castControl = page.locator('[data-touch-id=cast]');
-  await castControl.waitFor({ state: 'visible' });
-  const cast = await castControl.boundingBox();
-  assert.ok(box.x + box.width <= cast.x, 'default BUG must not overlap Cast');
-  await page.mouse.move(box.x + 20, box.y + 16);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 115, box.y - 58, { steps: 4 });
-  await page.mouse.up();
-  assert.ok((await button.boundingBox()).x > box.x + 40, 'BUG moved without opening');
+  const button = page.locator('#hubPauseLayer #qaBug');
+  async function showPause() {
+    const layer = page.locator('#hubPauseLayer');
+    if (!await layer.isVisible()) await page.locator('[data-touch-id=pause]').tap();
+    await button.waitFor({ state: 'visible' });
+  }
+  assert.ok(!await button.isVisible(), 'BUG must be absent from combat');
+  await showPause();
   const modal = page.locator('#qaRecorder');
   assert.equal(await modal.isVisible(), false);
   await page.evaluate(() => console.error('qa-recorder-test marker'));
@@ -73,10 +71,14 @@ try {
   assert.match(await modal.locator('li').innerText(), /UI遮挡 · PHS3 · 热修验证/);
   await page.touchscreen.tap(6, 200);
   await modal.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__GAME_API__.getState().paused), true);
+  await page.locator('#hubResume').tap();
   await page.waitForFunction(tick => window.__GAME_API__.getState().ticks > tick, state.ticks);
   // Actual reload, not merely reopening the form, to check persistence.
   await page.reload();
-  await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  await page.waitForFunction(() => !!window.__GAME_API__);
+  await page.evaluate(() => window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-14', { starterKit: 'oil' }));
+  await showPause();
   await button.tap();
   await modal.locator('[data-qa=list]').tap();
   await page.waitForFunction(() => !document.querySelector('[data-qa=export]').disabled);
@@ -132,6 +134,9 @@ try {
   await modal.locator('[data-qa=clear]').tap();
   await page.waitForFunction(() => !document.querySelector('#qaRecorder li'));
   await page.reload();
+  await page.waitForFunction(() => !!window.__GAME_API__);
+  await page.evaluate(() => window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-14', { starterKit: 'oil' }));
+  await showPause();
   await button.tap();
   await modal.locator('[data-qa=list]').tap();
   await page.getByText('还没有记录。').waitFor();
@@ -140,7 +145,7 @@ try {
     renderer: 'Chromium SwiftShader',
     viewport: [915, 412],
     imageMode: r.imageMode, imageBytes: jpg.length, snapshotBytes: phs.length, tick: captured.tick,
-    frameCount: captured.frameMs.length, pauseDragClosePersistExportClear: true, nativeBridgeTested: false,
+    frameCount: captured.frameMs.length, pauseMenuClosePersistExportClear: true, nativeBridgeTested: false,
     unexpected,
   };
   await writeFile(resolve(output, 'qa-report.json'), JSON.stringify(report, null, 2) + '\n');

@@ -113,7 +113,10 @@ export class CompendiumModal {
     this.toast.style.setProperty('--al-shift', Math.ceil(y - r.top) + 'px');
   }
   private notify(entry: Discovery) {
-    if (!this.notices.offer(Date.now(), this.toast.hidden && !document.hidden)) {
+    const compact = document.querySelector('#touch-controls[data-mode=play][data-compact=true]');
+    const highPriority = document.querySelector('#mobileDepthCue:not([hidden]),#onboarding:not([hidden])');
+    const topBusy = Boolean(compact && highPriority);
+    if (!this.notices.offer(Date.now(), this.toast.hidden && !document.hidden && !topBusy)) {
       this.markUnread();
       return;
     }

@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
   build: { outDir: process.env.HOTFIX_DIST || 'dist' },
@@ -22,6 +23,7 @@ try {
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(+start + 1000));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
+  await waitForGame(page);
   await page.evaluate(() => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');

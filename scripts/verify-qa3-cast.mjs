@@ -42,8 +42,7 @@ try {
       });
       const box = await page.locator('[data-touch-id=cast]').boundingBox();
       const cast = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
-      const bug = await page.locator('#qaBug').boundingBox();
-      assert.ok(bug.x + bug.width <= box.x || bug.y + bug.height <= box.y, 'BUG stays off the cast control');
+      assert.ok(!await page.locator('#qaBug').isVisible(), 'BUG stays inside pause');
       const blank = await page.locator('#world').evaluate(canvas => {
         const r = canvas.getBoundingClientRect();
         for (let y = r.top + 8; y < r.bottom - 8; y += 8) {

@@ -114,7 +114,7 @@ try {
     }
     await click('#hubStart'); await page.clock.fastForward(1); await live();
     const seed = await guard();
-    await verifyQa(true);
+    await verifyQa(false);
     log('playing after one click', {seed});
     if(mobile) await click('#touch-controls [data-touch-id=pause]');
     else await page.keyboard.press('Escape');

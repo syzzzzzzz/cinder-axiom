@@ -54,8 +54,9 @@ try {
         window.qaOilFixture={ox,oy};
         return { max:p.maxHp,hp:p.hp,wound:p.resources.wound };
       });
-      await page.clock.fastForward(68);
-      await tap('#riggingDock [data-rig=fill]');
+      const compact = mobile && width > height;
+      for (let i=0; i<9; i++) await page.clock.fastForward(17);
+      await tap(compact ? '#touch-controls [data-touch-id=interact][data-field=fill]' : '#riggingDock [data-rig=fill]');
       await page.clock.fastForward(34);
       const result = await page.evaluate(() => {
         const {dungeon:d}=window.__MININOITA__, {player:p,wands}=d.wizard, w=d.sim.world;
@@ -65,7 +66,8 @@ try {
           a.right>b.left+1&&a.bottom>b.top+1&&a.top<b.bottom-1;
         const clashes=[...document.querySelectorAll('#tacticalMapDock,#dungeonBar,#touch-controls button')]
           .filter(e=>!e.hidden&&overlaps(r,box(e))).map(e=>e.id||e.dataset.touchId);
-        const ids=['hpText','staminaText','manaText','energyLabel'];
+        const ids=innerWidth>innerHeight && document.querySelector('#touch-controls').dataset.compact==='true'
+          ? ['hpText','mobileGold'] : ['hpText','staminaText','manaText','energyLabel'];
         const text=ids.map(id=>{
           const e=document.getElementById(id);
           return {id,size:parseFloat(getComputedStyle(e).fontSize),excess:e.scrollWidth-e.clientWidth};

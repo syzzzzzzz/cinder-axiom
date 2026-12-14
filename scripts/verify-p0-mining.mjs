@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
   build: { outDir: process.env.HOTFIX_DIST || 'dist' },
@@ -32,6 +33,7 @@ try {
       await page.clock.pauseAt(new Date(+clock + 1000));
       const advance = ms => page.clock.fastForward(ms);
       await page.goto(server.resolvedUrls.local[0] + '?skipBench=1' + (mobile ? '&touch=1&native=android' : ''));
+      await waitForGame(page);
       await page.evaluate(() => {
         const game = window.__GAME_API__;
         game.setLightingBackend('legacy');
@@ -58,7 +60,7 @@ try {
         for (let j = y - 3; j < y + 12; j++) for (let i = x; i < x + 8; i++) {
           stone += Number(w.mat[j * w.width + i] === 1);
         }
-        return { stone, casts: wizard.wands.casts, mana: wizard.wands.slots[1].mana, held: wizard.casting };
+        return { stone, casts: wizard.wands.casts, charge: wizard.wands.slots[1].charge, held: wizard.casting };
       }, wall);
       const center = async selector => {
         const rect = await page.locator(selector).boundingBox();
@@ -67,6 +69,8 @@ try {
       };
       const slot = mobile ? '#touch-controls [data-touch-id=wand2]' : '#wandSlots button:nth-child(2)';
       if (mobile) {
+        await advance(17); // Compact HUD mounts the secondary only once the fixture is usable.
+        assert.equal(await page.locator(slot).isVisible(), true);
         await touch('touchStart', await center(slot));
         await touch('touchEnd');
       } else await page.keyboard.press('Digit2');
@@ -100,6 +104,7 @@ try {
       const up = () => mobile ? touch('touchEnd') : page.mouse.up();
       const before = await snapshot();
       assert.equal(before.stone, 120);
+      assert.ok(before.charge > 0, 'the drill uses the live rig capacitor');
       await down();
       await advance(120);
       await up();
@@ -119,7 +124,7 @@ try {
       assert.deepEqual(preheat, before, 'no mining before warm-up');
       await advance(55);
       const drilled = await snapshot();
-      assert.ok(drilled.held && drilled.casts === 1 && drilled.stone < before.stone && drilled.mana < before.mana,
+      assert.ok(drilled.held && drilled.casts === 1 && drilled.stone < before.stone && drilled.charge < before.charge,
         JSON.stringify(drilled));
       await up();
       await advance(250);
