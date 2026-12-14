@@ -48,7 +48,13 @@ async function run(ctx, mobile, url) {
     await tap('#hubRun button[type=submit]');
     await tap('#runKitPicker [data-starter-kit=oil]');
     await step(3);
-    if (mobile) await step(1, 2100); // Let the single entry capsule yield to the lesson.
+    if (mobile && page.viewportSize().width > page.viewportSize().height) {
+      // Playwright's virtual JS clock does not advance native CSS animations.
+      const cue = page.locator('#mobileDepthCue');
+      await cue.evaluate(el => el.getAnimations()[0]?.finish());
+      await step(2);
+      await cue.waitFor({ state: 'hidden' });
+    }
   };
   const read = () => page.evaluate(key => {
     const { dungeon: d, wizard: { player: p, wands: w } } = window.__MININOITA__;
@@ -211,6 +217,16 @@ async function run(ctx, mobile, url) {
   });
   console.log('TRIAL', JSON.stringify({ reloaded, peakFire, burningOil, peakOilAdded, prompt }));
   const compactBench = mobile && await page.locator('#touch-controls').getAttribute('data-compact') === 'true';
+  if (compactBench) {
+    const key = page.locator(touchId('interact'));
+    // The front edge of the workshop range can also reach the nearby chest. Walk to the terminal,
+    // rather than forcing the context or calling the bench from inside the chest's interaction zone.
+    for (let i = 0; i < 5 && await key.getAttribute('data-field') !== 'bench'; i++) {
+      await move(-1, 4);
+      await step(2);
+    }
+    assert.equal(await key.getAttribute('data-field'), 'bench');
+  }
   await tap(compactBench ? touchId('interact') : dock('bench'));
   await step();
   assert.equal((await read()).cue, 'fit', await page.evaluate(() => JSON.stringify({

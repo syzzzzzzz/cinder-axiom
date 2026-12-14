@@ -212,12 +212,13 @@ async function play(ctx, mobile, issues, url) {
   await step(3);
   const field = await snapshot();
   assert.ok(field.x >= initial.x + 40, JSON.stringify(field));
+  let warning = '结构改装仅在工坊呈现';
   if (compact) {
     assert.ok(!await page.locator(dock + '[data-rig=bench]').isVisible(), 'No fixed bench button in the field');
     assert.notEqual(await page.locator(touchKey('interact')).getAttribute('data-field'), 'bench');
   } else {
     await click(dock + '[data-rig=bench]');
-    const warning = await page.locator(dock + '[role=status]').textContent();
+    warning = await page.locator(dock + '[role=status]').textContent();
     assert.match(warning, /需前往安全工坊.*圣山/);
   }
   assert.ok(!await page.locator(bench).isVisible());
@@ -277,6 +278,7 @@ try {
   });
   const results = [];
   for (const [width, height, mobile] of [[390, 844, true], [844, 390, true], [1280, 720, false]]) {
+    if (process.env.RIG_VIEW && +process.env.RIG_VIEW !== width) continue;
     const viewport = { width, height };
     const ctx = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile,
       deviceScaleFactor: mobile ? 2 : 1 });
