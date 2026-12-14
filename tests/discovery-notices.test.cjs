@@ -65,6 +65,24 @@ test('U2: bulk and timing thresholds only count observed cells, not the world-wi
   a.deepEqual(seen, ['F09', 'F08']);
 });
 
+test('U2: only fresh, distinct nearby cells count towards a bulk unlock', () => {
+  const { q, seen, cell } = session();
+  for (let i = 0; i < 80; i++) {
+    q.event('oilIgnited', cell(20 + i % 2));
+    q.etched(i, cell(30 + i % 2));
+  }
+  a.deepEqual(seen, []);
+  for (let i = 0; i < 29; i++) q.etched(80 + i, cell(5 + i));
+  a.deepEqual(seen, []);
+  q.beginChemistry(121);
+  q.etched(110, cell(34));
+  a.deepEqual(seen, [], '119 ticks would be valid; age 120 is no longer the same reaction');
+  for (let i = 0; i < 29; i++) q.etched(111 + i, cell(5 + i));
+  a.deepEqual(seen, ['F09']);
+  q.etched(140, cell(35));
+  a.deepEqual(seen, ['F09']);
+});
+
 test('U2: one banner every 10 s, silent permanent unlocks and a single unread marker, no replay on reload', () => {
   const disk = storage(), shown = [];
   let shelf = new DiscoveryNotices(disk), book = new Compendium(disk), now = 1000;
@@ -93,4 +111,14 @@ test('U2: one banner every 10 s, silent permanent unlocks and a single unread ma
   now += 20_000;
   a.equal(book.record('T01', 'ROGUELIKE'), false);
   a.equal(shown.length, 2);
+});
+
+test('U2: wall-clock rollback cannot replace a visible banner or bypass cooldown on reload', () => {
+  const disk = storage(), notices = new DiscoveryNotices(disk);
+  a.equal(notices.offer(22_500), true);
+  a.equal(notices.offer(1000, false), false);
+  const reload = new DiscoveryNotices(disk);
+  a.equal(reload.unread, true);
+  a.equal(reload.offer(10_999), false);
+  a.equal(reload.offer(11_000), true);
 });

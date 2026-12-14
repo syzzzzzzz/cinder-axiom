@@ -1,3 +1,5 @@
+import { readyRig } from '../gameplay/ModularWeapons';
+import { mobileDungeonAction, nearbyMobileMedium, type FieldAction } from './MobileDungeonAction';
 import { markTouchGlyph } from '../ui/TouchGlyphs';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { isMiningWand } from '../gameplay/WandSafety';
@@ -14,10 +16,25 @@ import { bindMobileDismiss, closeLabFactors } from '../ui/MobileDismiss';
 
 const wandKeys = ['wand1', 'wand2', 'wand3', 'wand4'] as const;
 const heldKeys: readonly Role[] = ['stick', 'cast', 'jump', 'flask'];
-type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu'>;
+type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu' | 'resumeGame' | 'stopInput'>;
 export function mountTouchControls(s: GameSession, hud: GameHud, actions: Actions, canvas: HTMLCanvasElement,
   resize: (w: number, h: number) => void) {
   const root = document.createElement('div');
+  const fieldHint = document.createElement('span');
+  fieldHint.id = 'mobileFieldHint'; fieldHint.hidden = true;
+  fieldHint.setAttribute('aria-hidden', 'true');
+  document.body.append(fieldHint);
+  const landscape = matchMedia('(orientation: landscape)');
+  const compact = () => s.isDungeon() && landscape.matches;
+  const pauseTools = document.querySelector<HTMLDetailsElement>('#pauseFieldTools')!;
+  document.getElementById('pauseView')!.onclick = () => {
+    actions.resumeGame();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F2', key: 'F2' }));
+    actions.stopInput();
+  };
+  document.getElementById('pauseSandbox')!.onclick = () => {
+    actions.resumeGame(); hud.hub.setDrawer(true); actions.stopInput();
+  };
   root.id = 'touch-controls'; root.dataset.mode = 'off';
   const keys = {} as Record<KeyId, HTMLButtonElement>;
   for (const id of Object.keys(KEY_NAMES) as KeyId[]) {
@@ -35,9 +52,43 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   ray.style.cssText = 'position:fixed;height:2px;transform-origin:0 50%;pointer-events:none;' +
     'background:linear-gradient(90deg,#dcdbff,#85e4fc44);box-shadow:0 0 4px #a8bcff;';
   root.append(ray); document.body.append(root);
+  landscape.addEventListener('change', () => {
+    for (const id of wandKeys) delete keys[id].dataset.label;
+  });
   const layout = mountTouchLayout(root), state = new TouchState(), flask = touchFlask(s);
   let erase = false, wasJump = false, wasCast = false, lastEnergy = -1, lastZoom = -1;
   let castTimer = 0, liveCast = false;
+  let field: FieldAction | undefined, refill: { x: number; y: number } | undefined, sample = 0;
+  function usable(index: number) {
+    const slot = s.wizard.wands.slots[index];
+    return !!slot && (!slot.rig || readyRig(slot.rig));
+  }
+  const weaponSlot = (id: KeyId) => {
+    const w = s.wizard.wands;
+    if (id !== 'wand2' || !compact()) return Number(id.slice(-1)) - 1;
+    const later = w.slots.findIndex((_, i) => i > w.selected && i > 0 && usable(i));
+    return later >= 0 ? later : w.slots.findIndex((_, i) => i > 0 && usable(i));
+  };
+  function mobileField() {
+    // Dust, fluids and reachability are live; don't sweep a 45px square every rendered frame.
+    if (sample++ % 8 === 0) refill = nearbyMobileMedium(s);
+    field = mobileDungeonAction(s, refill);
+    const label = field?.label ?? (s.wizard.player.grounded ? '踢击' : '下砸');
+    if (keys.interact.textContent !== label) {
+      keys.interact.textContent = label;
+      keys.interact.setAttribute('aria-label', label);
+    }
+    keys.interact.dataset.field = field?.kind ?? '';
+    if (!field) return hide(fieldHint, true);
+    const r = canvas.getBoundingClientRect(), v = s.viewport;
+    const x = r.left + (field.x - v.x) * r.width / v.width;
+    const y = r.top + (field.y - v.y - 10) * r.height / v.height;
+    hide(fieldHint, x < 165 || x > innerWidth - 150 || y < 96 || y > innerHeight - 52);
+    if (!fieldHint.hidden) {
+      fieldHint.style.left = x + 'px'; fieldHint.style.top = y + 'px';
+      if (fieldHint.textContent !== label) fieldHint.textContent = label;
+    }
+  }
   const data = (key: string, value: string) => { if (root.dataset[key] !== value) root.dataset[key] = value; };
   const hide = (b: HTMLElement, hidden: boolean) => { if (b.hidden !== hidden) b.hidden = hidden; };
   function mode() {
@@ -134,6 +185,15 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       event.target.closest('#hubInks button,#hubEnemies button,#puzzleTools button')) chooseBrush();
   }, true);
   function action(id: KeyId) {
+    if (id === 'interact' && compact() && !hud.hub.drawerOpen) {
+      const now = mobileDungeonAction(s, nearbyMobileMedium(s));
+      if (field?.kind !== now?.kind || field?.label !== now?.label) return;
+      if (now?.kind === 'bench') hud.openRigging();
+      else if (now?.kind === 'fill') hud.rigging.scoop();
+      else if (now && (now.label !== '阅读' || !s.lore.key('KeyE', false))) actions.enterPortal();
+      else if (!now) action(s.wizard.player.grounded ? 'kick' : 'dive');
+      return;
+    }
     if (id === 'interact' && nearInteraction(s) &&
         (s.dungeon.gear.nearby?.beacon || !s.lore.key('KeyE', false))) actions.enterPortal();
     if (id === 'pause') actions.showPauseMenu();
@@ -157,7 +217,10 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (!erase) { armBrush(); closeLabFactors(); setTools(false); }
       setErase(!erase);
     } else if (id !== 'drawer' && erase) setErase(false);
-    if (id.startsWith('wand')) hud.wizardHUD.select(Number(id.slice(-1))-1);
+    if (id.startsWith('wand')) {
+      const slot = weaponSlot(id);
+      if (slot >= 0) hud.wizardHUD.select(slot);
+    }
   }
   function down(e: PointerEvent) {
     const m = mode();
@@ -166,8 +229,10 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     const config = touchLayout.get();
     const background = e.target instanceof Element &&
       !e.target.closest('button, input, select, textarea, a, summary, [role="dialog"], [role="slider"]');
+    const inStickZone = compact() ? e.clientX < innerWidth * .25 && e.clientY > innerHeight * .725
+      : e.clientX < innerWidth / 2;
     const floating = !btn && m === 'play' && background && e.pointerType === 'touch' &&
-      config.floating && e.clientX < window.innerWidth / 2;
+      config.floating && inStickZone;
     if ((!btn || !root.contains(btn)) && !floating) return;
     const id = floating ? 'stick' : btn!.dataset.touchId as KeyId;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -178,7 +243,9 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (!state.start(id, e.pointerId, x, y)) return;
     (btn ?? canvas).setPointerCapture(e.pointerId);
     if (id === 'stick' && config.floating) {
-      keys.stick.style.left = (x-rel.left) + 'px'; keys.stick.style.top = (y-rel.top) + 'px';
+      const sx = compact() ? Math.max(40, Math.min(innerWidth * .25 - 40, x-rel.left)) : x-rel.left;
+      const sy = compact() ? Math.max(innerHeight * .725 + 39, Math.min(rel.height - 40, y-rel.top)) : y-rel.top;
+      keys.stick.style.left = sx + 'px'; keys.stick.style.top = sy + 'px';
     }
     if (id === 'cast') {
       state.angle = guidedAngle(s, config.assist);
@@ -249,28 +316,49 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       reset(); root.dataset.mode = m;
       if (m !== 'tools') { setTools(false); setErase(false); }
     }
+    const condensed = m === 'play' && compact();
+    data('compact', String(condensed));
+    pauseTools.hidden = !s.isDungeon();
+    keys.pause.dataset.glyph = condensed ? 'false' : 'true';
+    const pauseLabel = condensed ? '||' : KEY_NAMES.pause;
+    if (keys.pause.textContent !== pauseLabel) keys.pause.textContent = pauseLabel;
+    if (!condensed) { hide(fieldHint, true); refill = undefined; sample = 0; }
     if (m === 'off') return;
     const w = s.wizard;
     if (state.fingers.size) sync();
-    hide(keys.sandbox, !s.isWizard());
+    hide(keys.sandbox, condensed || !s.isWizard());
     hide(keys.drawer, s.isDungeon());
     const label = m === 'tools' ? '返回' : s.training ? '画笔' : '沙盒';
     if (keys.sandbox.textContent !== label) {
       keys.sandbox.textContent = label;
       keys.sandbox.setAttribute('aria-label', label);
     }
-    hide(keys.interact, !nearInteraction(s)); hide(keys.flask, !s.isDungeon());
-    hide(keys.inspect, m !== 'play');
-    if (m === 'play' && s.isDungeon()) {
+    hide(keys.interact, !condensed && !nearInteraction(s)); hide(keys.flask, condensed || !s.isDungeon());
+    hide(keys.inspect, condensed || m !== 'play');
+    hide(keys.codex, condensed); hide(keys.dive, condensed); hide(keys.kick, condensed);
+    if (condensed) mobileField();
+    else {
+      if (keys.interact.textContent !== KEY_NAMES.interact) {
+        keys.interact.textContent = KEY_NAMES.interact;
+        keys.interact.setAttribute('aria-label', KEY_NAMES.interact);
+      }
+    }
+    if (m === 'play' && s.isDungeon() && !condensed) {
       const label = flask.label();
       if (keys.flask.textContent !== label) keys.flask.textContent = label;
     }
     const { slots, selected } = w.wands;
     for (let i = 0; i < wandKeys.length; i++) {
-      const key = keys[wandKeys[i]], pressed = String(i === selected);
-      hide(key, !slots[i] && !s.isDungeon());
+      const key = keys[wandKeys[i]], j = condensed ? weaponSlot(wandKeys[i]) : i;
+      const pressed = String(condensed && i === 1 ? selected > 0 : j === selected);
+      hide(key, condensed ? i > 1 || !usable(j) : !slots[i] && !s.isDungeon());
+      updateWandWarning(key, slots[j], j, true);
+      if (condensed && i < 2 && !key.hidden) {
+        const shown = i === 1 && selected > 0 ? selected : j;
+        const numeral = String(shown + 1);
+        if (key.textContent !== numeral) key.textContent = numeral;
+      }
       if (key.getAttribute('aria-pressed') !== pressed) key.setAttribute('aria-pressed', pressed);
-      updateWandWarning(key, slots[i], i, true);
     }
     const mining = String(isMiningWand(slots[selected]));
     if (root.dataset.mining !== mining) {

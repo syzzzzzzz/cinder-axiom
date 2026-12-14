@@ -2,11 +2,13 @@ import { absorbDamage, acquireShell, addWound, consumeWound, livingResources, PR
   sampleLivingResources } from './LivingResources';
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
+import { FOUNDATION } from '../core/TerrainHardness';
 import { AIR, ICE, SAND, LIQUID, phase, WATER, ignition } from '../core/materials';
 import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
-import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose } from './PlayerCollision';
+import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose, stepUpHeight } from './PlayerCollision';
+import { scatterFooting } from './PlayerFooting';
 export { pixelAABBBlocked, registerOneWayPlatforms } from './PlayerCollision';
 
 export interface PlayerInput {
@@ -248,8 +250,9 @@ export class Player {
     for (let j = t; j < b; j++)
       for (let i = Math.max(0, l); i < Math.min(s.world.width, r); i++) {
         const k = j * s.world.width + i;
-        if (s.world.mat[k] !== SAND) continue;
-        for (const d of [dir, -dir]) {
+        if (s.world.mat[k] !== SAND || (s.world.flags[k] & FOUNDATION) || s.world.isBedrock(i, j)) continue;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const d = attempt ? -dir : dir;
           let dst = d > 0 ? r : l - 1;
           while (
             dst >= 0 &&
@@ -262,6 +265,7 @@ export class Player {
             dst < 0 ||
             dst >= s.world.width ||
             Math.abs(dst - i) > 12 ||
+            s.world.isBedrock(dst, j) ||
             s.world.mat[j * s.world.width + dst] !== AIR
           )
             continue;
@@ -365,21 +369,13 @@ export class Player {
     for (let k = 0; k < n; k++) {
       const nx = this.x + (this.vx ? dx / n : 0);
       if (this.vx) {
-        this.clearSand(s, nx, this.y, this.facing);
+        const footing = !jumping && !this.jetting && !this.plunge && !this.dropping && !this.stunTicks && this.vy >= 0;
+        if (footing && dir) scatterFooting(s, this.x, this.y, nx, this.width, this.height, this.vx);
         if (!this.blocked(s, nx, this.y)) this.x = nx;
         else {
-          let climbed = false;
-          if (!this.jetting && this.grounded)
-            for (let h = 1; h <= 3; h++) {
-              if (this.blocked(s, this.x, this.y - h)) break;
-              if (!this.blocked(s, nx, this.y - h)) {
-                this.x = nx;
-                this.y -= h;
-                climbed = true;
-                break;
-              }
-            }
-          if (!climbed) this.vx = 0;
+          const rise = footing ? stepUpHeight(s, this.x, this.y, nx, this.width, this.height) : 0;
+          if (rise) { this.x = nx; this.y -= rise; }
+          else this.vx = 0;
         }
       }
       const ny = this.y + (this.vy ? dy / n : 0);

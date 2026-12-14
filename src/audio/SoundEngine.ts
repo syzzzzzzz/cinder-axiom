@@ -5,6 +5,7 @@ import { isUiCue, materialId, signatureId, soundGap, type SfxKind } from './SfxM
 export { ComboPitch, SfxVoiceGuard, positionalPan } from './SfxDynamics';
 import { MusicEngine } from './MusicEngine';
 import { audioMixer } from './AudioMixer';
+import { WindGate } from './WindGate';
 import type { AudioFrame } from './AudioFrame';
 export type { AudioFrame } from './AudioFrame';
 export type Effect = 'dash' | 'iceMelt' | 'iceBreak' | 'crystalBreak' | 'woodBreak' | 'chest';
@@ -39,6 +40,7 @@ export class SoundEngine {
   private hiss: GainNode | null = null;
   private bedSpaces:SpatialVoice[]=[];
   private nextSpace=0;
+  private readonly wind=new WindGate();
   private nextBlast = 0;
   private nextPickup = 0;
   private lastCoin = -99;
@@ -97,6 +99,7 @@ export class SoundEngine {
     // Score keeps its clock, shared budget and reverb tails across scene crossfades.
     this.cooldown.clear();
     this.nextSpace=0;
+    this.wind.reset();
     this.nextBlast = this.nextPickup = 0;
     this.lastCoin = -99;
     this.streak = 0;
@@ -278,15 +281,18 @@ export class SoundEngine {
     const ok=this.emit('backdraft',x,y);if(ok)this.mixer.triggerImpactDuck(.95);return ok;
   }
   setValve(x:number,y:number,audible:boolean){
-    if(!audible||!this.emitter.audible(x,y)||this.mixer.muted){this.emitter.valveStop();return;}
+    if(!audible||!this.emitter.audible(x,y)||!this.sfxEnabled){this.emitter.valveStop();return;}
     this.emit('valve',x,y,false,true);
   }
-  setWind(x:number,y:number,level:number){
-    if(!(level>.025)||this.mixer.muted){this.emitter.stopLoop('wind');return;}
-    this.emit('wind',x,y,false,true,Math.min(.55,level*.6));
+  private get sfxEnabled(){return !this.mixer.muted&&this.mixer.trackLevel('sfx')>0;}
+  setWind(x:number,y:number,level:number,running=true){
+    const c=this.mixer.ctx;
+    if(!running||!c||!this.sfxEnabled){this.emitter.stopLoop('wind');this.wind.reset();return;}
+    if(this.wind.keep(c.currentTime,level,this.emitter.looping('wind')))
+      this.emit('wind',x,y,false,true,Math.max(0,Math.min(.55,level*.6)));
+    else this.emitter.stopLoop('wind');
   }
   element(id:string,x?:number,y?:number){return this.emit(materialId(id),x,y);}
-  heartbeat(){return this.emit('heartbeat');}
   hitStop(x?:number,y?:number){const ok=this.emit('hitstop',x,y);if(ok)this.mixer.triggerImpactDuck(.72);return ok;}
   testSfxCombo(type:string,count:number){return this.emitter.audition(()=>this.signature(type),count);}
   warning(cue: import('../gameplay/IncidentTrail').DangerCue,x?:number,y?:number) {

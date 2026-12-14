@@ -23,7 +23,9 @@ export class DiscoveryNotices {
   get unread() { return this.pending; }
 
   offer(now: number, visible = true) {
-    const show = visible && (now < this.last || now - this.last >= NOTICE_COOLDOWN_MS);
+    // A wall-clock rollback must not pop another banner. Start one clean cooldown at the new clock.
+    if (Number.isSafeInteger(now) && now < this.last) this.last = now;
+    const show = visible && Number.isSafeInteger(now) && now - this.last >= NOTICE_COOLDOWN_MS;
     if (show) this.last = now;
     else this.pending = true;
     this.save();

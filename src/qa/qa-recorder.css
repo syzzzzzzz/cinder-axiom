@@ -1,30 +1,9 @@
 #qaBug {
-  --qa-top: env(safe-area-inset-top, 0px);
-  --qa-left: env(safe-area-inset-left, 0px);
-  --qa-right: env(safe-area-inset-right, 0px);
-  --qa-bottom: env(safe-area-inset-bottom, 0px);
-  position: fixed;
-  top: max(8px, calc(49% - 20px));
-  right: max(7px, var(--qa-right));
-  z-index: 40;
-  min-width: 43px;
-  min-height: 40px;
-  padding: 4px 7px;
-  touch-action: none;
-  user-select: none;
+  min-height: 38px;
   border: 1px solid #ceb37b95;
-  border-radius: 10px;
   background: #151613b8;
   color: #ffdb90;
-  font: bold 11px system-ui, sans-serif;
 }
-body.touch-enabled #qaBug:not([style]) {
-  left: max(7px, var(--qa-left));
-  right: auto;
-}
-/* The pause backdrop owns its blank-area dismissal even where the BUG button sits. */
-body[data-mode=MENU] #qaBug { display: none; }
-body:has(#hubPauseLayer:not([hidden])) #qaBug { z-index: 39; }
 #qaRecorder {
   width: min(94vw, 490px);
   max-height: min(88dvh, 630px);

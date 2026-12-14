@@ -8,13 +8,14 @@ const {MusicEngine} = require('../.test-build/audio/MusicEngine');
 const {sfxBuffer} = require('../.test-build/audio/SfxMaterials');
 
 function clock() {
-  const started = [], ends = new Map(), targets = [];
+  const started = [], ends = new Map(), targets = [], ramps = [];
   const c = {sampleRate: 12000, currentTime: 0, state: 'running', destination: {}, startRendering() {}};
   const param = () => ({
     value: 0,
     setTargetAtTime(v, time, tau) { targets.push({v, time, tau}); this.value = v; },
     setValueAtTime(v) { this.value = v; },
-    linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelAndHoldAtTime() {},
+    linearRampToValueAtTime(v, time) { ramps.push({param:this, v, time}); },
+    exponentialRampToValueAtTime() {}, cancelAndHoldAtTime() {},
   });
   for (const type of ['Gain','BiquadFilter','StereoPanner','Oscillator','BufferSource','WaveShaper',
     'DynamicsCompressor','Convolver','Delay']) {
@@ -35,7 +36,7 @@ function clock() {
     c.currentTime = t;
     for (const [src,end] of ends) if (t >= end) { ends.delete(src); src.onended?.(); }
   };
-  return { c, started, targets, advance };
+  return { c, started, targets, ramps, advance };
 }
 
 test('U3: ten seconds of idle + low-threat exploration contain melodies, never a ticking drum clock', () => {
@@ -92,6 +93,48 @@ test('U3: 600 contact frames use two sustained beds, no recurrent fire, steam or
   assert.equal(sound.renderedEvents, 0);
   assert.equal(sound.structureCue('stress', 145, 70, 1), true, 'close structural hazard still plays');
   console.log('U3 600 frames / 10 s: beds=2 one-shots=0, close structural positive control=1');
+  sound.music.resetScene();
+});
+
+test('U3: critical health gives one soft double pulse, not a permanent 0.86s metronome', () => {
+  const { c, advance, ramps } = clock(), mixer = new AudioMixer();
+  mixer.attach(c);
+  const heartbeat = () => ramps.filter(e => e.param === mixer.heartbeat.gain).map(e => e.time);
+  for (let i = 0; i < 100; i++) { advance(i / 10); mixer.setTension(false); }
+  assert.deepEqual(heartbeat(), []);
+  for (let i = 0; i < 100; i++) { advance(10 + i / 10); mixer.setTension(true); }
+  assert.deepEqual(heartbeat(), [10.012, 10.172]);
+  advance(20); mixer.setTension(false);
+  advance(21); mixer.setTension(true);
+  assert.deepEqual(heartbeat(), [10.012, 10.172, 21.012, 21.172]);
+});
+
+test('U3: fluttering wind does not audibly restart and pause cuts the loop', async () => {
+  const { c, started, advance } = clock(), sound = new SoundEngine();
+  sound.mixer = new AudioMixer();
+  sound.mixer.attach(c);
+  await sound.unlock();
+  sound.setListener(100, 50, 480, true);
+  const wind = () => started.filter(s => s.loop && s.node.buffer?.duration === .9);
+  for (let i = 0; i < 100; i++) { advance(i / 10); sound.setWind(100,50,i % 2 ? .027 : .023); }
+  assert.equal(wind().length, 0, 'small fluctuations should not start a loop');
+  advance(10); sound.setWind(100,50,.10);
+  for (let i = 1; i <= 100; i++) { advance(10 + i / 10); sound.setWind(100,50,i % 2 ? 0 : .08); }
+  assert.equal(wind().length, 1, 'short dips should not repeatedly retrigger');
+  advance(20.1); sound.setWind(100,50,0);
+  advance(20.4); sound.setWind(100,50,0);
+  assert.equal(wind()[0].node.loop, true);
+  advance(20.5); sound.setWind(100,50,0);
+  assert.equal(wind()[0].node.loop, false);
+  advance(22); sound.setWind(100,50,.12);
+  assert.equal(wind().length, 2);
+  advance(23); sound.setWind(100,50,.12,false);
+  assert.equal(wind()[1].node.loop, false);
+  advance(24); sound.setWind(100,50,.12);
+  assert.equal(wind().length, 3);
+  sound.mixer.setTrackMuted('sfx',true);
+  advance(25); sound.setWind(100,50,.12);
+  assert.equal(wind()[2].node.loop, false);
   sound.music.resetScene();
 });
 

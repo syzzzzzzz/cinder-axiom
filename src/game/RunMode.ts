@@ -113,7 +113,10 @@ export function createRunMode(
     const before = session.dungeon.tower;
     if (session.pendingStarter || !session.isDungeon()) return;
     const d = session.dungeon;
-    if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && nearbyStation(d) && hud.openRigging()) return;
+    const player = d.wizard.player;
+    const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
+    if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
+        nearbyStation(d) && hud.openRigging()) return;
     if (!d.enter()) return;
     if (before !== d.tower && d.run.state === 'playing') enterDepth();
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');

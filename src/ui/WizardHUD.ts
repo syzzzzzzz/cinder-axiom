@@ -202,6 +202,10 @@ export class WizardHUD {
     say(this.paint, lab.paint ? '切回法杖' : '切到画笔');
     this.update();
   }
+  private stain(el: HTMLElement, label: string, value: number) {
+    el.hidden = value <= 0;
+    say(el, label + ' ' + Math.max(1, Math.round(value)) + '%');
+  }
   private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number, label?: string) {
     n = Math.max(0, Math.round(n));
     if (meter.max !== max) meter.max = max;
@@ -250,10 +254,10 @@ export class WizardHUD {
     const energy = rig ? rigCharge(slot) : slot.mana;
     const energyLabel = rig ? Math.round(energy) + '·' + this.heat.value + '%' : undefined;
     this.stat(this.mana, this.manaText, energy, rig ? RIG_CAPACITY : slot.manaMax, energyLabel);
-    say(this.wet, '湿 ' + Math.round(player.stains.wet) + '%');
-    say(this.oil, '油 ' + Math.round(player.stains.oiled) + '%');
-    say(this.acid, '酸 ' + Math.round(player.stains.corroded) + '%');
-    say(this.fire, '火 ' + Math.round(player.stains.burning) + '%');
+    this.stain(this.wet, '湿', player.stains.wet);
+    this.stain(this.oil, '油', player.stains.oiled);
+    this.stain(this.acid, '酸', player.stains.corroded);
+    this.stain(this.fire, '火', player.stains.burning);
     say(
       this.target,
       target.hp > 0

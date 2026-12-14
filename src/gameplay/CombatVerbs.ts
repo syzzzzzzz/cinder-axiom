@@ -2,6 +2,7 @@ import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { MIN_BODY, type RigidBody2D } from '../physics/RigidBody2D';
 import { impulseParticles } from '../physics/RigidDynamics';
+import { looseFooting } from './PlayerFooting';
 
 export interface CombatTarget {
   x: number;
@@ -95,7 +96,7 @@ export function sweepKick<T extends CombatTarget>(
   s: SimulationEngine, footX: number, footY: number, dir: number, targets: readonly T[], hit?: CombatHit<T>,
 ) {
   const w = s.world, bodies = s.explosions.rigid?.bodies;
-  let stopped = 0;
+  let stopped = 0, scattered = false;
   for (let d = 0; d < REACH && stopped !== 31; d++) {
     const x = Math.floor(footX + dir * (d + .5));
     if (x < 0 || x >= w.width) break;
@@ -103,6 +104,13 @@ export function sweepKick<T extends CombatTarget>(
       if (stopped & (1 << k)) continue;
       const y = Math.floor(footY) + rowOffsets[k], i = y * w.width + x;
       if (y < 0 || y >= w.height || w.isBedrock(x, y)) { stopped |= 1 << k; continue; }
+      if (looseFooting(w.mat[i])) {
+        stopped |= 1 << k;
+        if (s.particles.lift(i, dir * 1.8, -.95 - .12 * (2 - Math.abs(rowOffsets[k])))) {
+          scattered = s.changed = true;
+        }
+        continue;
+      }
       if (blocks(w.mat[i])) {
         const body = looseProp(s, i, dir);
         if (!body) { stopped |= 1 << k; continue; }
@@ -122,7 +130,7 @@ export function sweepKick<T extends CombatTarget>(
       }
     }
   }
-  return false;
+  return scattered;
 }
 
 function clearRay(s: SimulationEngine, x: number, y: number, dx: number, dy: number) {

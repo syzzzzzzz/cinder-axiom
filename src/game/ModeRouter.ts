@@ -137,6 +137,7 @@ export function createModeRouter(
   }
   function resumeGame() {
     if (!session.pausedByMenu) return;
+    actions.stopInput();
     session.pausedByMenu = false;
     session.paused = !session.resumeOnClose;
     clock.reset();

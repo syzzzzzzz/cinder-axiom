@@ -36,7 +36,6 @@ export class AudioMixer {
   private kickEnd = -Infinity;
   private impactEnd = -Infinity;
   private impactStrength = 0;
-  private pulseAt = 0;
   private tension = false;
   private underwater = false;
   private nodes = 0;
@@ -377,25 +376,23 @@ export class AudioMixer {
     }
   }
   setTension(on: boolean) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.tension === on) return;
     const t = this.ctx.currentTime, p = this.heartbeat?.gain;
-    if (this.tension !== on) {
-      this.tension = on;
-      this.smooth(this.tensionFilter?.frequency, on ? 280 : 15);
-      if (!on && p) {
-        this.hold(p, t);
-        p.setTargetAtTime(0, t, .012);
-      }
-      this.pulseAt = t;
+    this.tension = on;
+    this.smooth(this.tensionFilter?.frequency, on ? 280 : 15);
+    if (!p) return;
+    // Warning on entry only. Staying hurt keeps the filter and visual warning, not a metronome.
+    this.hold(p, t);
+    if (!on) {
+      p.setTargetAtTime(0, t, .012);
+      return;
     }
-    if (!on || !p || t < this.pulseAt) return;
     for (let i = 0; i < 2; i++) {
       const beat = t + i * .16;
       p.setValueAtTime(.0001, beat);
       p.linearRampToValueAtTime(i ? .16 : .23, beat + .012);
       p.exponentialRampToValueAtTime(.0001, beat + .12);
     }
-    this.pulseAt = t + .86;
   }
   triggerExplosionDuck(strength = 1) {
     this.triggerImpactDuck(strength);

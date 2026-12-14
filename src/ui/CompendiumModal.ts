@@ -50,7 +50,8 @@ export class CompendiumModal {
     for(const id of ['hubRecommend','hubResume']){
       const anchor=document.getElementById(id);
       const open=button('炼金图鉴 (J)',()=>this.open());open.dataset.openCompendium=id;
-      anchor?.after(open);
+      if (id === 'hubResume') document.getElementById('pauseFieldTools')?.append(open);
+      else anchor?.after(open);
     }
     this.markUnread();
     this.dialog.addEventListener('cancel',e=>{e.preventDefault();this.close();});

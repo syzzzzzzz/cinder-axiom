@@ -1,3 +1,4 @@
+import { MobileFieldHUD } from './MobileFieldHUD';
 import { isModular, nearbyStation } from '../gameplay/DungeonRigging';
 import type { RiggingDock } from './RiggingDock';
 import { control } from './WandInspector';
@@ -31,6 +32,7 @@ function mutations(ids: readonly string[]) {
   return ids.map((i) => MUTATOR_NAMES[i as keyof typeof MUTATOR_NAMES] || i);
 }
 export class DungeonHUD {
+  private readonly mobile = new MobileFieldHUD();
   private readonly bar = get('dungeonBar');
   private readonly overlay = get('dungeonRest');
   readonly seed = get<HTMLInputElement>('runSeed');
@@ -71,7 +73,7 @@ export class DungeonHUD {
   private readonly loading = node('dialog');
   private readonly footer = node('span');
   private shrineRig?: HTMLButtonElement;
-  bind(lab: DungeonLab) { this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
+  bind(lab: DungeonLab) { this.mobile.hide(); this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
   constructor(
     private lab: DungeonLab,
     private readonly repaint: () => void,
@@ -207,6 +209,7 @@ export class DungeonHUD {
     get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
     document.body.classList.toggle('dungeon-hide', active);
     if (!active) {
+      this.mobile.hide();
       this.wayfinder.hide();
       this.core.root.hidden = true;
       this.comparison.box.hidden = true;
@@ -263,6 +266,7 @@ export class DungeonHUD {
       say(this.gradient,'深度 '+r.floor+' · 地温 '+Math.round(climate.temperature[y])+'°C · 氧 '+oxygen
         +'% · 压 '+climate.pressure[y].toFixed(1)+' atm'+warning);
     } else say(this.gradient,'');
+    this.mobile.update(this.lab);
     say(this.tally, '金币 ' + r.gold + ' · 击杀 ' + r.kills + ' · 环境击杀 ' + r.envKills);
     const w=this.lab.wizard.wands;
     this.ascension.update(this.lab);

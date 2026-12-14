@@ -51,7 +51,7 @@ export function createInputController(
     }
     session.wizard.resetCast();
   });
-  const touch = mountTouchControls(session, hud, actions, ui.canvas, resize);
+  const touch = mountTouchControls(session, hud, { ...actions, stopInput }, ui.canvas, resize);
   const bindings = mountKeyBindings();
   bindLessonKeys(action => document.body.classList.contains('touch-enabled')
     ? (action === 'fill' ? '药瓶' : '施法') : bindings.get(action).replace(/^Key/, ''));

@@ -39,7 +39,7 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
     sound.mixer.setSpace(space);
     const underwater = underwaterOverride ?? (session.isWizard() && submerged());
     sound.mixer.setUnderwater(underwater);
-    sound.mixer.setTension(Boolean(rogue && running && !p.dead && (p.heartbeat > 0 || p.hp <= 15)));
+    sound.mixer.setTension(Boolean(rogue && !p.dead && (p.heartbeat > 0 || p.hp <= p.maxHp * .15)));
     let best = Infinity, x = 0, y = 0;
     if (rogue && running && d.contraptions) {
       for (const valve of d.contraptions.valves) {
@@ -57,7 +57,7 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
       const x=cx+dx,y=cy+dy, speed=Math.hypot(flow.velocityX(x,y),flow.velocityY(x,y));
       if (speed>peak) {peak=speed; wx=x; wy=y;}
     }
-    sound.setWind(wx,wy,Math.min(1,Math.max(0,(peak-.35)/6)));
+    sound.setWind(wx,wy,Math.min(1,Math.max(0,(peak-.35)/6)),running);
     return underwater;
   }
   function physics() {

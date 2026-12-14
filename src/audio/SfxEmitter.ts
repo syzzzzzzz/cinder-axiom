@@ -43,6 +43,10 @@ export class SfxEmitter {
     for(const id of preloads)this.cached(c,id,600,false,1);
     for(let i=0;i<4;i++)this.cached(c,'collapse',600,false,i/4);
   }
+  looping(id:SfxKind){
+    for (const voice of this.voices) if (voice.id === id && voice.src.loop) return true;
+    return false;
+  }
   stopLoop(id:SfxKind){
     for (const v of this.voices) if (v.id === id && v.src.loop) {
       const time = v.src.context.currentTime;

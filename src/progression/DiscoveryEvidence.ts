@@ -9,6 +9,44 @@ const contacts = new Set<DiscoveryId>(['T02', 'T04', 'T09', 'T10', 'T11', 'F01',
 const HISTORY = 12;
 const WINDOW = 18;
 
+/** One-shot bulk evidence from distinct qualifying events in the last two seconds. */
+export class BulkEvidence {
+  private readonly cells: Int32Array;
+  private readonly ticks: Uint32Array;
+  private size = 0;
+  private found = false;
+
+  constructor(threshold: number) {
+    this.cells = new Int32Array(threshold);
+    this.ticks = new Uint32Array(threshold);
+  }
+
+  reset() {
+    this.size = 0;
+    this.found = false;
+  }
+
+  add(tick: number, cell: number) {
+    if (this.found) return false;
+    for (let i = 0; i < this.size;) {
+      const age = tick - this.ticks[i];
+      if (age < 0 || age >= 120) {
+        this.size--;
+        this.cells[i] = this.cells[this.size];
+        this.ticks[i] = this.ticks[this.size];
+      } else if (this.cells[i] === cell) {
+        this.ticks[i] = tick; // Repeated reports refresh time but cannot accumulate credit.
+        return false;
+      } else i++;
+    }
+    this.cells[this.size] = cell;
+    this.ticks[this.size++] = tick;
+    if (this.size < this.cells.length) return false;
+    this.found = true;
+    return true;
+  }
+}
+
 class CellCluster {
   private opened = -Infinity;
   private x = 0;

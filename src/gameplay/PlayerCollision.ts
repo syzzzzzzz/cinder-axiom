@@ -43,6 +43,19 @@ export function pixelAABBBlocked(
   return false;
 }
 
+/** The horizontal substep is already swept to <= .5 px; raise through each intervening row first. */
+export function stepUpHeight(s: WorldHost, x: number, y: number, nx: number, width: number, height: number) {
+  const bottom = y + height;
+  if (!pixelAABBBlocked(s, x, y + .16, width, height, bottom)) return 0;
+  for (let rise = 1; rise <= 6; rise++) {
+    const ny = y - rise;
+    if (pixelAABBBlocked(s, x, ny, width, height, bottom)) return 0;
+    if (pixelAABBBlocked(s, nx, ny, width, height, bottom)) continue;
+    if (pixelAABBBlocked(s, nx, ny + .16, width, height, bottom)) return rise;
+  }
+  return 0;
+}
+
 export type RecoveryPose = { x: number; y: number };
 type Body = RecoveryPose & { width: number; height: number; facing: number };
 

@@ -46,6 +46,7 @@ body.touch-enabled #onboarding:not([hidden]) {
 }
 body[data-guide=reload] #riggingDock button[data-rig=reload],
 body[data-guide=bench] #riggingDock button[data-rig=bench],
+body[data-guide=bench] #touch-controls [data-field=bench],
 body[data-guide=fit] #rigging-bench button[data-part],
 body[data-guide=test] #rigging-bench [data-rig-action=test],
 body:is([data-guide=left],[data-guide=right]) #touch-controls :is([data-touch-id=stick],[data-touch-id=jump]),

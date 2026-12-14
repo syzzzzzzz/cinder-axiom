@@ -170,7 +170,10 @@
 </section>
 <details class="abyss-dev" id="abyssDev"><summary>洞穴测试工具</summary><label for="jumpDepth">深度</label><input id="jumpDepth" type="number" min="1" max="999" value="6"><label for="jumpBiome">生态</label><select id="jumpBiome"></select><label for="jumpMutator">异变</label><select id="jumpMutator"></select><button id="jumpBtn" type="button">空降测试点</button><button id="testFireball" type="button">试射火球</button><output id="jumpStatus" role="status"></output></details>
 <footer><span id="controlHelp">空格 启动／暂停 · R 重置 · F1 验证／参考演示</span><span id="engine">WebGL2 / 固定 60 Hz</span></footer>
-<section class="hub-pause" id="hubPauseLayer" role="dialog" aria-modal="true" aria-labelledby="hubPauseTitle" hidden><div><small>FIELD NOTES / PAUSE</small><h2 id="hubPauseTitle">时间暂停</h2><button id="hubResume" class="primary">继续游玩</button><button id="hubRestart">重开当前关卡</button><label for="hubVolume">主音量 <output id="hubVolumeText"></output></label><input id="hubVolume" type="range" min="0" max="100" value="48"><section data-audio-controls="pause" aria-label="独立混音"></section>
+<section class="hub-pause" id="hubPauseLayer" role="dialog" aria-modal="true" aria-labelledby="hubPauseTitle" hidden><div><small>FIELD NOTES / PAUSE</small><h2 id="hubPauseTitle">时间暂停</h2><button id="hubResume" class="primary">继续游玩</button><button id="hubRestart">重开当前关卡</button><label for="hubVolume">主音量 <output id="hubVolumeText"></output></label><input id="hubVolume" type="range" min="0" max="100" value="48"><details id="pauseAudio"><summary>声音与混音</summary><section data-audio-controls="pause" aria-label="独立混音">
+</section></details><details id="pauseFieldTools" hidden><summary>图鉴与游玩工具</summary>
+  <button type="button" id="pauseView">切换视角</button>
+  <button type="button" id="pauseSandbox">沙盒工具</button></details>
 <details class="mix-control" id="visualPrefsPause">
 <summary>辅助显示</summary>
 <label><input type="checkbox" data-motion-pref> 减少晃动与闪白</label>

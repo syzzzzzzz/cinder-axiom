@@ -1,7 +1,7 @@
 import { observePhysics, type PhysicalEvent } from '../core/PhysicalObservations';
 import { ThermalWitness } from './ThermalWitness';
 import { OilIgnitions } from './OilIgnitions';
-import { DiscoveryEvidence, type NearObserver } from './DiscoveryEvidence';
+import { BulkEvidence, DiscoveryEvidence, type NearObserver } from './DiscoveryEvidence';
 import type { GridWorld } from '../core/GridWorld';
 
 type Ten = '01'|'02'|'03'|'04'|'05'|'06'|'07'|'08'|'09'|'10';
@@ -22,7 +22,8 @@ export function bindDiscoveries(world: GridWorld, sink: Sink, near?: NearObserve
   const oil = new OilIgnitions();
   const evidence = near && new DiscoveryEvidence(near);
   const q = world.observations;
-  let frost = 0, mud = 0, corrosion = 0;
+  const frost = new BulkEvidence(20), mud = new BulkEvidence(15), corrosion = new BulkEvidence(30);
+  const burning = new BulkEvidence(80);
   const send = (id: DiscoveryId) => {
     if (sinks.get(world)?.dispatch !== dispatch) return false;
     sink(id);
@@ -42,6 +43,11 @@ export function bindDiscoveries(world: GridWorld, sink: Sink, near?: NearObserve
   function signal(id: DiscoveryId) {
     if (local(id)) send(id);
   }
+  function bulk(id: DiscoveryId, group: BulkEvidence) {
+    if (!local(id)) return false;
+    const row = (q.head + q.size - 1) % q.capacity;
+    return group.add(q.tick, q.y[row] * q.width + q.x[row]);
+  }
   sinks.set(world, { dispatch, evidence });
   const stop = observePhysics(world, {
     thermal: new ThermalWitness(world, (id, cell) => dispatch(id, cell % world.width, Math.floor(cell / world.width))),
@@ -49,17 +55,17 @@ export function bindDiscoveries(world: GridWorld, sink: Sink, near?: NearObserve
     resetChemistry() {
       oil.reset();
       evidence?.reset();
-      frost = mud = corrosion = 0;
+      frost.reset(); mud.reset(); corrosion.reset(); burning.reset();
     },
     event(kind) {
       if (kind !== 'oilIgnited') signal(entries[kind]);
-      else if (local('F08') && oil.record()) send('F08');
+      else if (evidence ? bulk('F08', burning) : oil.record()) send('F08');
     },
     // A distant reaction cannot prime a counter so that a single local pixel completes the discovery.
-    frozen(total) { if ((evidence ? local('T03') && ++frost : total) === 20) send('T03'); },
-    baked(total) { if ((evidence ? local('T06') && ++mud : total) === 15) send('T06'); },
+    frozen(total) { if (evidence ? bulk('T03', frost) : total === 20) send('T03'); },
+    baked(total) { if (evidence ? bulk('T06', mud) : total === 15) send('T06'); },
     drilled(depth) { if (depth === 4) signal('T05'); },
-    etched(total) { if ((evidence ? local('F09') && ++corrosion : total) === 30) send('F09'); },
+    etched(total) { if (evidence ? bulk('F09', corrosion) : total === 30) send('F09'); },
     gasAdded(previous, current) { if (previous <= 0.55 && current > 0.55) signal('F03'); },
     emberIgnited(dx, dy) { if (Math.hypot(dx, dy) >= 40) signal('F05'); },
   });

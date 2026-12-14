@@ -4,10 +4,10 @@ const {SimulationEngine}=require('../.test-build/core/SimulationEngine');
 const {Player}=require('../.test-build/gameplay/Player');
 const idle={left:false,right:false,thrust:false}, right={...idle,right:true}, jet={...idle,thrust:true};
 function scene(){const s=new SimulationEngine(),p=new Player();for(let x=0;x<100;x++)s.world.set(x,60,M.STONE);p.reset(20,48);return {s,p};}
-for(const h of [1,2,3,4])test('pixel step height '+h,()=>{
- const {s,p}=scene();for(let x=36;x<90;x++)for(let y=60-h;y<60;y++)s.world.set(x,y,M.ROCK);
+for(const h of [1,2,3,4,5,6,7])test('pixel step height '+h,()=>{
+ const {s,p}=scene();for(let x=36;x<90;x++)for(let y=60-h;y<60;y++)s.world.set(x,y,M.STONE);
  for(let n=0;n<30;n++)p.step(s,right);
- if(h<=3){a.ok(p.x>40);a.equal(p.y,48-h);}else{a.ok(p.x<=30);a.equal(p.y,48);}
+ if(h<=6){a.ok(p.x>40);a.equal(p.y,48-h);}else{a.ok(p.x<=30);a.equal(p.y,48);}
 });
 test('sand burial moves grains out of body without material loss',()=>{
  const {s,p}=scene();for(let y=48;y<57;y++)for(let x=20;x<26;x++)s.world.set(x,y,M.SAND);

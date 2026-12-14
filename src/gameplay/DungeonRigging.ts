@@ -90,22 +90,26 @@ export function stepRigging(d: DungeonLab) {
   if (change(d, q.index, 'PAYLOAD', q.target, false)) d.onAudioCue?.('reloadRig', ...position(d));
 }
 
-export function fillCartridge(d: DungeonLab) {
+// Shared reachability and capacity for both prompt and actual intake. Probe exits at the first eligible cell.
+function scanCartridge(d: DungeonLab, harvest: boolean) {
   const p = playerAt(d), w = d.sim.world, xi = Math.floor(p.x), yi = Math.floor(p.y);
   const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
-  if (!id || id === 'empty' || d.run.state !== 'playing' || toolbox(d).reload || d.wizard.player.dead) return 0;
+  if (!id || id === 'empty' || d.run.state !== 'playing' || d.run.parts?.reload || d.wizard.player.dead) return;
   const limit = TANK_CAPACITY - (slot.aliquot ?? 0);
   let count = 0, material = slot.aliquot ? slot.aliquotMaterial : undefined;
-  if (slot.aliquot && material === undefined) return 0; // Old snapshots retain their prepaid dose.
+  if (slot.aliquot && material === undefined) return; // Old snapshots retain their prepaid dose.
   for (let r = 0; r <= 22 && count < limit; r++) {
     for (let y = Math.max(1, yi-r); y <= Math.min(w.height-2, yi+r) && count < limit; y++) {
-      for (let x = Math.max(1, xi-r); x <= Math.min(w.width-2, xi+r) && count < limit; x++) {
-        if (Math.max(Math.abs(x-xi), Math.abs(y-yi)) !== r || w.isBedrock(x, y)) continue;
+      const across = Math.abs(y - yi) === r;
+      // The interior rows only have two candidates; retain the same nearest-first order.
+      for (let x = xi-r; x <= xi+r && count < limit; x += across ? 1 : Math.max(1, r*2)) {
+        if (x < 1 || x >= w.width-1 || w.isBedrock(x, y)) continue;
         const i = y * w.width + x, mat = w.mat[i];
         if ((material !== undefined && mat !== material) || !cartridgeAccepts(id, mat) || w.flags[i] & FOUNDATION)
           continue;
         if (mat === IRON ? !(w.flags[i] & DETACHED) || !scrapReachable(w, p.x, p.y, x, y)
           : !clear(w, p.x, p.y, x+.5, y+.5)) continue;
+        if (!harvest) return { x, y, count, material, found: true };
         w.set(x, y, AIR, true);
         if (w.mat[i] !== AIR) continue;
         d.sim.dirty.touch(x, y);
@@ -114,6 +118,17 @@ export function fillCartridge(d: DungeonLab) {
       }
     }
   }
+  return { x: xi, y: yi, count, material, found: count > 0 };
+}
+
+export function nearbyCartridge(d: DungeonLab) {
+  const hit = scanCartridge(d, false);
+  return hit?.found ? hit : undefined;
+}
+
+export function fillCartridge(d: DungeonLab) {
+  const slot = d.wizard.wands.slots[d.wizard.wands.selected];
+  const { count, material } = scanCartridge(d, true) ?? { count: 0, material: undefined };
   if (count) {
     d.sim.changed = true;
     slot.aliquot = (slot.aliquot ?? 0) + count;

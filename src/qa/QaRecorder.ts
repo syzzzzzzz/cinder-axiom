@@ -29,7 +29,8 @@ export function mountQaRecorder(session: GameSession, stopInput: () => void, rea
       <p role="status" aria-live="polite"></p>
       <small>记录只保存在这台设备，不自动上传。</small>
     </section>`;
-  document.body.append(bug, modal);
+  document.querySelector('#hubPauseTitle')!.parentElement!.append(bug);
+  document.body.append(modal);
   const get = <T extends HTMLElement>(name: string) => modal.querySelector<T>('[data-qa="' + name + '"]')!;
   const status = modal.querySelector('p')!, form = modal.querySelector('form')!;
   const tag = form.querySelector('select')!, note = form.querySelector('textarea')!;
@@ -168,36 +169,5 @@ export function mountQaRecorder(session: GameSession, stopInput: () => void, rea
     catch { message('清空失败，记录未删除。'); }
     finally { lock(false); }
   };
-  installDrag(bug, open);
-}
-
-function installDrag(button: HTMLButtonElement, open: () => Promise<void>) {
-  let pointer = -1, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
-  const position = (left: number, top: number) => {
-    const room = button.getBoundingClientRect(), style = getComputedStyle(button);
-    const edge = (side: string) => Number.parseFloat(style.getPropertyValue('--qa-' + side)) || 8;
-    button.style.left = Math.max(edge('left'), Math.min(innerWidth - room.width - edge('right'), left)) + 'px';
-    button.style.top = Math.max(edge('top'), Math.min(innerHeight - room.height - edge('bottom'), top)) + 'px';
-    button.style.right = 'auto';
-  };
-  window.addEventListener('resize', () => {
-    if (!button.style.left) return;
-    const r = button.getBoundingClientRect();
-    position(r.x, r.y);
-  });
-  button.onpointerdown = e => {
-    if (pointer !== -1 || e.button !== 0) return;
-    const r = button.getBoundingClientRect();
-    pointer = e.pointerId; sx = e.clientX; sy = e.clientY; ox = r.x; oy = r.y; moved = false;
-    button.setPointerCapture(pointer);
-  };
-  button.onpointermove = e => {
-    if (pointer !== e.pointerId) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (Math.hypot(dx, dy) > 6) moved = true;
-    if (moved) position(ox + dx, oy + dy);
-  };
-  button.onpointerup = e => { if (pointer === e.pointerId) pointer = -1; };
-  button.onpointercancel = e => { if (pointer === e.pointerId) { pointer = -1; moved = true; } };
-  button.onclick = e => { if (!moved || e.detail === 0) void open(); };
+  bug.onclick = () => void open();
 }
