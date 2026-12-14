@@ -38,7 +38,7 @@ body.touch-enabled #onboarding:not([hidden]) {
   top: calc(env(safe-area-inset-top, 0px) + 14px);
 }
 @media (orientation: portrait) {
-  body.touch-enabled #onboarding:not([hidden]) { top: calc(env(safe-area-inset-top, 0px) + 160px); }
+  body.touch-enabled #onboarding:not([hidden]) { top: calc(env(safe-area-inset-top, 0px) + 172px); }
 }
 @media (max-width: 359px) {
   #onboarding:not([hidden]) { gap: 4px; padding-left: 4px; }
