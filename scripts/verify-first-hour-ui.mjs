@@ -69,20 +69,33 @@ try {
       };
       if (!fixture.lens || !fixture.carrier) throw new Error(JSON.stringify(fixture));
       w.clearProgram(slot);
+      const compact = document.querySelector('#touch-controls[data-mode=play][data-compact=true]');
+      const cue = document.querySelector('#mobileDepthCue:not([hidden]),#onboarding:not([hidden])');
+      const wasHidden = document.querySelector('#discoveryToast').hidden;
       w.step(sim, x - 24, y + .5, x, y + .5, true);
-      return w.lastPrismRays.filter(r => r.depth === 1).length;
+      return { wasHidden, rays: w.lastPrismRays.filter(r => r.depth === 1).length,
+        saved: !!api.getCompendium().unlocked.L01, cue: compact && cue?.id,
+        toast: document.querySelector('#discoveryToast').textContent };
+
     });
-    assert.equal(discover, 3);
+    assert.equal(discover.rays, 3);
+    assert.ok(discover.saved, JSON.stringify(discover));
+    assert.ok(discover.wasHidden, 'another notice preempted the isolated prism fixture');
     const toast = page.locator('#discoveryToast');
-    assert.match(await toast.innerText(), /棱镜三裂/);
-    const toastBox = await toast.boundingBox();
-    const noOverlap = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x ||
-      a.y + a.height <= b.y || b.y + b.height <= a.y;
-    const mapBox = await page.locator('#tacticalMapDock').boundingBox();
-    const hpBox = await page.locator('#wizardHUD').boundingBox();
-    assert.ok(toastBox && mapBox && hpBox && noOverlap(toastBox, mapBox) && noOverlap(toastBox, hpBox),
-      JSON.stringify({ toastBox, mapBox, hpBox }));
-    assert.equal(await toast.evaluate(n => getComputedStyle(n).pointerEvents), 'none');
+    if (discover.cue) {
+      assert.equal(discover.toast, '');
+      assert.equal(await toast.isVisible(), false);
+    } else {
+      assert.match(await toast.innerText(), /棱镜三裂/);
+      const toastBox = await toast.boundingBox();
+      const noOverlap = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x ||
+        a.y + a.height <= b.y || b.y + b.height <= a.y;
+      const mapBox = await page.locator('#tacticalMapDock').boundingBox();
+      const hpBox = await page.locator('#wizardHUD').boundingBox();
+      assert.ok(toastBox && mapBox && hpBox && noOverlap(toastBox, mapBox) && noOverlap(toastBox, hpBox),
+        JSON.stringify({ toastBox, mapBox, hpBox }));
+      assert.equal(await toast.evaluate(n => getComputedStyle(n).pointerEvents), 'none');
+    }
     if (!mobile) {
       await page.keyboard.press('Escape');
       const setting = page.locator('#touch-settings');
@@ -110,7 +123,7 @@ try {
       assert.equal(await page.locator(selector).isVisible(), false, selector);
     }
     assert.deepEqual(errors, []);
-    const row = { width, height, mobile, raster, toastNonoverlap: true, deathClean: true, errors };
+    const row = { width, height, mobile, raster, discover, deathClean: true, errors };
     result.push(row);
     console.log(JSON.stringify(row));
     await context.close();
