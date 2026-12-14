@@ -177,8 +177,13 @@ async function run(ctx, mobile, url) {
   else await page.keyboard.press('r');
   // Wait for the real tick-driven reload. One fake rAF can run fewer than four physics steps on
   // a slow software renderer; do not infer that the reload finished from nominal wall-clock time.
-  const pending = await read();
-  assert.ok(pending.reload > 0 || pending.material === 'oil', JSON.stringify(pending));
+  const pressed = await read();
+  let pending = pressed;
+  for (let i = 0; i < 8 && pending.reload === 0 && pending.material !== 'oil'; i++) {
+    await step(4);
+    pending = await read();
+  }
+  assert.ok(pending.reload > 0 || pending.material === 'oil', JSON.stringify({ pressed, pending }));
   let changed = pending;
   for (let i = 0; i < 18 && changed.material !== 'oil'; i++) {
     await step(4);
