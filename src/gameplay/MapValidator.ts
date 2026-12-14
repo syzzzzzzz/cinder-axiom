@@ -46,6 +46,7 @@ class Navigator {
   readonly floors: number[][];
   readonly seen: Uint8Array;
   readonly positions: Point[] = [];
+  private readonly parent: number[] = [];
   private readonly mask: Int32Array;
   private readonly boards: Uint8Array;
   private readonly stride: number;
@@ -148,9 +149,13 @@ class Navigator {
     return false;
   }
   run(start: Point) {
-    const enqueue = (c: number, y: number) => {
+    const enqueue = (c: number, y: number, parent = -1) => {
       const i = c*this.w.height + y;
-      if (!this.seen[i]) { this.seen[i] = 1; this.positions.push({ x: c*T+8, y }); }
+      if (!this.seen[i]) {
+        this.seen[i] = 1;
+        this.parent.push(parent);
+        this.positions.push({ x: c*T+8, y });
+      }
     };
     const col = Math.floor(start.x/T), x = col*T+8;
     const base = Math.floor(start.y), land = this.floors[col] ?? [];
@@ -163,10 +168,18 @@ class Navigator {
       for (let n = Math.max(0,c-4); n <= Math.min(this.floors.length-1,c+4); n++) {
         for (const d of this.floors[n]) {
           if (d < y-5*T || this.seen[n*this.w.height+d]) continue;
-          if (this.traverse(x,y,n*T+8,d)) enqueue(n,d);
+          if (this.traverse(x,y,n*T+8,d)) enqueue(n,d,k);
         }
       }
     }
+  }
+  /** Shortest traversal-count route through real swept player poses, not the design tile centroids. */
+  pathTo(p: Point) {
+    const path: Point[] = [];
+    let i = this.positions.findIndex(q => Math.abs(q.x-p.x) <= T && Math.abs(q.y-H/2-p.y) <= T &&
+      this.segment(q.x,q.y,Math.round(p.x),Math.round(p.y)+H/2));
+    while (i >= 0) { path.push(this.positions[i]); i = this.parent[i]; }
+    return path.reverse();
   }
   near(p: Point, range = T) {
     return this.positions.some(q => Math.abs(q.x-p.x) <= range && Math.abs(q.y-H/2-p.y) <= range &&
@@ -225,7 +238,7 @@ function opticalPath(w:GridWorld,nav:Navigator,lamp:Device,x:number,y:number) {
   return prism && (!entry || nav.near(entry,2*T));
 }
 export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
-  afterNav?:(positions:readonly Point[])=>void): MapValidationReport {
+  afterNav?:(positions:readonly Point[], path:readonly Point[])=>void): MapValidationReport {
   const nav = new Navigator(w,d.oneWayPlatforms);
   nav.run(d.spawn);
   const portal = typeof d.exit.width === 'number' && typeof d.exit.height === 'number'
@@ -292,7 +305,7 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
     const [width,height] = enemyStats[mob.kind], extra = mob.elite ? 2 : 0;
     return bodyClear(mob,width+extra,height+extra);
   });
-  afterNav?.(openNav.positions);
+  afterNav?.(openNav.positions, openNav.pathTo(entry));
   const pacing=d.grammar?.route && d.landmark
     ? measurePacing(w,d.grammar.route,d.landmark,d.biomeId==='CRYSTAL_HALL',secretRoomSealed) : undefined;
   const pacingValid=!pacing||passesPacing(pacing);

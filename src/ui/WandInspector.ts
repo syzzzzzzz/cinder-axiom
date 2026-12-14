@@ -45,7 +45,8 @@ export class WandInspector {
     const focus = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return;
       const i = Array.from(slots.children).indexOf(target.closest('button')!);
-      if (i >= 0) { this.hover = i; this.update(); }
+      this.hover = i >= 0 && this.w.slots[i] ? i : -1;
+      this.update();
     };
     slots.addEventListener('pointerover',e=>focus(e.target));
     slots.addEventListener('focusin',e=>focus(e.target));

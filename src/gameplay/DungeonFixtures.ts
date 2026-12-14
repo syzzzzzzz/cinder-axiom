@@ -31,7 +31,7 @@ export class DungeonFixtures {
     for (let i = 0; i < this.mounts.length; i++) {
       const f = this.mounts[i],
         lit = this.lit(i);
-      if (dark || !lit || f.kind==='canopy' || !profile(f).coals ||
+      if (dark || !lit || f.kind==='waylight' || f.kind==='canopy' || !profile(f).coals ||
           f.x < ox - 180 || f.x > ox + W + 180 || f.y < oy - 340 || f.y > oy + H + 180)
         continue;
       const period = 39 + (i % 13);
@@ -46,6 +46,10 @@ export class DungeonFixtures {
       if (!this.lit(i)) continue;
       const f = this.mounts[i],
         wave = Math.sin(tick * 0.17 + i * 1.71) * 0.53 + Math.sin(tick * 0.37 + i * 0.57) * 0.47;
+      if (f.kind === 'waylight') {
+        field.point(f.x+.5, f.y-1, 240 + 9*wave, 144 + 6*wave, 46, f.altar ? 68 : 44);
+        continue;
+      }
       const style=profile(f), [r,g,b]=style.tint;
       const canopy=f.kind==='canopy',strength=canopy?.71+wave*.019:1+wave*(style.coals?.032:.014);
       const radius=(canopy?92:f.kind==='brazier'?71:64)+2*wave;
@@ -57,6 +61,13 @@ export class DungeonFixtures {
     for (let i = 0; i < this.mounts.length; i++) {
       const f=this.mounts[i],{x,y,kind}=f;
       if (x < ox - 4 || x > ox + W + 4 || y < oy - 4 || y > oy + H + 4 || !this.lit(i)) continue;
+      if (kind === 'waylight') {
+        c.fillStyle = '#6b4425'; c.fillRect(x-3, y-5, 7, 7);
+        c.fillStyle = '#ffa12f'; c.fillRect(x-2, y-4, 5, 5);
+        c.fillStyle = '#fff0a8'; c.fillRect(x-1, y-3, 3, 3);
+        if (f.altar) for (const sign of [-1, 1]) c.fillRect(x+sign*9, y-3, 1, 3);
+        continue;
+      }
       const style=profile(f);
       if(style.silhouette!=='flame'){
         c.fillStyle=style.shade;

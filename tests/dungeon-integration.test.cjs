@@ -1,4 +1,5 @@
 const test=require('node:test'),a=require('node:assert/strict');
+const {takeAscension}=require('../.test-build/gameplay/Ascension');
 const {SimulationEngine}=require('../.test-build/core/SimulationEngine');
 const {DungeonLab}=require('../.test-build/gameplay/DungeonLab');
 const {WizardLab}=require('../.test-build/gameplay/WizardLab');
@@ -12,6 +13,13 @@ test('rogue integration: overlapping a portal is inert until explicit input; all
   let elapsed=0;
   for(;elapsed<650&&!game.overExit&&game.run.state==='playing';elapsed++){
    sim.step();game.step();
+   if(game.run.state==='ascend'){
+    a.equal(new Set(game.run.ascension.offers).size,3);
+    a.equal(takeAscension(game,0),true);
+    a.equal(game.run.state,'playing');
+    // Choosing consumes held movement. A player presses the direction again after the modal.
+    options.right=floor%2===1;options.left=!options.right;
+   }
   }
   a.ok(game.overExit,`floor ${floor}, state ${game.run.state}, HP ${p.hp}, pos ${p.x},${p.y}, steps ${elapsed}`);
   a.equal(game.run.state,'playing');

@@ -1,3 +1,5 @@
+import { drawAscension } from './Ascension';
+import { drawEncounterTrail } from './EncounterTrail';
 import { reducedMotion } from '../ui/MotionPreference';
 import { drawBattleMarks, markEnvironmentalKill, resetBattleMarks } from './BattleMarks';
 import { placeFirstLesson } from './DungeonLesson';
@@ -52,7 +54,9 @@ function bossWaves(d: DungeonLab, c: CanvasRenderingContext2D) {
 function draw(d: DungeonLab, c: CanvasRenderingContext2D) {
   supplies.get(d)?.draw(c); drawBattleMarks(d.sim, c);
   drawPocketBottles(d, c);
+  drawAscension(d, c);
   bossWaves(d, c);
+  drawEncounterTrail(d, c);
 }
 function handle(d: DungeonLab, code: string) {
   if (d.run.state !== 'playing') return false;

@@ -52,6 +52,19 @@ jobs:
         run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-ui.mjs
       - name: Verify tutorial economy and damage in the incident seed
         run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-pacing.mjs
+      - name: Play the first encounter, collect a wand, and test ascension
+        run: node scripts/verify-rogue-flow.mjs "$RUNNER_TEMP/rogue-flow.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rogue-flow-e2e
+          path: ${{ runner.temp }}/rogue-flow.json
+          if-no-files-found: warn
+      - name: Protect casting and masonry on desktop and touch
+        run: |
+          node scripts/verify-cast-guard.mjs
+          node scripts/verify-p0-mining.mjs
+          node scripts/verify-p0-room-hardness.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

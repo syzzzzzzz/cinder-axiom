@@ -10,6 +10,7 @@ const { validateDungeonMap } = require('../.test-build/gameplay/MapValidator');
 const feedback = require('../.test-build/gameplay/DungeonFeedback');
 const { placeFirstLesson, lessonFor, firstLessonPrompt } = require('../.test-build/gameplay/DungeonLesson');
 const M = require('../.test-build/core/materials');
+const { clearEncounter, wayfinderTarget } = require('../.test-build/gameplay/EncounterTrail');
 
 test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protected nonelite encounters', () => {
   const dungeon = new DungeonLab(new SimulationEngine(480, 270), new WizardLab(), generateMacroTower);
@@ -27,12 +28,43 @@ test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protecte
   });
   assert.deepEqual(pair, ['GAS_STALKER', 'ACID_CARRIER']);
   assert.ok(dungeon.ambient >= .31);
+  const trail = d.fixtures.filter(q => q.kind === 'waylight');
+  assert.ok(trail.length >= 8 && trail.some(q => q.altar));
+  assert.ok(trail.some(q => Math.hypot(q.x-d.exit.x, q.y-d.exit.y) < 48));
+  assert.equal(wayfinderTarget(dungeon).kind, 'camp');
+  const packs = d.encounters.map((site, i) => dungeon.enemies.audioTargets.filter(e => e.encounter === i));
+  assert.ok(packs.length >= 3 && packs.length <= 4);
+  for (const [i, members] of packs.entries()) {
+    const site = d.encounters[i];
+    assert.ok(members.length >= 3 && members.length <= 5);
+    assert.ok(members.every(e => Math.hypot(e.x-site.x, e.y-site.y) < 56 && e.onWatch));
+    assert.ok(d.entities.some(e => e.kind === 'K' && Math.hypot(e.x-site.x, e.y-site.y) <= 52));
+  }
+  assert.ok(Math.abs(d.encounters[0].x-p.x) >= 80 && Math.abs(d.encounters[0].x-p.x) <= 140);
   // Open via the real interaction after entering the legal apron; no direct gold credit.
   p.x = cache.x - 3;
   p.y = cache.y - 8;
   assert.equal(dungeon.enter(), true);
   assert.equal(dungeon.run.gold, 10);
   assert.match(feedback.dungeonFeedback(dungeon).gold.label, /\+10 金币/);
+  const first = packs[0];
+  for (const e of first.slice(0, -1)) {
+    e.hp = 0;
+    assert.equal(clearEncounter(dungeon, e), undefined);
+  }
+  const last = first.at(-1);
+  last.hp = 0;
+  const cleared = clearEncounter(dungeon, last);
+  assert.equal(cleared, d.encounters[0]);
+  assert.equal(clearEncounter(dungeon, last), undefined, 'no duplicate award on a simultaneous kill');
+  const next = wayfinderTarget(dungeon), f = cleared.flare;
+  assert.equal(next.kind, 'camp');
+  assert.ok(f.vx*(next.x-f.x)+f.vy*(next.y-f.y) > 0);
+  dungeon.gear.items.push({ x: p.x+16, y: p.y, beacon: true });
+  assert.equal(wayfinderTarget(dungeon).kind, 'loot');
+  dungeon.gear.items.pop();
+  for (const e of packs.flat()) e.hp = 0;
+  assert.equal(wayfinderTarget(dungeon).kind, 'exit', 'side-room sentries never hijack the route');
 });
 
 test('opener placement uses measured poses and leaves terrain byte-exact', () => {
@@ -50,6 +82,29 @@ test('opener placement uses measured poses and leaves terrain byte-exact', () =>
   stockFirstDepth(sim.world, later, poses);
   assert.deepEqual(later.chests, []);
   assert.deepEqual(later.enemies, []);
+});
+
+test('validated routes stock gated packs on every biome without changing terrain or blocking the lane', () => {
+  const { BIOME_IDS } = require('../.test-build/gameplay/Biomes');
+  const sim = new SimulationEngine(960, 176), w = sim.world;
+  for (let x = 2; x < 958; x++) w.set(x, 108, M.STONE);
+  const poses = Array.from({ length: 54 }, (_, i) => ({ x: 56 + i * 16, y: 108 }));
+  const before = w.mat.slice();
+  for (const biomeId of BIOME_IDS) {
+    const layout = { spawn: { x: 56, y: 96 }, exit: { x: 896, y: 92, width: 16, height: 16 },
+      depth: 1, biomeId, grammar: {}, chests: [], enemies: [], fixtures: [], entities: [] };
+    assert.equal(stockFirstDepth(w, layout, poses, poses), true, biomeId);
+    assert.deepEqual(w.mat, before);
+    assert.equal(layout.chests.length, 1);
+    assert.equal(layout.encounters.length, 4);
+    assert.equal(layout.entities.filter(q => q.kind === 'K').length, 4);
+    assert.equal(layout.fixtures.filter(q => q.altar).length, 1);
+    for (const [index, site] of layout.encounters.entries()) {
+      const guards = layout.enemies.filter(q => q.encounter === index);
+      assert.equal(guards.length, 3);
+      assert.ok(guards.every(e => e.y + enemyStats[e.kind][1] === site.y + 6));
+    }
+  }
 });
 
 test('lesson displays only a nearby live prop, not a global list of bindings', () => {

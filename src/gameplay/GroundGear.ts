@@ -1,3 +1,4 @@
+import { equipLoot } from './WandBelt';
 import { AFFIX_NAMES, gearAffix } from './WandAffixes';
 import type { DungeonLab } from './DungeonLab';
 import { AIR, SOLID, phase } from '../core/materials';
@@ -6,6 +7,7 @@ import { ELEMENT_IDS } from './ElementSpellStats';
 import { BOTTLES, recipeHash, type Element } from './AlchemyAnvil';
 
 export interface GroundGear {
+  beacon?: boolean;
   kind: 'scroll' | 'wand' | 'bottle';
   spell?: Projectile;
   wand?: WandSlot;
@@ -18,6 +20,7 @@ export class GroundGearPool {
   restX = 0;
   private seed = 0;
   private kills = 0;
+  private camps = 0;
   constructor(private lab: DungeonLab) {}
   private get w() { return this.lab.sim.world; }
   private get spells() { return ELEMENT_IDS; }
@@ -35,7 +38,7 @@ export class GroundGearPool {
   floor() {
     const { run, layout } = this.lab;
     this.seed = recipeHash(run.seed + '|' + run.floor + '|goods');
-    this.items = []; this.restX = this.kills = 0;
+    this.items = []; this.restX = this.kills = this.camps = 0;
     this.market.length = 0;
     const priceDepth = Math.min(15, run.floor);
     const open = this.spells.filter(id => !run.projectiles.includes(id));
@@ -54,6 +57,8 @@ export class GroundGearPool {
       return;
     }
     const p = layout.spawn, sign = p.x < this.w.width / 2 ? 1 : -1;
+    // The first landing already has a practice prop, a cache and an optional tutorial bottle.
+    if (run.floor === 1 && this.lab.tower?.encounters?.length) return;
     for (let k = 0; k < 3; k++) {
       // Search an actual air cell above a walkable support. Do not bury loot inside a solid prop.
       const start = Math.round(p.x + sign * (45 + k * 37));
@@ -94,10 +99,30 @@ export class GroundGearPool {
     }
     this.items.push(q);
   }
-  drop(x: number, y: number, elite: boolean) {
+  drop(x: number, y: number, elite: boolean, camp?: { x: number; y: number }) {
     const h = recipeHash(this.seed + ':' + ++this.kills);
-    if (!elite && h % 4 !== 0 || this.items.length >= 96) return;
-    this.items.push(this.item(elite ? (h % 2 ? 0 : 2) : h % 3, h, Math.round(x), Math.round(y)));
+    if (camp || elite) {
+      // The camp's grounded rally point remains reachable even if its last flier died in a shaft.
+      const first = camp && ++this.camps === 1 && this.lab.run.floor === 1;
+      const item = first ? wand('电矢 · 命中放电', 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 6, 17, 160, 48, 1, 6)
+        : h % 3 === 0 ? wand('三连火球', 'TRIPLE_CAST', 'FIREBALL', 11, 23, 185, 44, 4, 4)
+        : h % 3 === 1 ? wand('冻流', 'NONE', 'CRYO_JET', 6, 18, 142, 42, 1, 6)
+        : wand('导雷', 'WET_CRIT', 'CHAIN_LIGHTNING', 9, 16, 145, 48, 2, 5);
+      item.rarity = first ? 'uncommon' : elite || h % 5 === 0 ? 'rare' : h % 2 ? 'uncommon' : 'common';
+      if (first) item.affix = 'BRINE_SEAL';
+      else if (item.rarity === 'rare') {
+        item.affix = gearAffix(h, true);
+        item.mana = item.manaMax += 50;
+      }
+      this.items.push({
+        kind: 'wand', beacon: true, wand: item, spell: item.projectile, price: 0,
+        x: Math.round(camp?.x ?? x), y: Math.round(camp?.y ?? y) - 3,
+      });
+      return;
+    }
+    if (h % 4 !== 0 || this.items.length >= 96) return;
+    const types = this.lab.run.floor === 1 && this.lab.tower?.encounters ? 2 : 3;
+    this.items.push(this.item((h >>> 4) % types, h, Math.round(x), Math.round(y)));
   }
   step() {
     for (const q of this.items) {
@@ -117,7 +142,8 @@ export class GroundGearPool {
     let distance = 28, result: GroundGear | undefined;
     for (const q of this.items) {
       const d = Math.hypot(wizard.player.x + 3 - q.x, wizard.player.y + 6 - q.y);
-      if (d < distance) { distance = d; result = q; }
+      if (d >= 28 || (result?.beacon && !q.beacon)) continue;
+      if (d < distance || (q.beacon && !result?.beacon)) { distance = d; result = q; }
     }
     return result;
   }
@@ -144,7 +170,9 @@ export class GroundGearPool {
     if (q.price > run.gold) return false;
     if (q.bottle) run.anvil.bottles[q.bottle]++;
     else if (q.kind === 'wand' && q.wand) {
-      wizard.wands.slots[wizard.wands.selected] = q.wand;
+      equipLoot(wizard.wands, q.wand);
+      if (!run.modifiers.includes(q.wand.modifier)) run.modifiers.push(q.wand.modifier);
+      if (q.beacon) this.lab.onAudioCue?.('chest', q.x, q.y);
       run.learnSpell(q.wand.projectile);
     } else if (q.spell) run.learnSpell(q.spell);
     else return false;
@@ -154,10 +182,32 @@ export class GroundGearPool {
   }
   draw(c: CanvasRenderingContext2D) {
     for (const q of this.items) {
+      if (q.beacon && q.wand) drawBeacon(c, q.wand, q.x, q.y, this.lab.sim.ticks);
       c.fillStyle = q.kind === 'wand' ? '#f2bc69' : q.kind === 'bottle' ? '#78ddd2' : '#c596ed';
       if (q.kind === 'bottle') { c.fillRect(q.x - 1, q.y - 4, 2, 2); c.fillRect(q.x - 2, q.y - 2, 5, 4); }
       else if (q.kind === 'wand') { c.fillRect(q.x - 3, q.y, 6, 2); c.fillRect(q.x + 2, q.y - 2, 3, 3); }
       else { c.fillRect(q.x - 2, q.y - 3, 5, 6); c.fillStyle = '#51335c'; c.fillRect(q.x - 1, q.y, 3, 1); }
     }
   }
+}
+
+function drawBeacon(c: CanvasRenderingContext2D, item: WandSlot, x: number, y: number, tick: number) {
+  c.save();
+  c.fillStyle = item.rarity === 'rare' ? '#ffcb49' : item.rarity === 'uncommon' ? '#67c2ff' : '#f5f8ff';
+  for (let i = 0; i < 8; i++) {
+    c.globalAlpha = .14 - .015 * i;
+    c.fillRect(x - 5, y - 6 * i - 6, 11, 6);
+    c.globalAlpha *= 3;
+    c.fillRect(x - 1, y - 6 * i - 6, 3, 6);
+  }
+  c.globalAlpha = .85;
+  for (let j = 0; j < 5; j++) {
+    const height = (Math.floor(tick / 2) + j * 11) % 42;
+    c.fillRect(x + (j * 7 % 13) - 6, y - height, 1, 2);
+  }
+  c.translate(x + .5, y - 13);
+  c.rotate(Math.PI / 4);
+  c.fillRect(-3, -3, 6, 6);
+  c.fillStyle = '#fcf7ea'; c.fillRect(-1, -1, 2, 2);
+  c.restore();
 }

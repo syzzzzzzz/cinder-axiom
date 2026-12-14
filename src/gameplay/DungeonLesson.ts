@@ -8,6 +8,27 @@ export function restoreLesson(d: DungeonLab, state: Lesson | undefined) {
   if (state) lessons.set(d, state);
 }
 const WIDTH = 43;
+
+// On the new flat approach a 2px skid and 3px lid are walkable. A missed shot passes above;
+// aiming down either lights the wood or cuts through it to spill a few real drops of oil.
+function placePracticeCrate(d: DungeonLab) {
+  const w = d.sim.world, p = d.layout.spawn;
+  const x = Math.floor(p.x) + 44, foot = Math.floor(p.y) + 12;
+  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < 14; dx++) {
+    if (w.mat[(foot - dy) * w.width + x + dx] !== M.AIR) return false;
+  }
+  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < 14; dx++) {
+    if (dy > 2 && (dx < 3 || dx > 10)) continue;
+    const oil = dx >= 4 && dx <= 9 && dy >= 2 && dy <= 3;
+    const a = x + dx, b = foot - dy;
+    w.set(a, b, oil ? M.OIL : M.WOOD, true);
+    if (!oil) {
+      const hoop = dx === 3 || dx === 10;
+      w.colorRGBA[b*w.width+a] = hoop ? 0xff619bee : dy === 5 ? 0xff3684da : 0xff26399c;
+    }
+  }
+  return true;
+}
 /** An open micro-room at a reachable, clear shoulder of the real starting platform. */
 export function placeFirstLesson(d: DungeonLab) {
   lessons.delete(d);
@@ -22,7 +43,9 @@ export function placeFirstLesson(d: DungeonLab) {
     }
     return true;
   };
-  for (let dy = 0; dy <= 19; dy++) for (const dir of [1, -1]) for (let dx = 40; dx <= 81; dx++) {
+  // The older optional chemistry lesson fits behind the player, never across the combat lane.
+  const sides = d.tower.encounters?.length && placePracticeCrate(d) ? [-1] : [1, -1];
+  for (let dy = 0; dy <= 19; dy++) for (const dir of sides) for (let dx = 40; dx <= 81; dx++) {
     const x = Math.floor(p.x + dir * dx - (dir < 0 ? WIDTH : 0)), y = Math.floor(p.y + 12 + dy);
     if ((d.tower.chests ?? []).some(q => q.x >= x - 8 && q.x <= x + WIDTH + 8 && Math.abs(q.y - y) < 22)) continue;
     if (!inspect(x, y)) continue;
@@ -87,5 +110,7 @@ export function drawFirstLesson(d: DungeonLab, c: CanvasRenderingContext2D) {
 export function canReselectStarter(d: DungeonLab) {
   const p = d.wizard.player, q = d.layout?.spawn;
   return !!q && d.run.floor === 1 && d.run.state === 'playing' && !d.wizard.wands.casts && !d.picked &&
-    !d.run.kills && Math.hypot(q.x - p.x, q.y - p.y) < 80;
+    d.wizard.wands.slots.length === 2 && !d.run.ascension.level && !d.run.kills &&
+    (!d.run.openingRecipe || d.run.anvil.bottles[d.run.openingRecipe.bottle] > 0) &&
+    Math.hypot(q.x - p.x, q.y - p.y) < 80;
 }

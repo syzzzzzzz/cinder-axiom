@@ -38,7 +38,7 @@ export class Enemies {
   private readonly boltPool = new BoltPool();
   private readonly bolts = this.boltPool.active;
   private pickups = new Pickups();
-  onDropGear?: (x: number, y: number, elite: boolean) => void;
+  onDropGear?: (x: number, y: number, elite: boolean, enemy: Enemy) => void;
   onNotice?: (text: import('../ui/JuiceEffects').Notice, x: number, y: number) => void;
   onEnvironmentReward?: (x: number, y: number, multiplier?: 2 | 3) => void;
   onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number,
@@ -85,7 +85,7 @@ export class Enemies {
     if (spawns.length > DEATH_LIMIT) throw new RangeError('enemy admission capacity');
     this.deaths = deathJournal();
     this.depth = Math.max(1, Math.floor(depth));
-    this.mobs = spawns.map((v) => new Enemy(v.kind, v.x, v.y, !!v.elite, this.depth));
+    this.mobs = spawns.map(v => Enemy.atSpawn(v, this.depth));
     this.pickups.reset(seed);
     this.boltPool.clear(); this.tactical.reset(); this.specialists.reset();
     this.notices = [];
@@ -178,10 +178,10 @@ export class Enemies {
     }
     if (e.kind === 'POWDER_BEETLE' && st.burning > 0 && !soaked) e.burst = true;
     if (e.dead || e.burst) return;
-    const sees = !p.dead && d < 137 && visible(this.view, x, y)
-      && enemyLineOfSight(s, x, y, p.x + p.width / 2, p.y + p.height / 2);
+    const sees = e.engage(!p.dead && d < 137 && visible(this.view, x, y)
+      && enemyLineOfSight(s, x, y, p.x + p.width / 2, p.y + p.height / 2), d);
     if ((isTactical(e) || predator(e)) && st.stunTicks) e.charge = 0;
-    if (!st.stunTicks) {
+    if (!st.stunTicks && !e.onWatch) {
       if (predator(e)) this.specialists.attack(s,p,e,sees,this.onWarning);
       else if (isTactical(e)) this.tactical.attack(s, p, e, sees, this.onWarning, this.biome==='FOUNDRY');
       else if (e.kind === 'OIL_SLIME') {
@@ -327,7 +327,7 @@ export class Enemies {
       if (e.brittleExecution) emitDiscovery(s.world,'T07');
       admitEnemy(this.deaths, e);
       this.nk++;
-      this.onDropGear?.(e.x + e.width / 2, e.y + e.height / 2, e.elite);
+      this.onDropGear?.(e.x + e.width / 2, e.y + e.height / 2, e.elite, e);
       if (e.kind === 'OIL_SLIME') oilScatter(s, e, () => this.rand());
       const x = e.x + e.width / 2,
         y = e.y + e.height / 2,

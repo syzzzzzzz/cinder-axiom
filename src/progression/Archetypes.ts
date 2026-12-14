@@ -1,6 +1,7 @@
 import type { RoguelikeRun } from '../gameplay/RoguelikeRun';
 import type { Wands } from '../gameplay/Wands';
 import type { Amp } from '../gameplay/WandChains';
+import { issueStartingKit } from '../gameplay/OpeningRecipe';
 import { wand, type Modifier, type Projectile } from '../gameplay/WandCatalog';
 import { recipeHash, type Element } from '../gameplay/AlchemyAnvil';
 
@@ -31,28 +32,10 @@ export function createArchetypeLoadout(id:ArchetypeChoice,seed='') {
     Object.assign(wand((i?second:first).name+' · '+(i?'触发':'布场'),m,p,12,32,110,32,2,4),{amplifier:amp}));
   return {id,wands,bottle:first.bottle};
 }
-type Issue = { bottles:object; bottle:Element; mods:Modifier[]; shots:Projectile[]; amps:Amp[] };
-const issued = new WeakMap<RoguelikeRun,Issue>();
-export function returnStartingKit(run:RoguelikeRun) {
-  const prev=issued.get(run), b=run.anvil.bottles;
-  if (!prev || prev.bottles!==b) return true;
-  if (b[prev.bottle]<1) return false;
-  b[prev.bottle]--; run.modifiers=[...prev.mods]; run.projectiles=[...prev.shots]; run.amplifiers=[...prev.amps];
-  issued.delete(run); return true;
-}
 export function equipArchetype(run:RoguelikeRun,wands:Wands,id:ArchetypeChoice,count:number,bossDefeated:boolean,
   forced=false) {
   if (run.state !== 'playing' || (id !== 'RANDOM' && (!isArchetype(id) ||
     (!forced && !isArchetypeUnlocked(id,count,bossDefeated))))) return false;
-  const kit=createArchetypeLoadout(id,run.seed), bottles=run.anvil.bottles;
-  if (!returnStartingKit(run)) return false;
-  issued.set(run,{bottles,bottle:kit.bottle,mods:[...run.modifiers],
-    shots:[...run.projectiles],amps:[...run.amplifiers]});
-  wands.reset(); wands.rogue=true; wands.slots=kit.wands; bottles[kit.bottle]++;
-  for (const slot of kit.wands) {
-    run.learnSpell(slot.projectile);
-    if (!run.modifiers.includes(slot.modifier)) run.modifiers.push(slot.modifier);
-    if (!run.amplifiers.includes(slot.amplifier)) run.amplifiers.push(slot.amplifier);
-  }
-  return true;
+  const kit = createArchetypeLoadout(id, run.seed);
+  return issueStartingKit(run, wands, kit.bottle, kit.wands);
 }

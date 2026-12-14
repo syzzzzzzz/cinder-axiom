@@ -1,5 +1,6 @@
+import { BELT_SIZE } from '../gameplay/WandBelt';
 import { WandProgramEditor } from './WandProgramEditor';
-import { ALL_PROJECTILES, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
+import { ALL_PROJECTILES, ROLE_MODS, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
 import { WandInspector } from './WandInspector';
 import { updateWandWarning } from './WandWarning';
 import { AMPS, type Amp } from '../gameplay/WandChains';
@@ -57,7 +58,7 @@ export class WizardHUD {
     private readonly reset: () => void,
     private readonly resume: () => void,
   ) {
-    addOptions(this.modifiers, [...MODIFIERS, 'OIL_PRIMER'], MODIFIER_NAMES);
+    addOptions(this.modifiers, [...MODIFIERS, 'OIL_PRIMER', ...ROLE_MODS], MODIFIER_NAMES);
     addOptions(this.projectiles, ALL_PROJECTILES, PROJECTILE_NAMES);
     this.amp.id = 'ampSlot';
     this.ampLabel.htmlFor = this.amp.id;
@@ -65,7 +66,7 @@ export class WizardHUD {
     this.projectiles.after(this.ampLabel, this.amp);
     addOptions(this.amp, Object.keys(AMPS) as Amp[], AMPS);
     const row = get('wandSlots');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < BELT_SIZE; i++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.onclick = () => this.select(i);
@@ -145,15 +146,19 @@ export class WizardHUD {
     this.modifiers.disabled = this.projectiles.disabled = !equipped;
     for (const o of this.modifiers.options)
       o.disabled = this.run ? !this.run.modifiers.includes(o.value as typeof slot.modifier)
-        : o.value === 'OIL_PRIMER';
+        : !MODIFIERS.some(id => id === o.value);
     for (const o of this.projectiles.options)
       o.disabled = this.run ? !this.run.projectiles.includes(o.value as typeof slot.projectile)
         : o.value === 'WATER_FLASK';
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i],
         a = w.slots[i];
-      b.hidden = !a;
-      if (!a) continue;
+      b.hidden = !a && !this.run;
+      if (!a) {
+        b.title = '拾取新法杖后装入这里';
+        b.setAttribute('aria-pressed', 'false');
+        continue;
+      }
       b.setAttribute('aria-pressed', String(i === w.selected));
       b.title =
         MODIFIER_NAMES[a.modifier] +
@@ -202,7 +207,11 @@ export class WizardHUD {
     this.inspector.update(this.run?.state === 'rest');
     this.buttons.forEach((b,i) => {
       const wand = wands.slots[i];
-      if (wand) updateWandWarning(b, wand, i);
+      const hidden = !wand && !this.run;
+      if (b.hidden !== hidden) b.hidden = hidden;
+      const selected = String(i === wands.selected);
+      if (b.getAttribute('aria-pressed') !== selected) b.setAttribute('aria-pressed', selected);
+      updateWandWarning(b, wand, i);
       const count = wand?.infusion?.remaining;
       const text=count ? '灌注 ×'+count : '';
       if (b.dataset.infusion !== text) b.dataset.infusion=text;

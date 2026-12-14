@@ -1,3 +1,5 @@
+import { bindAscension, stepAscension } from './Ascension';
+import { onDash } from './AscensionPowers';
 import { drawLandmarkPlaque } from '../lore/LandmarkPlaque';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import { DungeonDiscoveries } from '../progression/DungeonDiscoveries';
@@ -38,6 +40,7 @@ export class DungeonLab {
   onAudioCue?: (cue: DungeonCue, x?:number, y?:number) => void;
   triggerDash() {
     if (this.run.state !== 'playing' || !this.wizard.player.triggerDash()) return false;
+    onDash(this);
     this.onAudioCue?.('dash',this.wizard.player.x,this.wizard.player.y);
     return true;
   }
@@ -198,7 +201,7 @@ export class DungeonLab {
   }
   bindCombatNotifications() {
     const p = this.wizard.player; bindSpellCues(this);
-    this.enemies.onDropGear = (x, y, elite) => this.gear.drop(x, y, elite);
+    bindAscension(this);
     this.sim.explosions.onImpact = (kind, x, y, strength, radius) => {
       this.juice.impact(kind, x, y, strength);
       if (kind === 'blast') {
@@ -239,13 +242,8 @@ export class DungeonLab {
     };
   }
   updateWindow() {
-    if (this.large)
-      this.sim.setActiveWindow(
-        this.camera.x,
-        this.camera.y,
-        this.camera.x + this.camera.width,
-        this.camera.y + this.camera.height,
-      );
+    const { x, y, width, height } = this.camera;
+    if (this.large) this.sim.setActiveWindow(x, y, x + width, y + height);
   }
   private perks() {
     const p = this.wizard.player,
@@ -302,6 +300,7 @@ export class DungeonLab {
       this.picked += g;
       if (this.run.perks.lifesteal && env && !p.dead) p.hp = Math.min(100, p.hp + 4 * env);
     }
+    stepAscension(this);
     stepDungeonFeedback(this, g);
     this.discoveries.observe(this.sim.world,p,this.tower);
     if (p.dead) {
@@ -339,6 +338,7 @@ export class DungeonLab {
     );
   }
   enter() {
+    if (this.gear.nearby?.beacon) return this.gear.collect();
     if (this.boss instanceof PhysicalBoss && this.boss.supply(this.wizard.player)) return true;
     if (!this.overExit) {
       const contract = this.contract;

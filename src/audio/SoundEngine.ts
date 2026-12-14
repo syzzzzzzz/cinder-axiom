@@ -1,4 +1,3 @@
-import type { materialAudioPoints } from './MaterialAudioFrame';
 import { SpatialVoice } from './AcousticPath';
 import type { GridWorld } from '../core/GridWorld';
 import { SfxEmitter } from './SfxEmitter';
@@ -6,24 +5,8 @@ import { materialId, signatureId, type SfxKind } from './SfxMaterials';
 export { ComboPitch, SfxVoiceGuard, positionalPan } from './SfxDynamics';
 import { MusicEngine } from './MusicEngine';
 import { audioMixer } from './AudioMixer';
-export interface AudioFrame {
-  burningCount: number;
-  explosionCount: number;
-  vaporizeCount: number;
-  acidDissolveCount: number;
-  sparkCount: number;
-  explosionRadius: number;
-  explosionX?:number; explosionY?:number; sparkX?:number; sparkY?:number;
-  burnX?:number;burnY?:number;vaporX?:number;vaporY?:number;
-  materialPoints?:ReturnType<typeof materialAudioPoints>;
-  dashX?:number; dashY?:number; chestX?:number; chestY?:number;
-  dashCount?: number;
-  iceMeltCount?: number;
-  iceBreakCount?: number;
-  crystalBreakCount?: number;
-  woodBreakCount?: number;
-  chestCount?: number;
-}
+import type { AudioFrame } from './AudioFrame';
+export type { AudioFrame } from './AudioFrame';
 export type Effect = 'dash' | 'iceMelt' | 'iceBreak' | 'crystalBreak' | 'woodBreak' | 'chest';
 export type Stinger = 'holy' | 'envKill' | 'breachKill' | 'puzzleWin' | 'death' | 'victory';
 export const blastPitch = (radius: number) => Math.max(85, Math.min(140, 140 - (radius - 10) * 2.4));
@@ -369,6 +352,19 @@ export class SoundEngine {
         this.melody([440, 554.37, 659.25, 880], 0.066, 0.09, 'triangle');
         break;
     }
+  }
+  private nextNote = 0;
+  essence(charge: number) {
+    if (!this.can(4)) return;
+    const now = this.mixer.ctx!.currentTime;
+    const t = Math.max(now, Math.min(this.nextNote, now + .21));
+    this.nextNote = t + .052;
+    const step = Math.min(5, charge);
+    const degree = step < 2 ? 0 : step === 2 ? 3 : step === 3 ? 5 : step === 4 ? 7 : 12;
+    const hz = (this.music.tonicHz?.(5) ?? 587.33) * 2 ** (degree / 12);
+    this.tone(t, .17, .055, hz, hz, 'sine');
+    this.tone(t + .012, .095, .027, hz * 2.01, hz * 2, 'sine');
+    this.renderedEvents++;
   }
   discoveryPluck() {
     if(this.modern){this.emit('discovery');return;}

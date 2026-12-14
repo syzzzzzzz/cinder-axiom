@@ -17,6 +17,7 @@ import { registerOneWayPlatforms } from './Player';
 import { lineBranch, installBlueprint, reachableRoom, inRoom, type InstalledRoom } from './GrammarBlueprints';
 import { binaryBiomeTiles,computeBiomeMorphometrics,validateDungeonMap,type MapValidationInput } from './MapValidator';
 import { finishTerminalWalk,groundExit } from './TerminalWalk';
+import { cutOpeningWalk } from './EncounterPlacement';
 import { buildSpawnRunway } from './DungeonLandings';
 type Point={x:number;y:number};
 type Draft=TowerLayout & MapValidationInput & {tileGrid:string[][];secret:Point;blueprintIds:string[];
@@ -52,6 +53,7 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
   const placed=fallback?undefined:installBlueprint(g,route,biome,seed);
   const s=seal(g),eligible=stands(g).filter(p=>!placed||!inRoom(placed,p.x,p.y));
   for(const glyph of ['L','C','V','K','E','E','E','E','E','E']){
+    if (depth === 1 && glyph === 'E') continue; // Spawn packs on the proven walk, not on random ledges.
     const p=eligible.pop();if(p)g.put(p.x,p.y,glyph);
   }
   const w=sim.world,spawn=point(g.spawn),exit={...point(g.exit),width:16,height:16};
@@ -87,6 +89,7 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
       rect(px+2,py+3,12,13,M.WOOD);rect(px+3,py+4,10,11,M.GUNPOWDER);
     } else if(k==='L')out.chests.push(cell);
     else if(k==='E'){
+      if (depth === 1 && (!placed || !inRoom(placed,x,y))) continue;
       const kind=cfg.enemies[out.enemies.length%cfg.enemies.length],elite=depth>=3&&g.rng()<0.15;
       const [mw,mh]=enemyStats[kind];
       const actor={kind,elite,x:px+((16-mw-(elite?2:0))>>1),y:py+16-mh-(elite?2:0)};
@@ -109,6 +112,7 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
   const avoid:(Point & {width?:number;height?:number})[]=[
     s.chamber,s.wall,...out.entities,...out.chests,...g.devices,out.exit,
     {x:spawn.x-100,y:spawn.y-100,width:200,height:200},...out.weakPoints.map(v=>({...v,height:88}))];
+  if (depth === 1) avoid.push(cutOpeningWalk(w, out, placed));
   const landingWalk=finishTerminalWalk(w,out,s);
   avoid.push(runway, ...landingWalk);
   const apron = groundExit(w,out);
@@ -178,6 +182,8 @@ export function attachGrammarRewards(w:SimulationEngine['world'],layout:TowerLay
     let winner:Point|undefined,best=-Infinity;
     for(const p of poses){
       const q={x:p.x,y:p.y-7};
+      if (layout.depth === 1 && q.x >= layout.spawn.x && q.x <= layout.spawn.x + 180 &&
+          Math.abs(q.y - layout.spawn.y) < 31) continue;
       if(anchors.some(a=>Math.hypot(q.x-a.x,q.y-a.y)<100))continue;
       if(blocked.some(a=>Math.hypot(q.x-a.x,q.y-a.y)<28))continue;
       let ok=true;

@@ -49,7 +49,8 @@ export function createGameAudio(session: GameSession) {
     else sound.signature(kind,x,y);
   };
   session.dungeon.onAudioCue = (cue,x,y) => {
-    if (cue === 'dash') {
+    if (cue === 'essence') sound.essence(session.dungeon.run.ascension.charge);
+    else if (cue === 'dash') {
       audioFrame.dashCount = (audioFrame.dashCount ?? 0) + 1;
       audioFrame.dashX = x; audioFrame.dashY = y;
     } else if (cue === 'chest') {
