@@ -70,12 +70,16 @@ function profile(sim: SimulationEngine, structures: GameStructures, hostContact 
 
 export async function saveCheckpoint(
   sim: SimulationEngine, structures: GameStructures, runtime: CheckpointRuntime = {}, hostContact = false,
+  quiescentWorker = false,
 ) {
   check(obj(structures).sim === sim, 'scene belongs to another simulation');
   validateCommands(sim, runtime);
-  const config = profile(sim, structures, hostContact);
   const { width, height } = sim.world;
-  const { descriptor, data } = packGraph({ sim, structures, runtime }, policy(height));
+  const copy = () => {
+    const config = profile(sim, structures, hostContact);
+    return { config, ...packGraph({ sim, structures, runtime }, policy(height)) };
+  };
+  const { config, descriptor, data } = quiescentWorker ? sim.airflow.stencil.withCheckpointData(copy) : copy();
   const hydraulic = hydrostaticFor(sim.world), fields = snapshotElectromagnetic(sim.world);
   if (hydraulic) fields.push({ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() });
   const faradaic = snapshotFaradaic(sim.world);

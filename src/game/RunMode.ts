@@ -13,12 +13,13 @@ import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
 import { gameState } from './RuntimeSnapshot';
 import { equipArchetype, isArchetype, isArchetypeUnlocked, returnStartingKit } from '../progression/Archetypes';
+import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { throwPocketBottle } from '../gameplay/PocketBottle';
 import { RunKitPicker } from '../ui/RunKitPicker';
 import type { RunTelemetry } from './RunTelemetry';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
 import type { LandmarkId } from '../gameplay/Landmarks';
-const runHint = 'A/D 移动 · W 或空格喷气 · 左键施法 · 在传送门旁按 E / ↓';
+const runHint = '沿提灯向前探索；靠近可互动的物件时会显示提示。';
 /** Validates run plans and owns dungeon entry, portals, ambient light and debug jumps. */
 export function createRunMode(
   session: GameSession,
@@ -35,7 +36,7 @@ export function createRunMode(
     closeStarter(); if (session.paused) actions.toggle();
   });
   const hall=document.createElement('button');
-  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='出生大厅 · 换职业';
+  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='更换职业'; hall.hidden=true;
   const bottle=document.createElement('button');
   bottle.type='button'; bottle.id='throwPocketBottle'; bottle.textContent='投出随身瓶';
   bottle.title='向最近的准星方向掷出元素瓶；也可保留至圣山浸染法杖。';
@@ -44,13 +45,8 @@ export function createRunMode(
     if (!throwPocketBottle(session.dungeon)) hud.hint.textContent='没有可投掷的元素瓶，或瓶口被地形挡住。';
   };
   ui.get('dungeonBar').append(hall,bottle);
-  const available = () => {
-    const d=session.dungeon,p=d.wizard.player,q=d.layout?.spawn;
-    return session.isDungeon() && !session.pendingStarter && d.run.floor===1 && d.run.state==='playing' &&
-      !d.wizard.wands.casts && !d.picked && !d.run.kills && !!q && Math.hypot(q.x-p.x,q.y-p.y)<80;
-  };
   hall.onclick=()=>{
-    if (!available()) { hud.hint.textContent='仅可在一层出生点旁、施法与拾取前更换职业。'; return; }
+    if (!session.isDungeon() || session.pendingStarter || !canReselectStarter(session.dungeon)) return;
     if (!session.paused) actions.toggle(); reselect=true; session.pendingStarter=true;
     picker.show(session.compendium.count,session.compendium.bossDefeated);
   };

@@ -91,6 +91,7 @@ export class WindTunnelPanel {
       this.refreshSlots(-1); this.setArmed(false); this.stale = true;
     };
     stage.addEventListener('lab-probe-armed', () => this.setArmed(false));
+    stage.addEventListener('lab-brush-armed', () => this.setArmed(false));
     this.bindPointer();
   }
   /** Called immediately after seeding a new showcase world, even before the first frame or fixed tick. */

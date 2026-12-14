@@ -46,6 +46,18 @@ jobs:
       - run: node scripts/phase13-runtime-smoke.cjs
       - run: npm run verify:puzzles
       - run: npm run build
+      - name: Play the first-hour regression routes
+        run: npm run verify:first-hour -- "$RUNNER_TEMP/first-hour-e2e.json"
+      - name: Check first-hour desktop and mobile UI
+        run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-ui.mjs
+      - name: Verify tutorial economy and damage in the incident seed
+        run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-pacing.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-hour-e2e
+          path: ${{ runner.temp }}/first-hour-e2e.json
+          if-no-files-found: warn
       - run: node scripts/phase13-browser-smoke.mjs
       - name: Confirm software cold-wall readbacks
         run: node scripts/verify-rc-wall-webgl.mjs --cloud "$RUNNER_TEMP/rc-wall.json"

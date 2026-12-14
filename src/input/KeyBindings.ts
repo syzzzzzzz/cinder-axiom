@@ -61,6 +61,9 @@ export class KeyBindings {
     this.pressed.delete(physical);
     return action && !this.down(action) ? action : null;
   }
+  cancelCast() {
+    for (const [key, action] of this.pressed) if (action === 'cast') this.pressed.delete(key);
+  }
   clear() { this.pressed.clear(); }
 }
 

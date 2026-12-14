@@ -1,4 +1,6 @@
 import { DungeonCombat } from '../gameplay/DungeonCombat';
+import { isMiningWand } from '../gameplay/WandSafety';
+import { updateWandWarning } from '../ui/WandWarning';
 import type { GameHud } from '../game/GameHud';
 import type { GameSession } from '../game/GameSession';
 import type { RuntimeActions } from '../game/RuntimeActions';
@@ -6,8 +8,10 @@ import { KEY_NAMES, touchLayout, type KeyId } from './TouchLayout';
 import { mountTouchLayout } from '../ui/TouchLayoutEditor';
 import { mountCanvasGestures } from './TouchCanvas';
 import { guidedAngle, nearInteraction, touchFlask } from './TouchActions';
-import { TouchState, type Role } from './TouchState';
+import { DUNGEON_CAST_DRAG_PX, DUNGEON_CAST_HOLD_MS, TouchState, type Role } from './TouchState';
+import { bindMobileDismiss, closeLabFactors } from '../ui/MobileDismiss';
 
+const wandKeys = ['wand1', 'wand2', 'wand3'] as const;
 type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu'>;
 export function mountTouchControls(s: GameSession, hud: GameHud, actions: Actions, canvas: HTMLCanvasElement,
   resize: (w: number, h: number) => void) {
@@ -20,6 +24,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     b.setAttribute('aria-label', KEY_NAMES[id]);
     root.append(b); keys[id] = b;
   }
+  keys.cast.setAttribute('aria-label', '拖动瞄准施法，或长按连发');
+  keys.jump.setAttribute('aria-label', '轻按跳跃，长按悬浮');
   keys.drawer.setAttribute('aria-controls', 'touch-tool-drawer');
   const thumb = document.createElement('span'), ray = document.createElement('i');
   thumb.className = 'touch-thumb'; keys.stick.append(thumb); ray.id = 'touch-aim-ray'; ray.hidden = true;
@@ -27,8 +33,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     'background:linear-gradient(90deg,#dcdbff,#85e4fc44);box-shadow:0 0 4px #a8bcff;';
   root.append(ray); document.body.append(root);
   const layout = mountTouchLayout(root), state = new TouchState(), flask = touchFlask(s);
-  let erase = false, wasJump = false, wasCast = false, lastEnergy = -1, lastWand = -1, lastZoom = -1;
-  let lastSlots = s.wizard.wands.slots, castTimer = 0, liveCast = false;
+  let erase = false, wasJump = false, wasCast = false, lastEnergy = -1, lastZoom = -1;
+  let castTimer = 0, liveCast = false;
   const data = (key: string, value: string) => { if (root.dataset[key] !== value) root.dataset[key] = value; };
   const hide = (b: HTMLElement, hidden: boolean) => { if (b.hidden !== hidden) b.hidden = hidden; };
   function mode() {
@@ -38,8 +44,14 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       return 'off';
     return s.isWizard() && !s.wizard.paint && !(s.isDungeon() && hud.hub.drawerOpen) ? 'play' : 'tools';
   }
-  const clearCanvas = mountCanvasGestures(canvas, s, () => mode() === 'tools' && s.mode === 'SANDBOX' && !s.training,
-    resize);
+  function setTools(open: boolean) {
+    document.body.classList.toggle('touch-tools-open', open);
+    keys.drawer.setAttribute('aria-expanded', String(open));
+  }
+  setTools(false);
+  bindMobileDismiss(() => !s.qaOpen && layout.enabled(), () => hud.hub.setDrawer(false), () => setTools(false));
+  const clearCanvas = mountCanvasGestures(canvas, s,
+    () => !s.qaOpen && mode() === 'tools' && s.mode === 'SANDBOX' && !s.training, resize);
   function sync() {
     const w = s.wizard, p = w.player;
     w.input.touchAxis = state.axis; w.input.dive = state.down;
@@ -52,7 +64,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       w.aimY = p.y + p.height / 2 + Math.sin(state.angle) * 100;
     }
     data('move', String(state.axis)); data('thrust', String(jumping));
-    data('casting', String(casting));
+    data('casting', String(casting && w.casting));
     data('angle', String(state.angle));
     hide(ray, !state.aimed || !casting);
     if (!ray.hidden) {
@@ -63,13 +75,57 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       ray.style.transform = 'rotate(' + Math.atan2(Math.sin(state.angle)*dy, Math.cos(state.angle)*dx) + 'rad)';
     }
   }
+  function cancelCast() {
+    const finger = state.fingers.get('cast');
+    if (!finger) return;
+    clearTimeout(castTimer);
+    state.end(finger.id);
+    liveCast = false;
+    if (keys.cast.hasPointerCapture(finger.id)) keys.cast.releasePointerCapture(finger.id);
+    sync();
+  }
   function reset() {
     clearTimeout(castTimer); liveCast = false;
     if (wasCast) s.wizard.fireTap = false;
+    s.wizard.input.thrustTap = false;
     state.clear(); clearCanvas(); sync();
     keys.stick.style.removeProperty('left'); keys.stick.style.removeProperty('top');
     keys.stick.style.setProperty('--dx', '0px'); keys.stick.style.setProperty('--dy', '0px');
   }
+  function releaseBrush() {
+    clearCanvas();
+    if (s.brush.pointer >= 0 && canvas.hasPointerCapture(s.brush.pointer))
+      canvas.releasePointerCapture(s.brush.pointer);
+    s.brush.pointer = -1;
+    s.brush.hover = false;
+    s.overlayDirty = true;
+  }
+  function setErase(on: boolean) {
+    if (erase !== on) releaseBrush();
+    erase = on;
+    keys.erase.setAttribute('aria-pressed', String(on));
+    keys.erase.setAttribute('aria-label', on ? '擦除中 · 点击返回画笔' : '橡皮');
+    keys.erase.textContent = on ? '擦除中' : KEY_NAMES.erase;
+    data('tool', on ? 'erase' : 'paint');
+  }
+  const stage = canvas.closest('#stage');
+  function armBrush() { stage?.dispatchEvent(new Event('lab-brush-armed')); }
+  function returnToCanvas() {
+    if (mode() === 'tools' && !s.isDungeon()) { closeLabFactors(); setTools(false); }
+  }
+  function chooseBrush() {
+    setErase(false); armBrush(); returnToCanvas();
+  }
+  setErase(false);
+  stage?.addEventListener('brush-material-selected', chooseBrush);
+  stage?.addEventListener('lab-probe-armed', returnToCanvas);
+  stage?.addEventListener('lab-scope-toggled', returnToCanvas);
+  for (const event of ['lab-probe-armed', 'wind-device-armed'])
+    stage?.addEventListener(event, () => setErase(false));
+  document.addEventListener('click', event => {
+    if (event.target instanceof Element &&
+      event.target.closest('#hubInks button,#hubEnemies button,#puzzleTools button')) chooseBrush();
+  }, true);
   function action(id: KeyId) {
     if (id === 'interact' && nearInteraction(s) && !s.lore.key('KeyE', false)) actions.enterPortal();
     if (id === 'pause') actions.showPauseMenu();
@@ -88,17 +144,16 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       else if (id === 'dive') s.wizard.player.triggerDive(s.sim);
       else s.wizard.player.triggerKick(s.sim);
     }
-    if (id === 'drawer') {
-      keys.drawer.setAttribute('aria-expanded', String(document.body.classList.toggle('touch-tools-open')));
-    }
+    if (id === 'drawer') setTools(!document.body.classList.contains('touch-tools-open'));
     if (id === 'erase') {
-      erase = !erase; keys.erase.setAttribute('aria-pressed', String(erase));
-    }
+      if (!erase) { armBrush(); closeLabFactors(); setTools(false); }
+      setErase(!erase);
+    } else if (id !== 'drawer' && erase) setErase(false);
     if (id === 'wand1' || id === 'wand2' || id === 'wand3') hud.wizardHUD.select(Number(id.slice(-1))-1);
   }
   function down(e: PointerEvent) {
     const m = mode();
-    if (m === 'off' || e.button !== 0) return;
+    if (s.qaOpen || m === 'off' || e.button !== 0) return;
     const btn = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-touch-id]') : null;
     const config = touchLayout.get();
     const background = e.target instanceof Element &&
@@ -118,14 +173,18 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       keys.stick.style.left = (x-rel.left) + 'px'; keys.stick.style.top = (y-rel.top) + 'px';
     }
     if (id === 'cast') {
-      state.angle = guidedAngle(s, config.assist); liveCast = false;
-      castTimer = window.setTimeout(() => {
+      state.angle = guidedAngle(s, config.assist);
+      // Mining starts its own hold at contact: a drag may aim but cannot skip or double the warm-up.
+      const w = s.wizard.wands;
+      liveCast = isMiningWand(w.slots[w.selected]);
+      if (!liveCast) castTimer = window.setTimeout(() => {
         if (state.fingers.get('cast')?.id === e.pointerId && mode() === 'play') {
           liveCast = true; sync();
         }
-      }, 125);
+      }, s.isDungeon() ? DUNGEON_CAST_HOLD_MS : 125);
     }
     if (id !== 'flask' && s.paused) actions.toggle();
+    if (id === 'jump') s.wizard.input.thrustTap = true;
     move(e); sync();
   }
   function move(e: PointerEvent) {
@@ -133,7 +192,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (!role) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const config = touchLayout.get(), f = state.fingers.get(role)!;
-    state.move(e.pointerId, e.clientX, e.clientY, config.radius, config.deadzone);
+    const aimThreshold = s.isDungeon() ? DUNGEON_CAST_DRAG_PX : 5;
+    state.move(e.pointerId, e.clientX, e.clientY, config.radius, config.deadzone, aimThreshold);
     if (role === 'cast' && state.aimed && !liveCast) {
       clearTimeout(castTimer); liveCast = s.wizard.fireTap = true;
     }
@@ -150,10 +210,11 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (role === 'flask' && e.type === 'pointerup' && mode() === 'play') {
       if (state.fingers.get(role)!.y-e.clientY >= 20) flask.throw(); else flask.cycle();
     }
+    if (role === 'jump' && e.type !== 'pointerup') s.wizard.input.thrustTap = false;
     if (role === 'cast') {
       clearTimeout(castTimer);
       if (e.type !== 'pointerup') s.wizard.fireTap = false;
-      if (e.type === 'pointerup' && !liveCast && mode() === 'play') s.wizard.fireTap = true;
+      if (e.type === 'pointerup' && !liveCast && mode() === 'play' && !s.isDungeon()) s.wizard.fireTap = true;
       liveCast = false;
     }
     state.end(e.pointerId);
@@ -171,13 +232,14 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   window.addEventListener('mininoita:native-pause', () => {
     reset(); s.wizard.stop();
+    if (s.qaOpen) return;
     if (!s.isMenu() && !s.pausedByMenu) actions.showPauseMenu();
   });
   function frame() {
     const m = mode();
     if (m !== root.dataset.mode) {
       reset(); root.dataset.mode = m;
-      if (m !== 'tools') document.body.classList.remove('touch-tools-open');
+      if (m !== 'tools') { setTools(false); setErase(false); }
     }
     if (m === 'off') return;
     const w = s.wizard;
@@ -195,17 +257,21 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       const label = flask.label();
       if (keys.flask.textContent !== label) keys.flask.textContent = label;
     }
-    if (lastSlots !== w.wands.slots || lastWand !== w.wands.selected) {
-      lastSlots = w.wands.slots; lastWand = w.wands.selected;
-      for (const [i,id] of (['wand1','wand2','wand3'] as const).entries()) {
-        keys[id].setAttribute('aria-pressed', String(i === lastWand));
-        if (lastSlots[i]) keys[id].textContent = (i+1) + '·' + lastSlots[i].name.slice(0,3);
-      }
+    const { slots, selected } = w.wands;
+    for (let i = 0; i < slots.length; i++) {
+      const key = keys[wandKeys[i]], pressed = String(i === selected);
+      if (key.getAttribute('aria-pressed') !== pressed) key.setAttribute('aria-pressed', pressed);
+      updateWandWarning(key, slots[i], i, true);
+    }
+    const mining = String(isMiningWand(slots[selected]));
+    if (root.dataset.mining !== mining) {
+      data('mining', mining);
+      keys.cast.setAttribute('aria-label', mining === 'true' ? '按住 0.2 秒开掘，拖动瞄准' : '拖动瞄准施法，或长按连发');
     }
     const energy = Math.round(100 * w.player.stamina / Math.max(1, w.player.staminaMax));
     if (energy !== lastEnergy) { lastEnergy = energy; keys.jump.style.setProperty('--energy', String(energy/100)); }
     const zoom = s.sim.world.width / s.viewport.width;
     if (lastZoom !== zoom) { lastZoom = zoom; data('zoom',String(zoom)); }
   }
-  return { reset, frame, erasing: () => mode() === 'tools' && erase };
+  return { reset, frame, cancelCast, erasing: () => mode() === 'tools' && erase };
 }

@@ -20,7 +20,17 @@ export class GamepadControls {
   private neutral = false;
   private lastAxis = 0;
   private fired = false;
-  constructor(private readonly bindings: KeyBindings, private readonly edge: (action: Edge) => void) {}
+  private releaseTrigger = false;
+  constructor(
+    private readonly bindings: KeyBindings,
+    private readonly edge: (action: Edge) => void,
+    private readonly blocked?: () => boolean,
+  ) {}
+  cancelCast() {
+    this.fired = false;
+    this.releaseTrigger = this.device >= 0;
+    this.last &= ~128;
+  }
   get thrust() { return Boolean(this.last & 1); }
   get casting() { return Boolean(this.last & 128); }
   clear(w: Wizard, pointer: boolean, index = this.device) {
@@ -52,6 +62,12 @@ export class GamepadControls {
     for (let i=0; i<16; i++) {
       const b = pad.buttons[i];
       if (b?.pressed || b?.value > .55) bits |= 1 << i;
+    }
+    // Disarm a held trigger without canceling unrelated movement or waiting for stick neutral.
+    if (!(bits & 128)) this.releaseTrigger = false;
+    else if (this.releaseTrigger || this.blocked?.()) {
+      this.releaseTrigger = true;
+      bits &= ~128;
     }
     const raw = axis(pad.axes[0]), dx = axis(pad.axes[2]), dy = axis(pad.axes[3]);
     const length = Math.hypot(dx,dy);

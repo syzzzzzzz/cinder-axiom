@@ -112,12 +112,12 @@ export function createSandboxMode(
     ui.canvas.setAttribute(
       'aria-label',
       session.isWizard()
-        ? '法师训练画布：移动、喷气、鼠标指向并施法'
+        ? '法杖试炼画布：移动、喷气、鼠标指向并施法'
         : '像素模拟画布：拖动画出所选材质',
     );
     hud.hint.textContent = hints[p] ?? '';
     hud.labRun.textContent =
-      p === 7 ? '重开训练' : p === 6 ? '点燃火柴' : p === 5 ? '点火试爆' : '运行实验';
+      p === 7 ? '重开法杖试炼' : p === 6 ? '点燃火柴' : p === 5 ? '点火试爆' : '运行实验';
     if (p === THERMAL_LAB) {
       hud.hint.textContent = '按 F2 看热量穿过金属。右侧三格，从上到下是冰、水和火药。';
       hud.labRun.textContent = '启动／重做导热实验';

@@ -136,8 +136,8 @@ test('a real ember samples the wind; jet and fireball wakes excite surrounding a
   assert.ok(s.particles.x[id] > 80.2);
   const p = new Player();
   p.reset(65, 52);
-  p.step(s, { left: false, right: false, thrust: true });
-  assert.ok(s.airflow.velocityY(p.x + p.width / 2, Math.ceil(52 + p.height)) > 0.1);
+  for (let n = 0; n < 4; n++) p.step(s, { left: false, right: false, thrust: true });
+  assert.ok(s.airflow.velocityY(p.x + p.width / 2, Math.ceil(p.y + p.height)) > 0.1);
   const wand = new Wands();
   wand.configure(0, 'NONE', 'FIREBALL');
   wand.step(s, 30, 35, 160, 35, true);

@@ -100,7 +100,8 @@ export class CounterfactualLab {
     }
     this.reload();
     this.panel.hidden = false;
-    this.panel.open = true;
+    // Leave the experiment canvas unobstructed until a touch player asks for controls.
+    this.panel.open = !document.body.classList.contains('touch-enabled');
     this.sync();
     this.onConditionsChange?.();
     return this.snapshot();

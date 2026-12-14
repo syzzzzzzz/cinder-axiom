@@ -1,3 +1,4 @@
+import { markCrackedStone } from './TerrainHardness';
 import { GridWorld } from './GridWorld';
 import { AIR, SOLID, phase } from './materials';
 
@@ -18,6 +19,7 @@ export class Breaches {
     this.seals.length = this.recentBreaches.length = this.cursor = 0;
   }
   register(x: number, y: number, width: number, height: number) {
+    markCrackedStone(this.w, x, y, width, height);
     const seal = { x, y, width, height, open: false, armed: -Infinity };
     seal.open = this.opening(seal) !== undefined;
     this.seals.push(seal);

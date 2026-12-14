@@ -77,6 +77,7 @@ export class GameSession {
   sandboxPreset = 12;
   showcaseId = 0;
   pausedByMenu = false;
+  qaOpen = false;
   benchmarkActive = false;
   resumeOnClose = false;
   debugBar = false;

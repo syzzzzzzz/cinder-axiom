@@ -1,3 +1,4 @@
+import { hardness, FOUNDATION, CRACKED, type BlastKind } from '../core/TerrainHardness';
 import { impulseParticles } from './RigidDynamics';
 import type { RigidBodySystem } from './RigidBody2D';
 import { lightFuel, canLight } from '../core/Combustion';
@@ -97,7 +98,7 @@ export class Explosions {
       y < 0 ||
       x >= w.width ||
       y >= w.height ||
-      w.isBedrock(x, y) || !brittle(w.mat[y * w.width + x])
+      w.isBedrock(x, y) || (w.flags[y * w.width + x] & FOUNDATION) || !brittle(w.mat[y * w.width + x])
     )
       return 0;
     const queue = this.frontier, seen = this.seen;
@@ -135,7 +136,7 @@ export class Explosions {
           continue;
         const j = ny * w.width + nx;
         const local = (24 + ny - y) * SHATTER_SIDE + (24 + nx - x);
-        if (!seen[local] && !w.isBedrock(nx, ny) && brittle(w.mat[j])) {
+        if (!seen[local] && !w.isBedrock(nx, ny) && !(w.flags[j] & FOUNDATION) && brittle(w.mat[j])) {
           seen[local] = 1;
           queue[tail++] = j;
         }
@@ -146,7 +147,8 @@ export class Explosions {
     if (crystals >= 18) this.onImpact?.('crystal', x, y, Math.min(48, crystals));
     return removed;
   }
-  triggerExplosion(cx: number, cy: number, radius: number, power: number) {
+  triggerExplosion(cx: number, cy: number, radius: number, power: number,
+    kind: BlastKind = radius >= 12 && power >= 1 ? 'demolition' : 'combat', fromX = cx, fromY = cy) {
     const w = this.w;
     if (
       !Number.isFinite(cx) ||
@@ -161,6 +163,15 @@ export class Explosions {
     radius = Math.max(2, Math.round(Math.min(32, radius) * this.radiusScale));
     power = Math.max(0.2, Math.min(3, power));
     if (cx < 0 || cy < 0 || cx >= this.w.width || cy >= this.w.height) return;
+    const heavy = kind === 'demolition';
+    const grade = hardness(w, cy * w.width + cx);
+    // Detonate against, not inside, an intact wall. Do not seed blast rays on its far side.
+    if (grade === 'foundation' || (!heavy && grade === 'masonry') || w.isBedrock(cx, cy)) {
+      if (!Number.isInteger(fromX) || !Number.isInteger(fromY) || w.isBedrock(fromX, fromY) ||
+          Math.abs(cx - fromX) > 1 || Math.abs(cy - fromY) > 1 ||
+          hardness(w, fromY * w.width + fromX) !== 'fragile') return;
+      cx = fromX; cy = fromY;
+    }
     if(this.transferMomentum){
       impulseParticles(this.pool,cx,cy,radius,power);
       this.rigid?.radialImpulse(cx,cy,radius,power);
@@ -194,10 +205,11 @@ export class Explosions {
         if (w.isBedrock(x, y)) break;
         if (i === last) continue;
         last = i;
-        const m = w.mat[i];
+        const m = w.mat[i], tier = hardness(w, i);
+        if (tier === 'foundation' || (!heavy && tier === 'masonry')) break;
         energy -= power / (radius + 2);
         // Game material costs, not a real-world blast model.
-        if (m === M.CERAMIC || (m === M.STONE && (w.flags[i] & M.BAKED_MUD))) {
+        if (m === M.CERAMIC || (m === M.STONE && (w.flags[i] & (M.BAKED_MUD | CRACKED)))) {
           energy -= 0.24;
           if (energy > 0) {
             this.write(x, y, M.SAND);
@@ -207,7 +219,7 @@ export class Explosions {
         }
         if (m === M.STONE || m === M.OBSIDIAN || m === M.METAL) {
           // A contact blast chips masonry, while distant rock still screens the wake.
-          if (m === M.STONE && (w.width > M.W || w.height > M.H) && d <= 3 && power >= 1) {
+          if (heavy && m === M.STONE && (w.width > M.W || w.height > M.H) && d <= 3 && power >= 1) {
             this.write(x, y, M.ROCK);
             this.pool.lift(i, dx * 2 * this.velocityScale, (dy * 2 - 0.8) * this.velocityScale);
           }

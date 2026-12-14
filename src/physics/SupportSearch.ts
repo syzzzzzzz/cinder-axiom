@@ -1,3 +1,4 @@
+import { DETACHED } from '../core/Acid';
 import type { GridWorld } from '../core/GridWorld';
 import { isStructuralMaterial, type StructureWork } from './StructureWork';
 
@@ -37,7 +38,7 @@ export class SupportSearch {
     this.nextGeneration(); this.add(seed);
   }
   private add(k:number) {
-    if(this.stamp[k]===this.generation || !isStructuralMaterial(this.w.mat[k]))return;
+    if(this.stamp[k]===this.generation || !isStructuralMaterial(this.w.mat[k]) || (this.w.flags[k]&DETACHED))return;
     this.stamp[k]=this.generation;
     const i=this.tail++, p=i>>>12;
     (this.pages[p]??=new Int32Array(PAGE))[i&4095]=k;

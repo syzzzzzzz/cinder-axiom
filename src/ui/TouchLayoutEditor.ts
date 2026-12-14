@@ -1,6 +1,8 @@
+import { dismissOnBackdrop } from './MobileDismiss';
 import { mountToolDrawer } from './TouchToolDrawer';
 import { geometry, KEY_NAMES, touchLayout, type KeyId, type TouchLayout } from '../input/TouchLayout';
 import './touch-controls.css';
+import './mobile-interaction.css';
 export { touchLayout };
 
 const keys = Object.keys(KEY_NAMES) as KeyId[];
@@ -84,6 +86,7 @@ function openDesigner() {
   const observer = new ResizeObserver(sync);
   observer.observe(field);
   close.onclick = () => panel.close();
+  dismissOnBackdrop(field, () => panel.close());
   choose.onchange = sync;
   panel.onclose = () => { observer.disconnect(); panel.remove(); };
   sync();
@@ -141,12 +144,11 @@ export function mountTouchLayout(root: HTMLElement) {
   const editing = settings();
   mountToolDrawer(root);
   const media = window.matchMedia('(pointer: coarse)');
-  const native = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  const forced = new URLSearchParams(location.search).get('touch') === '1' || !!native?.isNativePlatform?.();
-  let touched = navigator.maxTouchPoints > 0;
+  // Some fine-pointer hybrids and virtual desktops advertise maxTouchPoints despite no touch usage.
+  let touched = false;
   const enabled = () => {
     const mode = touchLayout.get().mode;
-    return mode === 'on' || (mode === 'auto' && (touched || media.matches || forced));
+    return mode === 'on' || (mode === 'auto' && (touched || media.matches));
   };
   const hint = node('aside'), dismiss = node('button', '×');
   hint.id = 'touch-orientation';
@@ -162,9 +164,9 @@ export function mountTouchLayout(root: HTMLElement) {
     document.body.classList.toggle('touch-enabled', enabled());
     applyGeometry(root, root.clientWidth, root.clientHeight, touchLayout.get());
   };
-  const first = () => { touched = true; update(); };
-  window.addEventListener('pointerdown', e => { if (!touched && e.pointerType === 'touch') first(); }, true);
-  window.addEventListener('touchstart', first, { capture: true, passive: true, once: true });
+  const first = (e: Event) => { if (!touched && e.isTrusted) { touched = true; update(); } };
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') first(e); }, true);
+  window.addEventListener('touchstart', first, { capture: true, passive: true });
   media.addEventListener('change', update);
   new ResizeObserver(update).observe(root);
   touchLayout.subscribe(update);

@@ -1,6 +1,7 @@
 import { WandProgramEditor } from './WandProgramEditor';
 import { ALL_PROJECTILES, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
 import { WandInspector } from './WandInspector';
+import { updateWandWarning } from './WandWarning';
 import { AMPS, type Amp } from '../gameplay/WandChains';
 import type { RoguelikeRun } from '../gameplay/RoguelikeRun';
 import { WizardLab } from '../gameplay/WizardLab';
@@ -113,10 +114,11 @@ export class WizardHUD {
   }
   setPaint(on: boolean) {
     this.lab.paint = on && !this.run;
-    this.lab.casting = this.lab.fireTap = false;
+    this.lab.resetCast();
     this.sync();
   }
   select(i: number) {
+    if (i !== this.lab.wands.selected && this.lab.wands.slots[i]) this.lab.resetCast();
     this.lab.wands.select(i);
     this.sync();
   }
@@ -153,7 +155,6 @@ export class WizardHUD {
       b.hidden = !a;
       if (!a) continue;
       b.setAttribute('aria-pressed', String(i === w.selected));
-      say(b, i + 1 + ' ' + a.name);
       b.title =
         MODIFIER_NAMES[a.modifier] +
         ' ＋ ' +
@@ -200,7 +201,9 @@ export class WizardHUD {
       slot = wands.slots[wands.selected];
     this.inspector.update(this.run?.state === 'rest');
     this.buttons.forEach((b,i) => {
-      const count=wands.slots[i]?.infusion?.remaining;
+      const wand = wands.slots[i];
+      if (wand) updateWandWarning(b, wand, i);
+      const count = wand?.infusion?.remaining;
       const text=count ? '灌注 ×'+count : '';
       if (b.dataset.infusion !== text) b.dataset.infusion=text;
     });
@@ -217,13 +220,13 @@ export class WizardHUD {
     say(
       this.target,
       target.hp > 0
-        ? '训练靶 ' +
+        ? '试炼靶 ' +
             Math.ceil(target.hp) +
             ' HP · 湿 ' +
             Math.round(target.wet) +
             '%' +
             (target.lastHit ? ' · ' + target.lastHit : '')
-        : '训练靶已击倒',
+        : '试炼靶已击倒',
     );
     say(
       this.message,

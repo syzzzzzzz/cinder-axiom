@@ -1,3 +1,4 @@
+import { dismissOnBackdrop } from './MobileDismiss';
 import { SHOWCASES } from './Presets';
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
 import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
@@ -145,6 +146,7 @@ export class ModeHub {
     btn('hubLabs', '隔墙导热实验', () => c.loadPreset(10));
     btn('hubLabs', '风场绕流实验', () => c.loadPreset(11));
     el('hubResume').onclick = c.resume;
+    dismissOnBackdrop(el('hubPauseLayer'), c.resume);
     el('hubRestart').onclick = c.restart;
     el('hubHome').onclick = c.home;
     el('hubPause').onclick = c.pause;

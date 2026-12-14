@@ -24,3 +24,19 @@
 }
 .wi-stock {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.2rem}
 .wi-stock button {text-align:left;white-space:normal}
+
+/* Keep the danger cue legible on narrow controls and independent of the selected colour. */
+#wandSlots button[data-hazard]:not([data-hazard=""])::before,
+#touch-controls button[data-hazard]:not([data-hazard=""])::before {
+  content: "!"; display: inline-block; border: 1px solid #ffce8c; border-radius: 4px;
+  background: #a92e21; color: #fff0cb; font: 900 12px/15px system-ui, sans-serif;
+  min-width: 15px; margin-right: 4px; text-align: center; pointer-events: none;
+}
+#wandSlots button[data-hazard="dig"]::before { content: "! 长按"; padding: 0 4px; }
+#touch-controls button[data-hazard]:not([data-hazard=""])::before {
+  position: absolute; top: -4px; right: -3px; margin: 0;
+}
+body #touch-controls[data-mining=true][data-mode=play] [data-touch-id=cast]::after {
+  content: "按住 0.2 秒"; display: block; margin-top: 2px; color: #ffd477;
+  font-size: 8px; pointer-events: none;
+}

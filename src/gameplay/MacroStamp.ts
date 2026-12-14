@@ -1,3 +1,4 @@
+import { reinforceDungeon } from './DungeonFoundations';
 import { paintLandmarkBackdrop } from './LandmarkBackdrop';
 import type { ContraptionMark } from './Contraptions';
 import type { LandmarkId } from './Landmarks';
@@ -11,6 +12,8 @@ import { decorateDungeon, paintDungeonBackdrop } from './DungeonDecor';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import { registerOneWayPlatforms } from './Player';
 import { enemyStats } from './EnemyBody';
+import { buildSpawnRunway } from './DungeonLandings';
+import { groundExit } from './TerminalWalk';
 import type { TowerLayout } from './TowerGen';
 
 type Point = { x: number; y: number };
@@ -111,6 +114,8 @@ export function stampMacroTower(sim: SimulationEngine, plan: MacroPlan, depth: n
       }
     }
   }
+  const runway = buildSpawnRunway(w, out.spawn, out.spawn.y + 12);
+  const approach = groundExit(w, out);
   const artSeed = plan.seed + '|' + depth;
   if (withArt) {
     paintDungeonBackdrop(w, out.rooms, biome, artSeed);
@@ -126,7 +131,7 @@ export function stampMacroTower(sim: SimulationEngine, plan: MacroPlan, depth: n
     return result;
   });
   out.fixtures = decorateDungeon(w, out.rooms, biome, { seed: artSeed, surge, backdropAlreadyPainted: true,
-    avoid: [safe, out.exit, out.secretWall, ...out.entities, ...out.chests, ...lanes,
+    avoid: [safe, runway, approach ?? out.exit, out.secretWall, ...out.entities, ...out.chests, ...lanes,
       ...breaches.map(p => ({ ...p, height: 80 }))] });
   const { side, x: sx, y: sy } = secretWall, lip = sx + (side > 0 ? 15 : 0);
   for (let y = sy + 2; y < sy + 62; y++) {
@@ -153,6 +158,7 @@ export function stampMacroTower(sim: SimulationEngine, plan: MacroPlan, depth: n
     const p = breaches[0];
     out.testSpot = { x: p.x - 12, y: p.y + 44, aimX: p.x + 8, aimY: p.y + 1 };
   } else out.testSpot = { ...out.spawn, aimX: out.spawn.x + 45, aimY: out.spawn.y };
+  reinforceDungeon(w, out);
   registerOneWayPlatforms(w, out.oneWayPlatforms);
   sim.dirty.curr.rect(0, 0, 1599, 959);
   sim.changed = true;

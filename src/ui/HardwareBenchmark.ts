@@ -1,3 +1,4 @@
+import { dismissOnBackdrop } from './MobileDismiss';
 import { runBenchmark } from '../game/BenchmarkRunner';
 
 type Profile = 'short' | 'full' | 'smoke';
@@ -74,6 +75,7 @@ export function installHardwareBenchmark(setActive: (on: boolean) => void, onRes
     } else dialog.close();
   }
   close.onclick = dismiss;
+  dismissOnBackdrop(dialog, dismiss);
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     dismiss();

@@ -130,13 +130,17 @@ test('10C overlay is inert and observes the exact fade timetable',()=>{
  }
  const host=new Node();host.ownerDocument={createElement:()=>new Node()};
  const overlay=new LoreOverlay(host),d=new LoreDirector();
- d.startRun('NOTE');d.enter('MINES',1);overlay.tick(d,0);
- const [root]=host.children,[note,hint,card]=root.children;
- a.equal(root.style.pointerEvents,'none');a.equal(note.hidden,false);
- overlay.tick(d,4499);a.equal(note.hidden,false);
- overlay.tick(d,4500);a.equal(note.hidden,true);
+ d.startRun('NOTE');d.enter('MINES',1);overlay.entrance(true,false,0);overlay.tick(d,0);
+ const [root]=host.children,[top,card]=root.children,[entry,note,hint]=top.children;
+ a.equal(root.style.pointerEvents,'none');a.equal(note.hidden,false);a.equal(entry.hidden,false);
+ overlay.entrance(true,false,2999);overlay.tick(d,2999);a.equal(note.hidden,false);a.equal(entry.hidden,false);
+ overlay.entrance(true,false,3000);overlay.tick(d,3000);a.equal(note.hidden,true);a.equal(entry.hidden,true);
  overlay.prompt(true);a.equal(hint.hidden,false);
  overlay.openPlaque('title','body');a.equal(card.hidden,false);a.equal(hint.hidden,true);
  overlay.tick(d,10000);a.equal(note.hidden,true);
  overlay.closePlaque();a.equal(card.hidden,true);overlay.tick(d,10001);a.equal(note.hidden,false);
+ d.sample(91,1,1);
+ overlay.tick(d,13901);a.equal(note.dataset.kind,'gradient');
+ overlay.tick(d,18400);a.equal(note.hidden,false);
+ overlay.tick(d,18401);a.equal(note.hidden,true);
 });

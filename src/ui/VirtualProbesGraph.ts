@@ -3,14 +3,14 @@ import { PROBE_COLORS } from './VirtualProbes';
 import { number } from './ProbeTelemetryFields';
 
 /** Read rows directly from the fixed rings; missing observations make gaps, never zero-valued samples. */
-export function drawProbeGraph(canvas:HTMLCanvasElement,model:LabProbes,channel:string) {
+export function drawProbeGraph(canvas:HTMLCanvasElement,model:LabProbes,channel:string,compact=false) {
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const multi=channel==='overview';
   const kind=channel==='totalCurrent'?'line':channel==='magneticFlux'||channel==='fluxRate'?'region':'point';
   const count=kind==='point'?4:2;
-  const w=Math.max(170,Math.round(canvas.clientWidth)), h=multi?210:116;
-  if(canvas.style.height!== (multi?'210px':'116px'))canvas.style.height=multi?'210px':'116px';
+  const w=Math.max(170,Math.round(canvas.clientWidth)), h=multi?210:compact?58:116;
+  if(canvas.style.height!==h+'px')canvas.style.height=h+'px';
   const dpr=Math.min(2,window.devicePixelRatio||1);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);

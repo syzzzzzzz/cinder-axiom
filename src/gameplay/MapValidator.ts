@@ -1,5 +1,6 @@
 import { measurePacing,passesPacing,type Pacing } from './MapPacing';
 import { enemyStats } from './EnemyBody';
+import { exitLanding, spawnRunway } from './DungeonLandings';
 import type { EnemyKind } from './WorldGen';
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, LAVA, LIQUID, POWDER, PRISM_CRYSTAL, CRYSTAL, SOLID, SPARK,
@@ -15,7 +16,7 @@ export interface MapValidationInput {
   landmark?: Rect;
   biomeDevices?: readonly Device[];
   spawn: Point;
-  exit: Point;
+  exit: Point & Partial<Rect>;
   secret: Point;
   secretWall: Rect & { side: -1 | 1 };
   breaches: readonly Rect[];
@@ -29,6 +30,8 @@ export interface MapValidationReport {
   pacingValid?:boolean;
   criticalPathReachable: boolean;
   spawnSafe: boolean;
+  /** Omitted only for abstract point-based navigation fixtures. Live maps always supply a portal rectangle. */
+  landing?: { spawn: ReturnType<typeof spawnRunway>; exitStandable: boolean };
   secretRoomSealed: boolean;
   breachClearanceValid: boolean;
   entitiesUnstuck: boolean;
@@ -47,6 +50,7 @@ class Navigator {
   private readonly boards: Uint8Array;
   private readonly stride: number;
   private readonly tops: Uint8Array;
+  private readonly platformRows = new Set<number>();
   constructor(private readonly w: GridWorld, platforms: readonly Rect[], cleared: readonly Rect[] = []) {
     const { width, height, mat } = w;
     this.stride = width + 1;
@@ -58,7 +62,10 @@ class Navigator {
         const i = y * width + x;
         if (mat[i] !== WOOD) continue;
         this.boards[i] = 1;
-        if (y === p.y) this.tops[i] = 1;
+        if (y === p.y) {
+          this.tops[i] = 1;
+          this.platformRows.add(y);
+        }
       }
     }
     // Open actuators only in this navigation graph. Never mutate the live materials to pass validation.
@@ -94,6 +101,23 @@ class Navigator {
     return p[y*s+c] - p[y*s+a] - p[b*s+c] + p[b*s+a] === 0;
   }
   private segment(x: number, y: number, a: number, b: number) {
+    // All axial poses swept by the 6×12 actor form one rectangle. Query the existing summed
+    // area table once, starting at the first step (not the launch pose), just like the DDA below.
+    if (x === a || y === b) {
+      const u = x + Math.sign(a - x), v = y + Math.sign(b - y);
+      const l = Math.min(u, a) - W / 2, r = Math.max(u, a) + W / 2;
+      const t = Math.min(v, b) - H, bottom = Math.max(v, b);
+      if (l < 0 || r > this.w.width || t < 0 || bottom > this.w.height) return false;
+      const p = this.mask, j = t * this.stride, k = bottom * this.stride;
+      if (p[k + r] - p[k + l] - p[j + r] + p[j + l]) return false;
+      // One-way platforms reject descending crossings at the previous foot row, including
+      // the launch row but not the landing row. Respect virtually opened doors in tops.
+      if (b > y) for (const row of this.platformRows) {
+        if (row < y || row >= b) continue;
+        for (let i = l; i < r; i++) if (this.tops[row * this.w.width + i]) return false;
+      }
+      return true;
+    }
     const n = Math.max(1, Math.abs(a - x), Math.abs(b - y));
     let prev = y;
     for (let k = 1; k <= n; k++) {
@@ -204,7 +228,11 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
   afterNav?:(positions:readonly Point[])=>void): MapValidationReport {
   const nav = new Navigator(w,d.oneWayPlatforms);
   nav.run(d.spawn);
-  let criticalPathReachable = nav.near(d.exit);
+  const portal = typeof d.exit.width === 'number' && typeof d.exit.height === 'number'
+    ? { ...d.exit, width: d.exit.width, height: d.exit.height } : undefined;
+  const entry = portal ? { x: portal.x + portal.width / 2, y: portal.y + portal.height - H / 2 } : d.exit;
+  const landing = portal ? { spawn: spawnRunway(w, d.spawn), exitStandable: exitLanding(w, portal) } : undefined;
+  let criticalPathReachable = nav.near(entry);
   let openNav = nav;
   const opened: Rect[] = [];
   for (const door of d.biomeDevices??[]) {
@@ -216,9 +244,9 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
   }
   if(opened.length) {
     openNav=new Navigator(w,d.oneWayPlatforms,opened); openNav.run(d.spawn);
-    criticalPathReachable ||= openNav.near(d.exit);
+    criticalPathReachable ||= openNav.near(entry);
   }
-  const spawnSafe = safe(w,d.spawn,d);
+  const spawnSafe = safe(w,d.spawn,d) && (landing?.spawn.valid ?? true);
   const wall = d.secretWall;
   let intact = wall.width === T && wall.height >= 4*T;
   for (let y = wall.y; y < wall.y+wall.height && intact; y++) for (let x = wall.x; x < wall.x+T; x++) {
@@ -269,8 +297,8 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
     ? measurePacing(w,d.grammar.route,d.landmark,d.biomeId==='CRYSTAL_HALL',secretRoomSealed) : undefined;
   const pacingValid=!pacing||passesPacing(pacing);
   const valid=pacingValid && criticalPathReachable && spawnSafe && secretRoomSealed &&
-    breachClearanceValid && entitiesUnstuck;
-  return { pacing,pacingValid,valid,
+    breachClearanceValid && entitiesUnstuck && (landing?.exitStandable ?? true);
+  return { pacing,pacingValid,valid,landing,
     criticalPathReachable,spawnSafe,secretRoomSealed,breachClearanceValid,entitiesUnstuck,
     reachableStances: nav.positions.length };
 }
@@ -278,8 +306,8 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
 export { binaryBiomeTiles, computeBiomeMorphometrics } from './BiomeMorphometrics';
 
 /** Sample the real actor's reachable landings before furnishing a new terminal threshold. */
-export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point){
+export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point,all = false){
   const nav=new Navigator(w,boards);
   nav.run(spawn);
-  return nav.near(target)?[]:nav.positions;
+  return !all && nav.near(target) ? [] : nav.positions;
 }

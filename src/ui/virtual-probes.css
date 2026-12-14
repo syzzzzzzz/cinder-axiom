@@ -31,8 +31,44 @@ body.counterfactual-open #stage > #probeScope {right:auto;left:.45rem}
 #probeExportFallback textarea {display:block;width:100%;height:5rem}
 #probeShapes {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:5}
 #probeShapes text {font:600 5px ui-monospace,monospace;paint-order:stroke;stroke:#18212a;stroke-width:1.4px}
+#probeQuick,#probeFold,#probeClose,#probeReading {display:none}
+#probeTouchHint {
+  position:absolute;bottom:9px;left:50%;transform:translateX(-50%);z-index:7;
+  padding:5px 9px;border-radius:5px;background:#142031ee;color:#ffe7b6;
+  pointer-events:none;white-space:nowrap;font-size:12px;
+}
 @media(max-width:760px){
   #probeScope {position:relative;inset:auto;width:100%;max-width:100%;max-height:none;border-radius:0}
   #probeControls {padding:.3rem}
   #probeControls .probe-help {flex:1;min-width:8rem}
+}
+
+/* Touch: keep the trace running without covering the right-hand eraser or the tools dock. */
+.touch-enabled #probeScope {
+  padding:4px 6px; overscroll-behavior:contain; background:#12202bea;
+}
+.touch-enabled #probeScope header {
+  position:sticky; top:-4px; z-index:1; background:#12202b; gap:4px; margin:0 0 3px;
+}
+.touch-enabled #probeScope header :is(strong,small) {display:none}
+.touch-enabled #probeScope header button {display:block;flex:1;min-height:36px;font-size:12px}
+.touch-enabled #probeScope #probeQuick {flex:1.45;color:#9ae8d7}
+.touch-enabled #probeScope #probeQuick[aria-pressed=true] {color:#ffe8ab;border-color:#efb272}
+.touch-enabled #probeScope[data-compact=true] > :not(header,#probeReading,#probeScopeChart) {display:none}
+.touch-enabled #probeScope[data-compact=true] #probeReading {
+  display:block; font:11px/18px ui-monospace,monospace; overflow:hidden;
+  white-space:nowrap; text-overflow:ellipsis; color:#dbf6ed;
+}
+.touch-enabled #probeScope[data-compact=true] #probeScopeChart {max-height:58px; margin:2px 0 0}
+.touch-enabled #probeScope[data-compact=false] :is(button,select,summary) {min-height:34px}
+@media(orientation:landscape){
+  body.touch-enabled #probeScope {
+    position:fixed; top:calc(56px + var(--play-safe-top)); right:calc(56px + var(--play-safe-right));
+    left:auto; max-height:calc(100dvh - 126px - var(--play-safe-top) - var(--play-safe-bottom));
+    width:min(296px,50vw); border-radius:7px;
+  }
+  body.touch-enabled.counterfactual-open :is(#stage > #probeScope,#probeScope) {
+    left:calc(56px + var(--play-safe-left));right:auto;
+  }
+  body.touch-enabled #probeScope[data-compact=true] {width:min(198px,47vw)}
 }

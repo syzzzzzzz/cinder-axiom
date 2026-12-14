@@ -1,6 +1,7 @@
+import { CRACKED, FOUNDATION } from '../core/TerrainHardness';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, FIRE, SMOKE, ICE, OIL } from '../core/materials';
+import { AIR, FIRE, SMOKE, ICE, OIL, ROCK, STONE } from '../core/materials';
 import { wand } from './WandCatalog';
 
 export const START_KITS = { oil: '油匠：铺油 → 余热点火', storm: '潮汐：布水 → 连锁放电' };
@@ -23,9 +24,12 @@ export function startPair(id: keyof typeof START_KITS) {
     { amplifier: (oil ? 'OVERHEAT' : 'RECOIL') as Amp }),
   ];
 }
+export interface WandOwner { vx: number; vy: number; activateThrustOverheat?: () => void }
+
 export function castCost(sim: SimulationEngine, amp: Amp, x: number, y: number, dx: number, dy: number,
-  owner?: { vx: number; vy: number }) {
+  owner?: WandOwner) {
   if (amp === 'OVERHEAT') {
+    owner?.activateThrustOverheat?.();
     const w = sim.world;
     for (let k = -3; k <= 3; k++) {
       const a = Math.floor(x + k), b = Math.floor(y - 2);
@@ -47,11 +51,20 @@ export function castCost(sim: SimulationEngine, amp: Amp, x: number, y: number, 
 }
 export const smokeLoss = (cell: number, amp: Amp) => cell === SMOKE && amp === 'FOCUS' ? 14 : 0;
 
+// A combat spark dislodges one pre-fractured brick. A fresh intact face stops repeated shots.
+export function strikeCrack(sim: SimulationEngine, x: number, y: number, vx: number, vy: number) {
+  const w = sim.world, i = y * w.width + x;
+  if (w.mat[i] !== STONE || !(w.flags[i] & CRACKED) || w.isBedrock(x, y)) return;
+  sim.markBreachSource(x, y, 0);
+  sim.brush(x, y, 0, ROCK);
+  sim.particles.lift(i, -vx * .2, -vy * .2 - .6);
+}
+
 // Transfer the fireball's heat into the contiguous ice face before the pressure wave.
 export function thawFace(sim: SimulationEngine, x: number, y: number) {
   const w = sim.world,
     first = y * w.width + x;
-  if (w.mat[first] !== ICE) return;
+  if (w.mat[first] !== ICE || (w.flags[first] & FOUNDATION)) return;
   const seen = new Set<number>([first]),
     queue = [first];
   for (let k = 0; k < queue.length; k++) {
@@ -69,7 +82,7 @@ export function thawFace(sim: SimulationEngine, x: number, y: number) {
     ]) {
       if (u < 0 || v < 0 || u >= w.width || v >= w.height || (u - x) ** 2 + (v - y) ** 2 > 49) continue;
       const j = v * w.width + u;
-      if (!seen.has(j) && w.mat[j] === ICE) {
+      if (!seen.has(j) && w.mat[j] === ICE && !(w.flags[j] & FOUNDATION)) {
         seen.add(j);
         queue.push(j);
       }

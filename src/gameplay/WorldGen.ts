@@ -1,3 +1,4 @@
+import { reinforceDungeon } from './DungeonFoundations';
 import { decorateDungeon, paintDungeonBackdrop, type DungeonFixture } from './DungeonDecor';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import type { BiomeId } from './Biomes';
@@ -264,6 +265,7 @@ export function generateFloor(sim: SimulationEngine, seed: string, floor: number
     avoid: [spawn, exit, ...enemies, ...protectedRoute],
     backdropAlreadyPainted: true,
   });
+  reinforceDungeon(sim.world, { spawn, exit });
   return { title: titles[floor - 1], spawn, exit, enemies, fixtures };
 }
 

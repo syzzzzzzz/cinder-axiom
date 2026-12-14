@@ -63,7 +63,7 @@ function particles(s: SimulationEngine, probe?: StepProfile) {
   s.frameEvents.explosionRadius = s.explosions.radiusPeak;
   const { landed, ignited } = s.particles;
   if (probe) probe.particleStart = performance.now();
-  s.particles.step();
+  s.particles.step(s.explosions.rigid);
   if (probe) probe.particleEnd = performance.now();
   if (s.chemistry.changed || s.explosions.count || landed !== s.particles.landed || ignited !== s.particles.ignited) {
     s.changed = true;

@@ -43,7 +43,8 @@ export class CompendiumModal {
     this.tabs.append(this.plaqueTab);
     this.dialog.append(top,track,this.tabs,this.rows);
     archive?.subscribe(()=>{if(this.dialog.open)this.render();});
-    document.body.append(this.dialog,this.toast);
+    document.body.append(this.dialog);
+    (document.getElementById('stage') ?? document.body).append(this.toast);
     for(const id of ['hubRecommend','hubResume']){
       const anchor=document.getElementById(id);
       const open=button('炼金图鉴 (J)',()=>this.open());open.dataset.openCompendium=id;

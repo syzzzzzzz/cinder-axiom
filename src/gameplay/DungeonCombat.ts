@@ -1,6 +1,6 @@
 import { reducedMotion } from '../ui/MotionPreference';
 import { drawBattleMarks, markEnvironmentalKill, resetBattleMarks } from './BattleMarks';
-import { drawFirstLesson, placeFirstLesson } from './DungeonLesson';
+import { placeFirstLesson } from './DungeonLesson';
 import type { DungeonLab } from './DungeonLab';
 import { slamTargets } from './CombatVerbs';
 import { EnvironmentalSupplies } from './EnvironmentalSupplies';
@@ -52,7 +52,7 @@ function bossWaves(d: DungeonLab, c: CanvasRenderingContext2D) {
 function draw(d: DungeonLab, c: CanvasRenderingContext2D) {
   supplies.get(d)?.draw(c); drawBattleMarks(d.sim, c);
   drawPocketBottles(d, c);
-  drawFirstLesson(d, c); bossWaves(d, c);
+  bossWaves(d, c);
 }
 function handle(d: DungeonLab, code: string) {
   if (d.run.state !== 'playing') return false;

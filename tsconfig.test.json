@@ -13,6 +13,7 @@
     "src/sim-core/**/*.ts",
     "src/input/TouchLayout.ts",
     "src/input/TouchState.ts",
+    "src/input/CastGuard.ts",
     "src/lab/**/*.ts",
     "src/progression/**/*.ts",
     "src/lore/**/*.ts",

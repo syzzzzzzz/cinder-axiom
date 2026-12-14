@@ -1,3 +1,4 @@
+import { FOUNDATION } from '../core/TerrainHardness';
 import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
 import { releaseCombatFlux } from './CombatInduction';
 import { affixDamage, affixImpact, affixMana, type WandAffix } from './WandAffixes';
@@ -10,8 +11,8 @@ import { ROLE_MODS } from './WandCatalog';
 import { reserveInfusion, releaseInfusion, type ReservedInfusion } from './AlchemyAnvil';
 import { conductiveArc } from './ConductiveArc';
 import { isElement, elementImpact, heatMud, tracePrism, type PrismRay } from './ElementSpells';
-import { AMPS, castCost, crystalBend, smokeLoss, startPair, thawFace, oilPrimer,
-  type Amp, type START_KITS } from './WandChains';
+import { AMPS, castCost, crystalBend, smokeLoss, startPair, thawFace, oilPrimer, strikeCrack,
+  type Amp, type WandOwner, type START_KITS } from './WandChains';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { ICE, CRYSTAL, AIR, GAS, phase, STONE, ROCK, WOOD, WATER, MUD, OIL, ACID, SPARK, FIRE
 } from '../core/materials';
@@ -48,7 +49,7 @@ export class Wands {
   onNotice?: (text: 'NO MANA' | 'WET CRIT!', x: number, y: number) => void;
   slots = defaults();
   rogue = false;
-  owner?: { vx: number; vy: number };
+  owner?: WandOwner;
   startRunKit(id: keyof typeof START_KITS) {
     this.reset();
     this.rogue = true;
@@ -185,18 +186,12 @@ export class Wands {
     conductiveArc(sim,x,y,limit,group(t),direct,(a,b) => this.light(a,b,94,192,255,8),
       z => this.hit(z,'CHAIN_LIGHTNING','NONE','环境电弧'));
   }
-  private impact(
-    sim: SimulationEngine,
-    s: Shot,
-    x: number,
-    y: number,
-    prevX: number,
-    prevY: number,
-    t?: Targets,
-  ) {
+  private impact(sim: SimulationEngine, s: Shot, x: number, y: number,
+    prevX: number, prevY: number, t?: Targets) {
     this.roles.impact(sim,s.role,prevX,prevY,s.vx,s.vy);
     releaseInfusion(s.infusion, sim, prevX, prevY, s.vx, s.vy);
     const direct = targetAt(t, x, y);
+    if (!direct && s.p === 'SPARK_BOLT') strikeCrack(sim, x, y, s.vx, s.vy);
     if (direct && !s.sprayHits?.has(direct)) {
       this.hit(direct, s.p, s.m,'',undefined,x,y,s.affix);
       if (direct.dead && s.affix === 'FLUX_WAKE') releaseCombatFlux(sim,x,y,group(t),direct);
@@ -216,7 +211,7 @@ export class Wands {
       const radius = s.p !== 'FIREBALL' ? (oilReady ? 7 : 4) : !primed ? 5 : s.amp === 'OVERHEAT' ? 14 : 9;
       sim.markBreachSource(x, y, Math.ceil(radius * sim.explosions.radiusScale));
       thawFace(sim, x, y);
-      sim.explodeFromSpell(x, y, radius, !primed ? 3 : s.amp === 'OVERHEAT' ? 10 : 7);
+      sim.explodeFromSpell(x, y, radius, !primed ? 3 : s.amp === 'OVERHEAT' ? 10 : 7, 'combat', prevX, prevY);
       for (const z of group(t))
         if (
           z !== direct &&
@@ -295,6 +290,7 @@ export class Wands {
         this.impact(sim, s, x, y, lastX, lastY, t);
         return;
       }
+      if (s.p === 'MINING_LASER' && (sim.world.flags[y * sim.world.width + x] & FOUNDATION)) return;
       if (s.p === 'MINING_LASER' && cell === MUD) heatMud(sim,x,y);
       if (s.p === 'MINING_LASER' && (cell === ROCK || cell === WOOD || cell === STONE || cell === ICE)) {
         sim.markBreachSource(x, y, 0);

@@ -6,5 +6,5 @@ import { version } from '../package.json';
 
 const release = document.getElementById('releaseVersion');
 if (release) release.textContent = 'v' + version;
-document.title = 'MiniNoita v' + version + ' · 像素沙盒';
+document.title = '熔序 / Cinder Axiom v' + version;
 new GameApp();

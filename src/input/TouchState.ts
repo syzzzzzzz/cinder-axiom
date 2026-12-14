@@ -1,3 +1,6 @@
+export const DUNGEON_CAST_HOLD_MS = 180;
+export const DUNGEON_CAST_DRAG_PX = 10;
+
 export type Role = 'stick' | 'jump' | 'cast' | 'flask';
 type Finger = { id: number; x: number; y: number };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -17,7 +20,7 @@ export class TouchState {
     for (const [role, f] of this.fingers) if (f.id === id) return role;
     return undefined;
   }
-  move(id: number, x: number, y: number, radius: number, dead: number) {
+  move(id: number, x: number, y: number, radius: number, dead: number, aimThreshold = 5) {
     const role = this.role(id);
     if (!role) return;
     const f = this.fingers.get(role)!;
@@ -27,7 +30,7 @@ export class TouchState {
       this.axis = Math.sign(unit) * clamp((Math.abs(unit) - dead) / (1 - dead), 0, 1);
       this.down = dy > radius * .55 && dy > Math.abs(dx);
     }
-    if (role === 'cast' && Math.hypot(dx, dy) >= 5) {
+    if (role === 'cast' && Math.hypot(dx, dy) >= aimThreshold) {
       this.angle = Math.atan2(dy, dx);
       this.aimed = true;
     }

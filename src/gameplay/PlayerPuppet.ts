@@ -100,6 +100,11 @@ export class PlayerPuppet {
     this.facing=aimX<cx?-1:1;
     this.angle=Math.atan2(aimY-p.y-5,aimX-cx)-this.facing*this.recoil*.27;
     this.ink.tick();
+    if(p.jetting&&!p.hotJet){
+      const boots=p.y+p.height,spread=(Math.floor(boots)&3)*.35;
+      this.ink.add(cx-1.5,boots,cx-2-spread,boots+2,5);
+      this.ink.add(cx+1.5,boots,cx+2+spread,boots+3,5);
+    }
     if(p.rolling){
       this.roll++;
       this.ink.add(cx-dx,p.y+7-dy,cx,p.y+7,1);

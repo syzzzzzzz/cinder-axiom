@@ -19,3 +19,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Private playtest captures (the QA recorder exports these for the player only).
+*.phs3
+cinder-axiom-qa-*.zip
+bug 记录.zip

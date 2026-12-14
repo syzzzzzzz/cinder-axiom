@@ -13,7 +13,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--dist", type=Path, default=ROOT.parent / "dist")
 parser.add_argument("--output", type=Path, default=ROOT.parent / "artifacts" / "MiniNoita-Android-Test.apk")
 parser.add_argument("--keystore", type=Path, default=Path.home() / ".android" / "mininoita-test.jks")
+parser.add_argument("--qa", action="store_true", help="Enable the local-only QA capture and ZIP export bridge")
+parser.add_argument("--playtest", action="store_true", help="Build the side-by-side Android playtest application")
 args = parser.parse_args()
+manifest = ROOT / ("AndroidManifest.playtest.xml" if args.playtest else "AndroidManifest.xml")
 sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
 bt = sdk / "build-tools" / "35.0.0"
 platform = sdk / "platforms" / "android-35" / "android.jar"
@@ -43,6 +46,13 @@ with tempfile.TemporaryDirectory() as temp:
     dex = work / "dex"
     dex.mkdir()
     sources = sorted(ROOT.glob("src/**/*.java"))
+    build_settings = work / "BuildSettings.java"
+    qa = "true" if args.qa else "false"
+    build_settings.write_text(
+        "package com.mininoita.demo; final class BuildSettings { static final boolean QA = " + qa + "; }",
+        encoding="ascii",
+    )
+    sources.append(build_settings)
     ecj = os.environ.get("ECJ_JAR")
     if ecj:
         run("java", "-jar", ecj, "-1.8", "-proc:none", "-bootclasspath", platform, "-d", classes, *sources)
@@ -50,7 +60,7 @@ with tempfile.TemporaryDirectory() as temp:
         run("javac", "-source", "8", "-target", "8", "-bootclasspath", platform, "-d", classes, *sources)
     run(tool("d8"), "--min-api", "26", "--lib", platform, "--output", dex, *classes.rglob("*.class"))
     raw = work / "base.apk"
-    run(tool("aapt2"), "link", "-o", raw, "-I", platform, "--manifest", ROOT / "AndroidManifest.xml")
+    run(tool("aapt2"), "link", "-o", raw, "-I", platform, "--manifest", manifest)
     with zipfile.ZipFile(raw, "a", compression=zipfile.ZIP_DEFLATED) as package:
         package.write(dex / "classes.dex", "classes.dex")
         for f in files:

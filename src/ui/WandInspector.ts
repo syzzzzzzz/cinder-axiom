@@ -31,6 +31,9 @@ export class WandInspector {
   constructor(private w: Wands, slots: HTMLElement, console: HTMLElement) {
     this.box.id = 'wandInspector'; this.box.hidden = true;
     this.box.setAttribute('aria-label','法杖检视器');
+    this.box.addEventListener('dismiss-inspector', () => {
+      this.pinned = false; this.hover = -1; this.update();
+    });
     this.toggle.setAttribute('aria-controls',this.box.id);
     slots.after(this.toggle);
     console.append(this.box);
@@ -65,6 +68,7 @@ export class WandInspector {
   visible(on: boolean) { this.enabled=on; if (!on) { this.hover=-1; this.pinned=false; } this.update(); }
   update(rest = this.rest) {
     this.rest=rest;
+    this.box.dataset.pinned = String(this.pinned && !rest);
     this.box.hidden = !this.enabled || !(rest || this.pinned || this.hover >= 0);
     this.toggle.setAttribute('aria-expanded',String(!this.box.hidden));
     if (this.box.hidden) return;

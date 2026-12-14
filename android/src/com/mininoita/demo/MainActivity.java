@@ -1,6 +1,7 @@
 package com.mininoita.demo;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.os.SystemClock;
@@ -10,6 +11,7 @@ import android.webkit.WebView;
 
 public final class MainActivity extends Activity {
     private WebView game;
+    private QaFileBridge qa;
     private long exitDeadline;
     private static final String HOME = "https://localhost/index.html?touch=1&native=android";
 
@@ -25,6 +27,10 @@ public final class MainActivity extends Activity {
         options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         options.setMediaPlaybackRequiresUserGesture(true);
         game.setWebViewClient(new LocalAssets(getAssets()));
+        if (BuildSettings.QA) {
+            qa = new QaFileBridge(this, game);
+            game.addJavascriptInterface(qa, "CinderQa");
+        }
         setContentView(game);
         game.loadUrl(HOME);
     }
@@ -62,7 +68,7 @@ public final class MainActivity extends Activity {
             long now = SystemClock.elapsedRealtime();
             if (now < exitDeadline) { finish(); return; }
             exitDeadline = now + 2000;
-            Toast.makeText(this, "再按一次返回键退出 MiniNoita", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "再按一次返回键退出熔序", Toast.LENGTH_SHORT).show();
     }
 
     @Override protected void onPause() {
@@ -82,7 +88,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == QaFileBridge.EXPORT_REQUEST && qa != null) qa.receive(result, data);
+    }
+
     @Override protected void onDestroy() {
+        if (qa != null) qa.close();
         if (game != null) {
             ((android.view.ViewGroup) game.getParent()).removeView(game);
             game.destroy();

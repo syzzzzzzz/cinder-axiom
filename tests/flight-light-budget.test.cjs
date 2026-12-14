@@ -3,6 +3,7 @@ const {LightBudget}=require('../.test-build/render/LightBudget');
 const {SimulationEngine}=require('../.test-build/core/SimulationEngine');
 const {DungeonLab}=require('../.test-build/gameplay/DungeonLab');
 const {WizardLab}=require('../.test-build/gameplay/WizardLab');
+const {playerPuppet}=require('../.test-build/gameplay/PlayerPuppet');
 test('motion tier begins immediately, stays through seams, restores detail after motion, and resets on exit',()=>{
  const b=new LightBudget();
  assert.equal(b.update(1000,16.7,true,false),false);
@@ -20,7 +21,7 @@ test('sustained slow frames lower budget without a single hitch permanently chan
  assert.equal(b.update(1800,16,true,false),true);
  assert.equal(b.update(1850,16,true,false),false);
 });
-test('real mine flight scrolls the camera and emits spark particles; lighting tier preserves the physics trace',()=>{
+test('real mine flight scrolls the camera and shows cool visual particles; lighting tier preserves the physics trace',()=>{
  function fly(adaptive){
   const sim=new SimulationEngine(),w=new WizardLab(),d=new DungeonLab(sim,w),budget=new LightBudget();
   d.start('MININOITA-5B',{large:true});
@@ -33,7 +34,8 @@ test('real mine flight scrolls the camera and emits spark particles; lighting ti
    if(adaptive)low+=+budget.update(n*1000/60,1000/60,true,cameraMoved||w.player.jetting);
    lastX=d.camera.x;lastY=d.camera.y;
    minY=Math.min(minY,w.player.y);maxCam=Math.max(maxCam,d.camera.x);
-   maxSpray=Math.max(maxSpray,sim.particles.count);
+   const ink=playerPuppet(w.player).ink;
+   maxSpray=Math.max(maxSpray,+ink.kind.some((kind,i)=>kind===5&&ink.life[i]>0));
    trace.push([w.player.x,w.player.y,w.player.hp,w.player.stamina,lastX,lastY]);
   }
   assert.ok(maxCam>=30);assert.ok(minY<75);assert.ok(maxSpray>0);assert.ok(w.player.hp>0);

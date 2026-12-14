@@ -1,3 +1,4 @@
+import { FOUNDATION } from '../core/TerrainHardness';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { Player } from './Player';
 import { AIR, WATER, WOOD, STONE, ROCK, CRYSTAL, STEAM, FIRE } from '../core/materials';
@@ -44,7 +45,9 @@ function advance(s: SimulationEngine, p: Player, b: Bolt, tick: number) {
                 const x = cx + k,
                   y = cy + j;
                 if (x < 0 || x >= s.world.width || y < 0 || y >= s.world.height) continue;
-                const m = s.world.mat[y * s.world.width + x];
+                const i = y * s.world.width + x;
+                if (s.world.flags[i] & FOUNDATION) continue;
+                const m = s.world.mat[i];
                 if (m === WOOD || m === STONE || m === ROCK) {
                   s.brush(x, y, 0, AIR);
                   if (m === WOOD) s.recordMaterialAudio('woodBreak',x,y);

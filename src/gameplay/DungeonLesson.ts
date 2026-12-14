@@ -16,13 +16,15 @@ export function placeFirstLesson(d: DungeonLab) {
   const inspect = (x: number, y: number) => {
     if (x < 4 || x + WIDTH >= w.width - 4 || y < 31 || y >= w.height - 31) return false;
     for (let dx = 0; dx < WIDTH; dx++) {
-      if (M.phase[w.mat[y * w.width + x + dx]] !== M.SOLID) return false;
+      const m = w.mat[y * w.width + x + dx];
+      if (m === M.AIR || m === M.SPARK || M.phase[m] !== M.SOLID) return false;
       for (let dy = 1; dy <= 18; dy++) if (w.mat[(y - dy) * w.width + x + dx] !== M.AIR) return false;
     }
     return true;
   };
-  for (let dy = 0; dy <= 14; dy++) for (const dir of [1, -1]) for (let dx = 11; dx <= 61; dx++) {
+  for (let dy = 0; dy <= 19; dy++) for (const dir of [1, -1]) for (let dx = 40; dx <= 81; dx++) {
     const x = Math.floor(p.x + dir * dx - (dir < 0 ? WIDTH : 0)), y = Math.floor(p.y + 12 + dy);
+    if ((d.tower.chests ?? []).some(q => q.x >= x - 8 && q.x <= x + WIDTH + 8 && Math.abs(q.y - y) < 22)) continue;
     if (!inspect(x, y)) continue;
     const rect = (a: number, b: number, wi: number, hi: number, m: number) => {
       for (let j = 0; j < hi; j++) for (let i = 0; i < wi; i++) w.set(x + a + i, y + b + j, m, true);
@@ -40,17 +42,50 @@ export function placeFirstLesson(d: DungeonLab) {
     return;
   }
 }
+type LessonAction = 'fill' | 'cast';
+let lessonKey: (action: LessonAction) => string = a => a === 'fill' ? 'G' : 'C';
+export function bindLessonKeys(resolve: typeof lessonKey) { lessonKey = resolve; }
+
+type LessonPrompt = { x: number; y: number; action?: LessonAction; text: string };
+const props: readonly LessonPrompt[] = [
+  { x: 5, y: -4, action: 'fill', text: '瞄向油槽，灌装油' },
+  { x: 17, y: -5, action: 'fill', text: '瞄向浅槽，灌装盐水' },
+  { x: 30, y: -5, text: '磁铁会吸引含铁微粒' },
+  { x: 39, y: -9, action: 'cast', text: '瞄向细木撑，试试施法' },
+];
+
+/** Choose just the nearest real prop, and stop prompting when its material was removed. */
+export function firstLessonPrompt(d: DungeonLab): string | undefined {
+  const l = lessons.get(d), p = d.wizard.player;
+  if (!l || p.dead || d.run.state !== 'playing' || d.overExit || d.chestNearby >= 0) return;
+  let target: LessonPrompt | undefined, dist = 13 * 13;
+  for (const q of props) {
+    const r = (p.x + 3 - l.x - q.x) ** 2 + (p.y + 10 - l.y - q.y) ** 2;
+    if (r >= dist) continue;
+    const w = d.sim.world, i = (l.y - 1) * w.width + l.x + q.x;
+    const expected = q.x === 5 ? M.OIL : q.x === 17 ? M.BRINE : q.x === 30 ? M.MAGNET : M.WOOD;
+    if (w.mat[i] !== expected) continue;
+    target = q; dist = r;
+  }
+  return target ? (target.action ? '[' + lessonKey(target.action) + '] ' : '') + target.text : undefined;
+}
+
 export function drawFirstLesson(d: DungeonLab, c: CanvasRenderingContext2D) {
-  const l = lessons.get(d);
-  if (!l) return;
-  const p = d.wizard.player;
-  if (Math.abs(p.x - l.x - 20) > 63 || Math.abs(p.y - l.y) > 31) return;
+  const line = firstLessonPrompt(d);
+  if (!line) return;
   c.save();
-  c.font = '7px system-ui';
-  c.fillStyle = '#ffe2a2';
-  c.fillText('油火 · 盐水导电 · 磁铁 · 木撑', l.x - 8, l.y - 23);
-  c.fillStyle = '#d0e9f0';
-  const hint = 'G 灌装  V 倒  T 抛  F 踢  X 下砸  ⇧ 翻滚';
-  c.fillText(hint, l.x - 20, l.y - 14);
+  c.font = '8px system-ui';
+  c.textAlign = 'center';
+  const half = Math.ceil(c.measureText(line).width / 2) + 5, p = d.wizard.player, cam = d.camera;
+  const x = Math.max(cam.x + half + 3, Math.min(cam.x + cam.width - half - 3, p.x + 3));
+  const y = Math.max(cam.y + 25, p.y - 9);
+  c.fillStyle = '#151424ed'; c.fillRect(x - half, y - 9, half * 2, 12);
+  c.fillStyle = '#f7e1ad'; c.fillText(line, x, y);
   c.restore();
+}
+
+export function canReselectStarter(d: DungeonLab) {
+  const p = d.wizard.player, q = d.layout?.spawn;
+  return !!q && d.run.floor === 1 && d.run.state === 'playing' && !d.wizard.wands.casts && !d.picked &&
+    !d.run.kills && Math.hypot(q.x - p.x, q.y - p.y) < 80;
 }

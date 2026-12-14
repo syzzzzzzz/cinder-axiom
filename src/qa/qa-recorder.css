@@ -1,0 +1,54 @@
+#qaBug {
+  --qa-top: env(safe-area-inset-top, 0px);
+  --qa-left: env(safe-area-inset-left, 0px);
+  --qa-right: env(safe-area-inset-right, 0px);
+  --qa-bottom: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  top: max(8px, calc(49% - 20px));
+  right: max(7px, var(--qa-right));
+  z-index: 40;
+  min-width: 43px;
+  min-height: 40px;
+  padding: 4px 7px;
+  touch-action: none;
+  user-select: none;
+  border: 1px solid #ceb37b95;
+  border-radius: 10px;
+  background: #151613b8;
+  color: #ffdb90;
+  font: bold 11px system-ui, sans-serif;
+}
+body.touch-enabled #qaBug:not([style]) {
+  left: max(7px, var(--qa-left));
+  right: auto;
+}
+/* The pause backdrop owns its blank-area dismissal even where the BUG button sits. */
+body:has(#hubPauseLayer:not([hidden])) #qaBug { z-index: 39; }
+#qaRecorder {
+  width: min(94vw, 490px);
+  max-height: min(88dvh, 630px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #9e8154;
+  border-radius: 12px;
+  background: #151822;
+  color: #ece6d3;
+  font: 14px system-ui, sans-serif;
+  color-scheme: dark;
+}
+#qaRecorder::backdrop { background: #080b15a1; }
+#qaRecorder .qa-panel { padding: 12px; }
+#qaRecorder header, #qaRecorder nav, #qaRecorder .qa-actions { display: flex; gap: 8px; align-items: center; }
+#qaRecorder header { justify-content: space-between; }
+#qaRecorder h2 { margin: 0; font-size: 17px; color: #ffda95; }
+#qaRecorder button, #qaRecorder select { min-height: 37px; }
+#qaRecorder form:not([hidden]) { display: grid; gap: 7px; margin-top: 8px; }
+#qaRecorder label { display: grid; gap: 3px; }
+#qaRecorder textarea { width: 100%; resize: vertical; font-size: 16px; }
+#qaRecorder .qa-check { display: flex; align-items: center; gap: 5px; }
+#qaRecorder ol { max-height: 24dvh; overflow: auto; padding-inline-start: 24px; }
+#qaRecorder li { overflow-wrap: anywhere; margin-bottom: 6px; }
+#qaRecorder [role=status] { margin: 8px 0 2px; color: #ffda95; }
+#qaRecorder small { color: #bfbbad; }

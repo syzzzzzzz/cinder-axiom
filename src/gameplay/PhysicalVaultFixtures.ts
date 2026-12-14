@@ -1,9 +1,17 @@
+import { reinforce } from './DungeonFoundations';
 import type { GridWorld } from '../core/GridWorld';
 import * as M from '../core/materials';
 
 export const VAULT_W = 96, VAULT_H = 48;
 export const VAULT_KINDS = ['THERMAL', 'MAGNETIC', 'FUSE', 'GALVANIC'] as const;
 export type VaultKind = typeof VAULT_KINDS[number];
+
+// The latch, thermal plug, electrodes and timber are not part of the bearing frame.
+export function reinforceVaultFrame(w: GridWorld, ox: number, oy: number) {
+  reinforce(w, ox, oy + 44, VAULT_W, 4);
+  reinforce(w, ox + 48, oy, 48, 4);
+  reinforce(w, ox + 92, oy + 4, 4, 40);
+}
 
 export const layouts = {
   THERMAL: [23, 31, '熔冰、截断左侧木榫，或往右槽灌水导通'],
@@ -23,6 +31,7 @@ export function stampVault(w: GridWorld, ox: number, oy: number, kind: VaultKind
   box(0, 44, VAULT_W, 4, M.OBSIDIAN);
   box(48, 0, 48, 4, M.OBSIDIAN);
   box(92, 4, 4, 40, M.OBSIDIAN);
+  reinforceVaultFrame(w, ox, oy);
   box(48, 4, 6, 40, M.OBSIDIAN);
   for (const y of [6, 36]) box(48, y, 6, 2, M.COPPER);
   if (kind === 'THERMAL') {

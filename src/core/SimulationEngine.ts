@@ -1,3 +1,4 @@
+import type { BlastKind } from './TerrainHardness';
 import { advanceTick } from './CoupledTick';
 import { setElectromagnetism } from '../physics/ElectromagneticCoupling';
 import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
@@ -293,6 +294,12 @@ export class SimulationEngine {
       this.brush(Math.round(x + (dx * d) / len), Math.round(y + (dy * d) / len), dab, WATER);
     return (len + carry) % spacing;
   }
+  grainBlocked(x: number, y: number, xx: number, yy: number) {
+    const bodies = this.explosions.rigid;
+    if (!bodies?.count || !bodies.coversGrain(xx, yy)) return false;
+    this.dirty.touch(x, y); // Retry against the next pose, including when the body moves clear.
+    return true;
+  }
   cell(x: number, y: number, dir: number) {
     const w = this.world,
       W = w.width,
@@ -312,6 +319,7 @@ export class SimulationEngine {
     // A buoyant packet below a denser liquid rises even when heavier than the ambient gas.
     if (y > 0 && (p === GAS || p === POWDER) && phase[w.mat[i - W]] === LIQUID &&
         density[m] < density[w.mat[i - W]] && !(w.flags[i - W] & MOVED)) {
+      if (p === POWDER && this.grainBlocked(x, y, x, y-1)) return;
       this.move(x, y, i, x, y - 1, i - W); return;
     }
     const dy = p === GAS && gasDensity(w, i) <= density[AIR] ? -1 : 1,
@@ -329,6 +337,7 @@ export class SimulationEngine {
         const targetFree = t === AIR || !(w.flags[j] & MOVED) || (p !== GAS && gasSpace[t]);
         if (targetFree && gravityTarget(w, i, j, p, dy)) {
           if (viscous) { this.dirty.touch(x, y); return; }
+          if (p === POWDER && (this.grainBlocked(x,y,xx,ny) || (k && this.grainBlocked(x,y,xx,y)))) continue;
           this.move(x, y, i, xx, ny, j);
           return;
         }
@@ -362,9 +371,10 @@ export class SimulationEngine {
       }
   }
   /** A spell is logical game-pixel input; merge its one-shot event into this simulation tick. */
-  explodeFromSpell(x: number, y: number, radius: number, power: number) {
+  explodeFromSpell(x: number, y: number, radius: number, power: number,
+    kind?: BlastKind, fromX = x, fromY = y) {
     const before = this.explosions.count;
-    this.explosions.triggerExplosion(x, y, radius, power);
+    this.explosions.triggerExplosion(x, y, radius, power, kind, fromX, fromY);
     if (this.explosions.count !== before) {
       this.frameEvents.explosionCount = this.explosions.count;
       this.frameEvents.explosionRadius = this.explosions.radiusPeak;

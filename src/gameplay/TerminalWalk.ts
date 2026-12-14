@@ -1,6 +1,7 @@
 import type { GridWorld } from '../core/GridWorld';
 import { AIR,STONE } from '../core/materials';
 import { terminalLandings } from './MapValidator';
+import { dressExitApron, exitApron, exitLanding, portalAtLanding } from './DungeonLandings';
 import type { TowerLayout,TowerRect } from './TowerGen';
 
 type Point={x:number;y:number};
@@ -50,15 +51,27 @@ export function finishTerminalWalk(w:GridWorld,d:TowerLayout,s:Annex){
   return walks;
 }
 
-/** Final furnishings and the treasury threshold can shift the nearest reachable lip by a few pixels. */
-export function groundExit(w:GridWorld,d:TowerLayout){
-  const poses=terminalLandings(w,d.spawn,d.oneWayPlatforms,d.exit),r=d.landmark!;
-  if(!poses.length)return;
-  let best=260,anchor:Point|undefined;
-  for(const p of poses){
-    if(p.x<r.x||p.x>=r.x+r.width||p.y<r.y||p.y>=r.y+r.height+16)continue;
-    const delta=Math.hypot(p.x-d.exit.x,p.y-6-d.exit.y);
-    if(delta<best){best=delta;anchor=p;}
+/** Ground the interaction rectangle on a real reachable lip, not merely a nearby airborne waypoint. */
+export function groundExit(w: GridWorld, d: TowerLayout) {
+  if (exitLanding(w, d.exit)) return exitApron(d.exit);
+  const r = (d.grammar ? d.landmark : undefined) ?? { x: 32, y: 48, width: w.width - 64, height: w.height - 96 };
+  const target = { x: d.exit.x + d.exit.width / 2, y: d.exit.y + d.exit.height };
+  const distance = (p: Point) => Math.hypot(p.x - target.x, p.y - target.y);
+  const poses = terminalLandings(w, d.spawn, d.oneWayPlatforms, d.exit, true)
+    .filter(p => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height + 16 &&
+      distance(p) < 260)
+    .sort((a, b) => distance(a) - distance(b) || a.y - b.y || a.x - b.x);
+  const forbidden = [...d.pools, ...d.weakPoints.map(p => ({ ...p, height: 80 })),
+    ...d.enemies.map(p => ({ ...p, width: 16, height: 16 })), ...d.chests.map(p => ({ ...p, width: 1, height: 1 })),
+    ...(d.secretWall ? [d.secretWall] : []),
+    ...(d.biomeDevices ?? []).map(p => p.kind === 'vent' ? p.chamber : {
+      x: p.x - 16, y: p.y - 16, width: 64, height: 112,
+    })];
+  for (const reshape of [false, true]) for (const p of poses) {
+    const portal = portalAtLanding(d.exit, p), apron = exitApron(portal);
+    if (forbidden.some(reserved => overlaps(apron, reserved))) continue;
+    if (reshape ? !dressExitApron(w, portal) : !exitLanding(w, portal)) continue;
+    Object.assign(d.exit, portal);
+    return apron;
   }
-  if(anchor){d.exit.x=anchor.x;d.exit.y=anchor.y-6;}
 }

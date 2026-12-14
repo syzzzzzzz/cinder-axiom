@@ -5,6 +5,7 @@ import { createMacroLayout } from './MacroLayout';
 import { stampMacroTower } from './MacroStamp';
 import { stampGrammarTower,attachGrammarRewards } from './GrammarTower';
 import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlacement';
+import { stockFirstDepth } from './FirstDepthPacing';
 import { validateDungeonMap } from './MapValidator';
 import { chooseLandmarkPlaque } from '../lore/LandmarkPlaque';
 
@@ -33,6 +34,7 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
     }
     if (validation.valid) {
       if(draft.grammar)attachGrammarRewards(sim.world,draft,poses);
+      if (!landmarkId) stockFirstDepth(sim.world, draft, poses);
       const plaque=chooseLandmarkPlaque(sim.world,draft,poses);
       return { ...draft, plaque, validation, attempts: i + 1 };
     }

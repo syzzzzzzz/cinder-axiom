@@ -1,3 +1,4 @@
+import { reinforceDungeon } from './DungeonFoundations';
 import {
   AIR,
   STONE,
@@ -355,6 +356,7 @@ export function generateTower(
       if (world.temp[i] <= 20) world.temp[i] = world.mat[i] === WATER ? 2 : -6;
     }
   }
+  reinforceDungeon(world, out);
   registerOneWayPlatforms(world, out.oneWayPlatforms);
   sim.dirty.curr.rect(0, 0, W - 1, H - 1);
   sim.changed = true;

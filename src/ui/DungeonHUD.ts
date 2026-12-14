@@ -1,3 +1,4 @@
+import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { CrucibleHUD } from './CrucibleHUD';
 import { GearComparison } from './GearComparison';
@@ -9,6 +10,8 @@ import { BIOMES, BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
 import { TacticalMap } from './TacticalMap';
 import { get } from './HUD';
+import { node } from './WandInspector';
+import './shrine.css';
 
 function say(el: HTMLElement, value: string) {
   if (el.textContent !== value) el.textContent = value;
@@ -29,6 +32,7 @@ export class DungeonHUD {
   private readonly mode = get<HTMLSelectElement>('runMode');
   private readonly biome = get<HTMLSelectElement>('startingBiome');
   private readonly floor = get('floorLabel');
+  private hall?: HTMLButtonElement;
   private readonly gradient = document.createElement('small');
   private readonly tally = get('runTally');
   private readonly portal = get<HTMLButtonElement>('portalHint');
@@ -46,6 +50,7 @@ export class DungeonHUD {
   private readonly home = this.console.parentElement!;
   private readonly anchor = this.console.nextElementSibling;
   private readonly mapCanvas = get<HTMLCanvasElement>('tacticalMap');
+  private readonly mapDock = get('tacticalMapDock');
   private readonly map = new TacticalMap(this.mapCanvas);
   private readonly sandboxBadge = document.createElement('span');
   private mapped: DungeonLab['tower'] = null;
@@ -55,6 +60,9 @@ export class DungeonHUD {
   private readonly core = new CrucibleHUD(get('stage'));
   private readonly comparison: GearComparison;
   private readonly forge: ShrineForge;
+  private readonly tools = node('details');
+  private readonly loading = node('dialog');
+  private readonly footer = node('span');
   bind(lab: DungeonLab) { this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
   constructor(
     private lab: DungeonLab,
@@ -70,24 +78,56 @@ export class DungeonHUD {
     this.gradient.id = 'depthGradientHUD';
     this.floor.after(this.gradient);
     this.comparison = new GearComparison(this.overlay.parentElement!);
-    this.forge = new ShrineForge(lab,this.equip,()=>this.refresh());
+    this.forge = new ShrineForge(lab, this.equip, () => {
+      this.updateActions();
+      this.repaint();
+    });
+    this.tools.id = 'shrineExtras';
+    this.tools.hidden = true;
+    this.forge.box.before(this.tools);
+    this.tools.append(node('summary', '可选 · 商人 / 铁砧 / 法杖换装'), this.forge.box, this.equip);
+    this.footer.setAttribute('role', 'status');
+    this.reroll.before(this.footer);
+    this.loading.id = 'shrineLoading';
+    this.loading.setAttribute('aria-label', '正在下潜');
+    this.loading.oncancel = event => event.preventDefault();
+    document.body.append(this.loading);
     this.sandboxBadge.id = 'runSandboxBadge';
     this.sandboxBadge.textContent = '[SANDBOXED]';
     this.sandboxBadge.hidden = true;
-    this.sandboxBadge.style.cssText =
-      'position:absolute;right:12px;top:108px;z-index:4;color:#ffd080;background:#241c26e8;padding:3px 6px;font:700 11px monospace;pointer-events:none';
-    this.mapCanvas.after(this.sandboxBadge);
+    this.mapDock.append(this.sandboxBadge);
     this.portal.onclick = enter;
     this.finish.onclick = finish;
     this.abyss.onclick = abyss;
     this.reroll.onclick = () => {
       if (this.lab.run.reroll()) this.refresh();
     };
-    this.onward.onclick = down;
+    this.onward.onclick = () => {
+      const run = this.lab.run;
+      if (this.loading.open || !this.current || run.state !== 'rest') return;
+      if (run.selected < 0) {
+        this.tools.open = false;
+        this.overlay.scrollTop = 0;
+        this.grid.querySelector('button')?.focus({ preventScroll: true });
+        return;
+      }
+      if (!matchMedia('(pointer: coarse), (max-height: 540px)').matches) return down();
+      // Paint before the synchronous tower factory begins. Keep repeated taps off the next floor.
+      const selection = run.choices;
+      say(this.loading, '正在生成第 ' + (run.floor + 1) + ' 层 · ' + BIOMES[run.nextPlan().biomeId].name);
+      this.loading.showModal();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        try {
+          if (this.current && this.lab.run === run && run.choices === selection && run.state === 'rest') down();
+        } finally {
+          requestAnimationFrame(() => this.loading.close());
+        }
+      }));
+    };
     this.replay.onclick = () => restart(this.lab.run.seed, true);
     get<HTMLButtonElement>('randomSeed').onclick = () => {
       const a = crypto.getRandomValues(new Uint32Array(1))[0];
-      this.seed.value = 'MN-' + a.toString(36).toUpperCase();
+      this.seed.value = 'CA-' + a.toString(36).toUpperCase();
       restart(this.readSeed());
     };
     this.seed.addEventListener('keydown', (e) => {
@@ -144,7 +184,7 @@ export class DungeonHUD {
   visible(active: boolean) {
     this.current = active;
     this.bar.hidden = !active;
-    this.mapCanvas.hidden = !active;
+    this.mapDock.hidden = !active;
     get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
     document.body.classList.toggle('dungeon-hide', active);
     if (!active) {
@@ -169,15 +209,19 @@ export class DungeonHUD {
   update() {
     if (!this.current) return;
     this.sandboxBadge.hidden = !this.lab.run.isSandboxed;
+    const hall = this.hall ??= this.bar.querySelector<HTMLButtonElement>('#reselectArchetype') ?? undefined;
+    if (hall) hall.hidden = !canReselectStarter(this.lab);
     const r = this.lab.run,
       key = r.state,
       id = r.biomeId as BiomeId;
     if (this.lab.tower !== this.mapped) {
       this.mapped = this.lab.tower;
-      if (this.mapped) this.map.reset(this.mapped, this.lab.sim.world.width, this.lab.sim.world.height);
+      const world = this.lab.sim.world;
+      if (this.mapped) this.map.reset(this.mapped, world.width, world.height, world);
+      this.mapFrame = 0;
     }
-    this.mapCanvas.hidden = !this.mapped;
-    if (this.mapped && ++this.mapFrame % 3 === 0)
+    this.mapDock.hidden = !this.mapped;
+    if (this.mapped && this.mapFrame++ % 3 === 0)
       this.map.draw(this.lab.camera, this.lab.wizard.player.x + 3, this.lab.wizard.player.y + 6);
     const depth = r.floor > 4 ? 'ABYSS ' + r.floor : 'DEPTH ' + r.floor + '/4';
     const terms = mutations(r.mutatorIds);
@@ -224,6 +268,15 @@ export class DungeonHUD {
       this.refresh();
     }
   }
+  private updateActions() {
+    const r = this.lab.run;
+    const selected = r.choices[r.selected];
+    this.reroll.disabled = !!selected || r.gold < r.rerollCost;
+    this.reroll.hidden = !!selected;
+    say(this.reroll, '刷新 · ' + r.rerollCost + ' 金');
+    say(this.footer, selected ? '✓ 已领取 · ' + selected.title : '免费奖励 · 三选一');
+    say(this.onward, selected ? '进入第 ' + (r.floor + 1) + ' 层 →' : '↑ 选一份奖励');
+  }
   refresh() {
     if (!this.current) return;
     const r = this.lab.run,
@@ -231,6 +284,11 @@ export class DungeonHUD {
       choice = r.state === 'choice',
       closed = r.state === 'playing' || r.state === 'dead';
     if (r.state !== 'playing') this.core.root.hidden = true;
+    if (rest && this.tools.hidden) {
+      this.tools.open = !matchMedia('(pointer: coarse), (max-height: 540px)').matches;
+      this.overlay.scrollTop = 0;
+    }
+    this.tools.hidden = this.footer.hidden = !rest;
     this.forge.show(rest);
     this.putConsole(rest);
     this.overlay.hidden = closed;
@@ -254,18 +312,19 @@ export class DungeonHUD {
         (BIOMES[next.biomeId as BiomeId]?.name || '未知') +
         (terms.length ? ' · ' + terms.join(' / ') : ' · 无异变') +
         '。';
-      say(this.title, '圣山休整');
+      say(this.title, r.selected < 0 ? '圣山 · 免费奖励三选一' : '圣山 · 已准备好下潜');
       say(
         this.note,
         preview +
-          (r.selected < 0 ? '已恢复 50 点生命；选一项强化再换装。' : '已领取奖励，可以继续换装。'),
+          (r.selected < 0 ? '点一张卡领取，无需购物或换装。' : '可直接进入下一层。'),
       );
       for (const [i, choice] of r.choices.entries()) {
         const b = document.createElement('button');
         b.type = 'button';
         b.disabled = r.selected >= 0;
         b.setAttribute('aria-pressed', String(r.selected === i));
-        b.textContent = choice.title;
+        const benefit = choice.kind === 'spell' ? '解锁 · 可换装' : choice.kind === 'perk' ? '被动 · 自动生效' : '强化当前杖';
+        b.append(node('small', r.selected === i ? '✓ 已领取' : benefit), choice.title);
         const details = document.createElement('span');
         details.textContent = choice.description;
         b.append(details);
@@ -277,10 +336,7 @@ export class DungeonHUD {
         };
         this.grid.append(b);
       }
-      this.reroll.disabled = r.selected >= 0 || r.gold < r.rerollCost;
-      this.onward.disabled = r.selected < 0;
-      say(this.reroll, '刷新奖励 · ' + r.rerollCost + ' 金');
-      say(this.onward, '进入第 ' + (r.floor + 1) + ' 层');
+      this.updateActions();
     } else if (choice) {
       say(this.title, '炼金核心大厅');
       say(this.note, '可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。');

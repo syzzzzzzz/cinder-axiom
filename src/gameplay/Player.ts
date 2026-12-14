@@ -1,53 +1,22 @@
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, ICE, SAND, SPARK, SOLID, POWDER, LIQUID, phase, WATER, WOOD, ignition } from '../core/materials';
+import { AIR, ICE, SAND, LIQUID, phase, WATER, ignition } from '../core/materials';
 import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
+import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose } from './PlayerCollision';
+export { pixelAABBBlocked, registerOneWayPlatforms } from './PlayerCollision';
 
 export interface PlayerInput {
   left: boolean;
   right: boolean;
   thrust: boolean;
+  thrustTap?: boolean;
   touchAxis?: number;
   dive?: boolean;
 }
-const eps = 1e-6;
-type Platform = { x: number; y: number; width: number; height: number };
-// Sparse wood-only index; destroying a board immediately invalidates its collision.
-const platforms = new WeakMap<SimulationEngine['world'], Map<number, number>>();
-export function registerOneWayPlatforms(world: SimulationEngine['world'], rects: readonly Platform[]) {
-  const cells = new Map<number, number>();
-  for (const r of rects)
-    for (let y = r.y; y < r.y + r.height; y++)
-      for (let x = r.x; x < r.x + r.width; x++) cells.set(y * world.width + x, r.y);
-  platforms.set(world, cells);
-}
-export function pixelAABBBlocked(
-  s: SimulationEngine,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  previousBottom?: number,
-) {
-  const oneWay = platforms.get(s.world);
-  const r = Math.ceil(x + width - eps),
-    b = Math.ceil(y + height - eps);
-  if (x < -eps || y < -eps || r > s.world.width || b > s.world.height) return true;
-  for (let j = Math.floor(y + eps); j < b; j++)
-    for (let i = Math.floor(x + eps); i < r; i++) {
-      const idx = j * s.world.width + i,
-        m = s.world.mat[idx];
-      if (m === WOOD && previousBottom !== undefined && oneWay) {
-        const surface = oneWay.get(idx);
-        if (surface !== undefined && previousBottom > surface + eps) continue;
-      }
-      if (m !== AIR && m !== SPARK && (phase[m] === SOLID || phase[m] === POWDER)) return true;
-    }
-  return false;
-}
-
+const THRUST_HOLD_TICKS = 4;
+const JUMP_VELOCITY = -1.45;
 export class Player {
   bloodPact = false;
   readonly width = 6;
@@ -63,7 +32,17 @@ export class Player {
   stunTicks = 0;
   grounded = false;
   jetting = false;
+  hotJet = false;
+  private thrustHeld = 0;
+  private fireOverloadTicks = 0;
+  activateThrustOverheat() { this.fireOverloadTicks = 24; }
+  releaseThrust() {
+    this.thrustHeld = 0;
+    this.jetting = this.hotJet = false;
+  }
   private dropping = false;
+  private safeX = 0;
+  private safeY = 0;
   private dashTicks = 0;
   private dashCooldown = 0;
   private dashDirection = 1;
@@ -88,7 +67,7 @@ export class Player {
     if (pixelAABBBlocked(sim, this.x, this.y + .16, this.width, this.height, this.y + this.height)) return false;
     this.plunge = true;
     this.stamina -= 8;
-    this.jetting = false;
+    this.jetting = this.hotJet = false;
     return true;
   }
   triggerKick<T extends CombatTarget>(sim: SimulationEngine, targets: readonly T[] = [], hit?: CombatHit<T>) {
@@ -137,8 +116,8 @@ export class Player {
     return this.invulnerable && this.immunity % 6 < 3;
   }
   reset(x: number, y: number) {
-    this.x = x;
-    this.y = y;
+    this.x = this.safeX = x;
+    this.y = this.safeY = y;
     this.vx = this.vy = this.stunTicks = this.immunity = this.ticks = 0;
     this.dashTicks = this.dashCooldown = this.kickCooldown = 0;
     this.plunge = this.dropping = false;
@@ -146,7 +125,8 @@ export class Player {
     this.hp = 100;
     this.stamina = this.staminaMax;
     this.facing = 1;
-    this.grounded = this.jetting = false;
+    this.grounded = this.jetting = this.hotJet = false;
+    this.thrustHeld = this.fireOverloadTicks = 0;
     this.cursedVulnerable = 0;
     this.lastDamageSource = '';
     this.stains.reset();
@@ -192,12 +172,29 @@ export class Player {
   private blocked(s: SimulationEngine, x: number, y: number) {
     return pixelAABBBlocked(s, x, y, this.width, this.height, this.dropping ? Infinity : this.y + this.height);
   }
+  /** Called before movement and after late terrain commits. Normal ticks do not run a search. */
+  recoverFromTerrain(s: SimulationEngine) {
+    if (this.dead) return false;
+    if (!this.blocked(s, this.x, this.y)) {
+      // Keep a recent standable anchor outside the few cells that can change in a single tick.
+      if (!Number.isFinite(this.safeX + this.safeY) ||
+          this.grounded && Math.abs(this.x - this.safeX) + Math.abs(this.y - this.safeY) >= 12) {
+        this.safeX = this.x; this.safeY = this.y;
+      }
+      return false;
+    }
+    const pose = recoverPlayerPose(s, this, this.safeX, this.safeY);
+    if ((pose.x - this.x) * this.vx < 0) this.vx = 0;
+    if ((pose.y - this.y) * this.vy < 0) this.vy = 0;
+    if (pose.y < this.y) this.fallDistance = 0;
+    this.x = pose.x; this.y = pose.y;
+    this.grounded = this.blocked(s, this.x, this.y + 0.16);
+    return true;
+  }
   // Move only loose sand in contact with the body, preserving every grain and its cell state.
   private clearSand(s: SimulationEngine, x: number, y: number, dir: number) {
-    const l = Math.floor(x + eps),
-      r = Math.ceil(x + this.width - eps),
-      t = Math.max(0, Math.floor(y + eps)),
-      b = Math.min(s.world.height, Math.ceil(y + this.height - eps));
+    const l = Math.floor(x), r = lastTouchedPixel(x, this.width) + 1;
+    const t = Math.max(0, Math.floor(y)), b = Math.min(s.world.height, lastTouchedPixel(y, this.height) + 1);
     for (let j = t; j < b; j++)
       for (let i = Math.max(0, l); i < Math.min(s.world.width, r); i++) {
         const k = j * s.world.width + i;
@@ -228,7 +225,7 @@ export class Player {
   }
   step(s: SimulationEngine, input: PlayerInput) {
     if (this.dead) {
-      this.jetting = this.plunge = false;
+      this.jetting = this.hotJet = this.plunge = false;
       this.dashTicks = 0;
       return;
     }
@@ -243,6 +240,7 @@ export class Player {
     const dir = this.stunTicks ? 0 : (Number(input.right) - Number(input.left)) || input.touchAxis || 0;
     if (dir) this.facing = Math.sign(dir);
     this.clearSand(s, this.x, this.y, this.facing);
+    this.recoverFromTerrain(s);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
     let water = 0, liquid = 0;
@@ -254,23 +252,35 @@ export class Player {
       }
     liquid /= this.width * this.height;
     water /= this.width * this.height;
-    this.jetting = input.thrust && !this.plunge && !this.rolling && !this.stunTicks && this.stamina >= 1;
+    // A new press on a support launches ballistically. Held input may engage the
+    // arcane motor only while airborne; holding through a landing cannot auto-jump.
+    const held = input.thrustTap ? 0 : this.thrustHeld || 0;
+    this.thrustHeld = input.thrust ? Math.min(THRUST_HOLD_TICKS, held + 1) : 0;
+    const canLift = !this.dropping && !this.plunge && !this.rolling && !this.stunTicks;
+    const jumping = this.grounded && canLift && (input.thrustTap || this.thrustHeld === 1);
+    if (jumping) this.vy = Math.min(this.vy, JUMP_VELOCITY);
+    this.jetting = !this.grounded && canLift && this.stamina >= 1 && this.thrustHeld >= THRUST_HOLD_TICKS;
+    const oily = this.stains.oiled > 0 && this.stains.wet <= 20;
+    this.hotJet = this.jetting && (oily || this.fireOverloadTicks > 0);
+    if (this.fireOverloadTicks > 0) this.fireOverloadTicks--;
     if (this.jetting) {
       this.stamina -= 1;
       const px = Math.floor(this.x + this.width / 2),
-        py = Math.ceil(this.y + this.height - eps);
+        py = lastTouchedPixel(this.y, this.height) + 1;
       if (py < s.world.height && px >= 0 && px < s.world.width) {
         s.airflow.wake(px, py, -this.vx * 0.22, 1.2);
-        if (this.ticks % 2 === 1)
-          s.particles.spark(px + 0.5, py - 0.4, ((this.ticks % 7) - 3) * 0.1, 1.45, 12);
-        const k = py * s.world.width + px;
-        if (ignition[s.world.mat[k]]) {
-          s.chemistry.ignite(k);
-          s.dirty.paint(px, py);
-          s.changed = true;
+        if (this.hotJet) {
+          if (this.ticks % 2 === 1)
+            s.particles.spark(px + 0.5, py - 0.4, ((this.ticks % 7) - 3) * 0.1, 1.45, 12);
+          const k = py * s.world.width + px;
+          if (ignition[s.world.mat[k]]) {
+            s.chemistry.ignite(k);
+            s.dirty.paint(px, py);
+            s.changed = true;
+          }
         }
       }
-    } else if (!input.thrust)
+    } else if (!input.thrust && !jumping)
       this.stamina = Math.min(this.staminaMax, this.stamina + (this.grounded ? 1.5 : 0.45));
     const foot=Math.floor(this.y+this.height+0.16)*s.world.width+Math.floor(this.x+this.width/2);
     const icy=this.grounded && s.world.mat[foot]===ICE;
@@ -319,7 +329,9 @@ export class Player {
       const ny = this.y + (this.vy ? dy / n : 0);
       if (!this.blocked(s, this.x, ny)) this.y = ny;
       else if (this.vy) {
-        const snapped = this.vy > 0 ? Math.floor(ny + this.height) - this.height : Math.ceil(ny);
+        const snapped = this.vy > 0
+          ? lastTouchedPixel(ny, this.height) - this.height
+          : Math.floor(ny) + 1;
         if (!this.blocked(s, this.x, snapped)) this.y = snapped;
         if (this.plunge && this.vy > 0) {
           this.plunge = false;
@@ -343,7 +355,7 @@ export class Player {
     }
     if (this.stunTicks) this.stunTicks--;
     const priorOil = this.stains.oiled, priorBurn = this.stains.burning;
-    this.stains.step(s, this.x, this.y, this.width, this.height, Math.abs(this.vx) > 0.1, this.jetting);
+    this.stains.step(s, this.x, this.y, this.width, this.height, Math.abs(this.vx) > 0.1, this.hotJet);
     if (this.rogueFairness) {
       if (priorBurn <= 0 && this.stains.burning > 0 && priorOil > 0)
         this.trail.record(this.ticks, 'oil', '沾油 ' + Math.round(priorOil) + '%');
