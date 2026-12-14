@@ -30,11 +30,10 @@ try {
   await page.waitForFunction(() => !!window.__GAME_API__);
   const opening = await page.evaluate(() => {
     const api = window.__GAME_API__;
-    api.setLightingBackend('legacy');
     api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
     api.setPaused(false);
     const d = window.__MININOITA__.dungeon, p = d.wizard.player, start = d.tower.chests.at(-1);
-    return { spawn: [p.x, p.y], cache: [start.x, start.y], threats: d.enemies.audioTargets.slice(-2)
+    return { spawn: [p.x, p.y], maxHp:p.maxHp, cache: [start.x, start.y], threats: d.enemies.audioTargets.slice(-2)
       .map(e => e.kind), ambient: d.ambient };
   });
   assert.deepEqual(opening.threats, ['GAS_STALKER', 'ACID_CARRIER']);
@@ -53,10 +52,11 @@ try {
   await page.clock.fastForward(34);
   const loot = await page.evaluate(() => {
     const d = window.__MININOITA__.dungeon;
-    return { gold: d.run.gold, hp: d.wizard.player.hp, drawn: window.pacingText() };
+    return { gold:d.run.gold, hp:d.wizard.player.hp, maxHp:d.wizard.player.maxHp, drawn:window.pacingText() };
   });
   assert.equal(loot.gold, 10);
-  assert.equal(loot.hp, 100);
+  assert.equal(loot.maxHp, opening.maxHp + 6);
+  assert.equal(loot.hp, loot.maxHp);
   assert.ok(loot.drawn.includes('+10 金币'), JSON.stringify(loot));
   await page.evaluate(() => {
     // Known non-damaging health baseline above; introduce controlled oxygen-starved air, not fake HUD text.
@@ -73,7 +73,7 @@ try {
     if (damage.drawn.some(text => text.includes('缺氧 −'))) break;
   }
   assert.equal(damage.source, '酸雾缺氧');
-  assert.ok(damage.hp < 100 && damage.drawn.some(text => text.includes('酸雾缺氧 −')), JSON.stringify(damage));
+  assert.ok(damage.hp < loot.hp && damage.drawn.some(text => text.includes('酸雾缺氧 −')), JSON.stringify(damage));
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ seed: 'AUDIT-PLAIN', viewport: [1280, 720], opening, loot, oxygenPositive: damage,
     errors, renderer: 'Chromium SwiftShader' }, null, 2));

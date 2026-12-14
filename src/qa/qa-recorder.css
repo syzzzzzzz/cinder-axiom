@@ -23,6 +23,7 @@ body.touch-enabled #qaBug:not([style]) {
   right: auto;
 }
 /* The pause backdrop owns its blank-area dismissal even where the BUG button sits. */
+body[data-mode=MENU] #qaBug { display: none; }
 body:has(#hubPauseLayer:not([hidden])) #qaBug { z-index: 39; }
 #qaRecorder {
   width: min(94vw, 490px);

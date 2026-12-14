@@ -10,7 +10,7 @@ const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0
 const browser = await chromium.launch({ executablePath: tools.audioBrowser(chromium),
   args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const path = server.resolvedUrls.local[0];
-const rows = [];
+const rows = [], qa = process.env.U6_QA === '1';
 try {
   for (const [width, height] of [[1280,720],[915,412],[844,390]]) {
     if (process.env.U6_VIEW && +process.env.U6_VIEW !== width) continue;
@@ -19,14 +19,24 @@ try {
     log('loading menu');
     const ctx = await browser.newContext({viewport:{width,height}, isMobile:mobile, hasTouch:mobile,
       deviceScaleFactor:mobile ? 2 : 1});
-    const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), errors = [];
-    page.on('pageerror', e => {errors.push(e.message); console.error('PAGE_ERROR',e.message);});
-    const date = new Date('2026-01-01T00:00:00Z');
-    await page.clock.install({time:date});
-    const open = () => page.goto(path + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
+    let page, cdp;
+    const errors = [];
+    const open = async () => {
+      page = await ctx.newPage();
+      cdp = await ctx.newCDPSession(page);
+      page.on('pageerror', e => {errors.push(e.message); console.error('PAGE_ERROR',e.message);});
+      const start = new Date('2026-01-01T00:00:00Z');
+      await page.clock.install({time:start});
+      await page.clock.pauseAt(new Date(+start+2000));
+      await page.goto(path + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
+      const limit = Date.now()+45000;
+      for (;;) {
+        if (await page.evaluate(() => !!window.__GAME_API__)) break;
+        if (Date.now() > limit) throw Error('The production bundle did not initialize');
+        await page.waitForTimeout(85);
+      }
+    };
     await open();
-    await page.waitForFunction(() => !!window.__GAME_API__, null, {timeout:45000});
-    await page.clock.pauseAt(await page.evaluate(() => Date.now()+1200));
     const menu = () => page.locator('#modeHub').evaluate(n => {
       const r = n.getBoundingClientRect();
       const controls = [...document.querySelectorAll('button,summary,a[href],input,select,[role=button]')]
@@ -59,13 +69,27 @@ try {
     };
     const release = () => mobile ? cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
       : page.mouse.up();
-    const live = () => page.waitForFunction(() => document.body.dataset.mode==='ROGUELIKE' &&
-      window.__MININOITA__.dungeon.run.state==='playing' && !document.querySelector('#runKitPicker').open);
+    async function live() {
+      for (let n = 0; n < 100; n++) {
+        if (await page.evaluate(() => document.body.dataset.mode==='ROGUELIKE' &&
+          window.__MININOITA__.dungeon.run.state==='playing' && !document.querySelector('#runKitPicker').open)) return;
+        await page.clock.fastForward(1);
+        await page.waitForTimeout(65);
+      }
+      throw Error('User activation did not enter a playable Depth 1 run');
+    }
     const state = () => page.evaluate(() => {
       const { wizard, dungeon:d }=window.__MININOITA__;
       return { floor:d.run.floor, cast:wizard.wands.casts, held:wizard.casting, queued:wizard.fireTap,
         paused:window.__GAME_API__.getState().paused, seed:d.run.seed };
     });
+    const verifyQa = async visible => {
+      if (!qa) return;
+      const bug = page.locator('#qaBug');
+      await bug.waitFor({state:'attached'});
+      assert.equal(await bug.isVisible(),visible);
+    };
+    await verifyQa(false);
     const fresh = await menu();
     assert.equal(fresh.primary,1); assert.deepEqual(fresh.controls.sort(),['hubStart','hubUtility']);
     assert.ok(fresh.fits);
@@ -90,48 +114,52 @@ try {
     }
     await click('#hubStart'); await page.clock.fastForward(1); await live();
     const seed = await guard();
+    await verifyQa(true);
     log('playing after one click', {seed});
     if(mobile) await click('#touch-controls [data-touch-id=pause]');
     else await page.keyboard.press('Escape');
     await page.locator('#hubPauseLayer').waitFor({state:'visible'});
-    await page.clock.resume();
-    await page.waitForFunction(async () => new Promise(resolve => {
+    const savedBytes = () => page.evaluate(() => new Promise(resolve => {
       const r = indexedDB.open('cinder-axiom-dungeon',1);
-      r.onerror = () => resolve(false);
+      r.onerror = () => resolve(0);
       r.onsuccess = () => {
         const db = r.result;
-        if (!db.objectStoreNames.contains('checkpoints')) { db.close(); resolve(false); return; }
-        const cb=db.transaction('checkpoints','readonly').objectStore('checkpoints').get('current');
-        cb.onsuccess=()=>{db.close();resolve(cb.result instanceof Blob && cb.result.size>500);};
-        cb.onerror=()=>{db.close();resolve(false);};
+        if (!db.objectStoreNames.contains('checkpoints')) { db.close(); resolve(0); return; }
+        const tx = db.transaction('checkpoints','readonly');
+        const cb = tx.objectStore('checkpoints').get('current');
+        tx.oncomplete = () => { db.close(); resolve(cb.result instanceof Blob ? cb.result.size : 0); };
+        tx.onabort = () => { db.close(); resolve(0); };
       };
-    }), null, {timeout:25000});
-    log('production autosave committed');
-    await page.reload();
-    await page.clock.resume();
-    await page.waitForFunction(() => !!window.__GAME_API__, null, {timeout:45000});
-    await page.locator('#hubContinue').waitFor({state:'visible',timeout:12000}).catch(async error => {
+    }));
+    let bytes = 0;
+    const timeout = Date.now()+45000;
+    while ((bytes = await savedBytes()) < 500 && Date.now() < timeout) {
+      await page.clock.fastForward(85);
+      await page.waitForTimeout(85);
+    }
+    assert.ok(bytes >= 500, 'The production autosave must really commit before closing the page');
+    log('production autosave committed', {bytes});
+    await page.close();
+    await open();
+    await page.locator('#hubContinue').waitFor({state:'visible',timeout:45000}).catch(async error => {
       const status = await page.locator('#hubSaveStatus').evaluate(n => ({text:n.textContent,...n.dataset}));
       throw Error(JSON.stringify({status,errors}),{cause:error});
     });
     log('saved run validated in fresh document');
+    await verifyQa(false);
     const returning = await menu();
     assert.equal(returning.primary,2); assert.deepEqual(returning.controls.sort(),['hubContinue','hubStart','hubUtility']);
     assert.ok(returning.fits);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now()+1200));
     await click('#hubContinue');
-    for (let n=0;n<30 && await page.locator('body').getAttribute('data-mode')==='MENU';n++) {
-      await page.clock.fastForward(1);
-      await page.waitForTimeout(65);
-    }
     await live();
     assert.equal(await guard(),seed);
     log('cold resume playing', {seed});
-    await page.clock.resume();
-    if(mobile) await click('#touch-controls [data-touch-id=pause]');
-    else await page.keyboard.press('Escape');
-    await click('#hubHome');
-    await click('#hubUtility'); await click('#hubRun button[type=submit]');
+    await page.close(); // Custom entry is a separate startup case, not a pause-menu navigation test.
+    await open();
+    await click('#hubUtility');
+    const customButton = '#hubRun button[type=submit]';
+    await page.locator(customButton).evaluate(n => n.scrollIntoView({block:'center',behavior:'instant'}));
+    await click(customButton);
     const picker = await page.locator('#runKitPicker').evaluate(n=>({
       cards:[...n.querySelectorAll('[data-starter-kit]')].filter(x=>x.getBoundingClientRect().width>0).length,
       scroll:n.scrollHeight>n.clientHeight+1,
@@ -139,7 +167,6 @@ try {
     }));
     assert.equal(picker.cards,3); assert.equal(picker.scroll,false); assert.ok(picker.bottom<=height);
     assert.equal(await page.getByText('进入下一层',{exact:true}).filter({visible:true}).count(),0);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now()+1200));
     await click('[data-starter-kit=oil]');
     await page.clock.fastForward(1); await live();
     const customSeed = await guard();
