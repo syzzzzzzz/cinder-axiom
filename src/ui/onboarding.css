@@ -55,3 +55,6 @@ body:is([data-guide=aim],[data-guide=shoot]) #touch-controls [data-touch-id=cast
   box-shadow: 0 0 12px 2px #ffb74790;
   color: #fff4c9;
 }
+@media (orientation: portrait) and (max-width: 359px) {
+  body.touch-enabled #onboarding:not([hidden]) { top: calc(env(safe-area-inset-top, 0px) + 196px); }
+}
