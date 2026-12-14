@@ -194,6 +194,7 @@ export function createRunMode(
       large: true,
       direct: options.direct ?? options.abyss ?? false,
     });
+    hud.onboarding.start();
     session.pendingStarter = !!options.chooseKit;
     if (!session.pendingStarter && (options.starterKit || options.starterPayload))
       applyKit(options.starterKit ?? 'oil', options.starterPayload);

@@ -131,7 +131,14 @@ test('elite glyphs advertise armor, fire, conduction and mercury; actual state c
   const s = new SimulationEngine(128, 64);
   const mobs = traits.map((_, i) => new Enemy('OIL_SLIME', 16 + i * 25, 20, true, 4));
   const labels = [];
-  drawEliteTraits({ save() {}, restore() {}, fillRect() {}, fillText(text) { labels.push(text); } }, mobs);
+  const ctx = {};
+  const { attachLettering } = require('../.test-build/ui/WorldLettering');
+  attachLettering(ctx, (text, x, y, kind) => {
+    assert.equal(kind, 'trait');
+    assert.ok(Number.isFinite(x) && Number.isFinite(y));
+    labels.push(text);
+  });
+  drawEliteTraits(ctx, mobs);
   for (const t of traits) assert.ok(labels.some(text => text.includes(t)));
   const damage = (e, kind) => {
     const before = e.hp;

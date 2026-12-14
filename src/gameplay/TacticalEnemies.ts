@@ -145,7 +145,7 @@ export class TacticalEnemies {
       if (d > 36 || !enemyLineOfSight(s, x, y, cx, cy)) continue;
       v.stains.corroded = Math.min(100, v.stains.corroded + 50 * (1 - d / 36));
       v.hurt(Math.max(1, Math.round(30 * (1 - d / 36))), '环境酸囊');
-      if (sacWasHit && v !== p && v.dead) emitDiscovery(s.world,'D06');
+      if (sacWasHit && v !== p && v.dead) emitDiscovery(s.world,'D06',x,y);
     }
   }
   draw(c: CanvasRenderingContext2D) {

@@ -60,6 +60,7 @@ export function createModeRouter(
   }
   function transition(next: GameMode) {
     beforeTransition();
+    hud.onboarding.stop();
     actions.stopInput();
     actions.leavePuzzle();
     if (session.isDungeon()) session.dungeon.release();

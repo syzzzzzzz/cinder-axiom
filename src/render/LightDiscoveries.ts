@@ -102,7 +102,7 @@ export class LightDiscoveries {
     if(!row||!this.world||this.done.has(row.sample.id))return true;
     const type=row.sample.id;
     const qualifies=type==='L05'?lux>.0005&&green>.40:type==='L08'?lux>.006:lux>.025;
-    if(qualifies){this.done.add(type);emitDiscovery(this.world,type);}
+    if(qualifies && emitDiscovery(this.world,type,row.sample.x,row.sample.y)) this.done.add(type);
     return true;
   }
 }

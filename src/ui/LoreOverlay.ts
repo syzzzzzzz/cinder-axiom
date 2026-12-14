@@ -60,12 +60,8 @@ export class LoreOverlay {
     if (!this.entryStarted) {
       this.entryStarted = true;
       if (nearSpawn) {
-        this.entryDesktop.textContent = hasLesson
-          ? '油火 · 盐水 · 磁铁 · 木撑｜G 灌装 · V 倒 · T 抛 · F 踢 · X 下砸'
-          : 'A/D 移动 · W / 空格起跳，长按悬浮 · E 互动';
-        this.entryTouch.textContent = hasLesson
-          ? '油火 · 盐水 · 磁铁 · 木撑｜试试药瓶、踢击和下砸'
-          : '轻点起跳 · 长按悬浮 · 靠近后点「互动」';
+        this.entryDesktop.textContent = this.entryTouch.textContent = hasLesson
+          ? '身后是实验槽，前方是油桶' : '循着暖灯前进';
         this.entryUntil = now + entryMs;
         this.entry.hidden = false;
         this.entry.dataset.fading = 'false';

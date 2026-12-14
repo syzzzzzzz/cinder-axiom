@@ -68,6 +68,24 @@ jobs:
           name: modular-rigging-e2e
           path: ${{ runner.temp }}/modular-rigging.json
           if-no-files-found: warn
+      - name: Check alchemy HUD, notice clearances and control opacity
+        run: node scripts/verify-mobile-alchemy-ui.mjs "$RUNNER_TEMP/mobile-alchemy-ui.json"
+      - name: Play all four tutorial steps using desktop and touch input
+        run: node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding.json"
+      - name: Check crisp world text and native audio preferences
+        run: |
+          node scripts/verify-world-lettering.mjs | tee "$RUNNER_TEMP/world-lettering.log"
+          node scripts/verify-u3-audio.mjs "$RUNNER_TEMP/u3-audio.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-alchemy-ux
+          path: |
+            ${{ runner.temp }}/mobile-alchemy-ui.json
+            ${{ runner.temp }}/onboarding.json
+            ${{ runner.temp }}/world-lettering.log
+            ${{ runner.temp }}/u3-audio.json
+          if-no-files-found: warn
       - name: Protect casting and masonry on desktop and touch
         run: |
           node scripts/verify-cast-guard.mjs

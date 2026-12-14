@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import { drawBossBody } from './BossSprites';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { LightField } from '../render/LightField';
@@ -140,11 +141,10 @@ export class PhysicalBoss {
     c.save();
     c.translate(-ox, -oy);
     const d = this.data;
-    c.font = '9px system-ui';
-    c.textAlign = 'center';
     for (const a of this.anchors) {
       c.fillStyle = a.broken ? '#f59b57' : '#94fff3';
-      c.fillText(a.release || (a.induction + a.joule ? '加热中' : 'E · 稳压节点'), a.x, a.y - 19);
+      const title = a.release || (a.induction + a.joule ? '加热中' : 'E · 稳压节点');
+      worldLabel(c, title, a.x, a.y - 19, 'action', c.fillStyle);
       if (a.broken) continue;
       for (let k = 0; k < 20; k++) {
         const t = (k + (d.lastTick % 8) / 8) / 20;
@@ -153,7 +153,7 @@ export class PhysicalBoss {
     }
     if (this.phase === 2) {
       c.fillStyle = this.storm.bz > 0 ? '#ffa789' : '#74f0fc';
-      c.fillText('E · 磁锚', 800, 681);
+      worldLabel(c, 'E · 磁锚', 800, 681, 'action', c.fillStyle);
       if (d.stormTicks % 90 < 45) for (let y = 658; y < 714; y += 5) c.fillRect(799, y, 2, 2);
       if (this.storm.shard) c.fillRect(798, this.storm.shard | 0, 4, 4);
     }

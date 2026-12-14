@@ -88,6 +88,7 @@ export function createLoopScheduler(
     const drawStart = performance.now();
     view.render(now, delta, tickBefore, hud);
     session.lore.frame(now);
+    hud.onboarding.render();
     const renderMs = performance.now() - drawStart;
     if (session.metrics.activeChunks !== session.sim.dirty.curr.count) {
       session.metrics.activeChunks = session.sim.dirty.curr.count;

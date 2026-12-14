@@ -1,4 +1,4 @@
-// Real keyboard and canvas validation of the incident seed's first safe reward.
+// Real keyboard and in-world DOM validation of the incident seed's first safe reward.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
@@ -21,16 +21,10 @@ try {
   await page.clock.install({ time: initial });
   await page.clock.pauseAt(new Date(+initial + 1000));
   await page.addInitScript(() => {
-    // Observe draw calls; the original draw still executes on the actual Canvas.
-    const fill = CanvasRenderingContext2D.prototype.fillText;
-    window.pacingText = [];
-    CanvasRenderingContext2D.prototype.fillText = function (...args) {
-      const text = String(args[0]);
-      if (this.canvas.id === 'actors' && (text.includes('金币') || text.includes('生命'))) {
-        window.pacingText.push(text);
-      }
-      return fill.apply(this, args);
-    };
+    // Only count labels that were actually laid out, not queued, hidden or out of view.
+    window.pacingText = () => [...document.querySelectorAll('.world-lettering span:not([hidden])')]
+      .filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible')
+      .map(n => n.textContent);
   });
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
   await page.waitForFunction(() => !!window.__GAME_API__);
@@ -59,7 +53,7 @@ try {
   await page.clock.fastForward(34);
   const loot = await page.evaluate(() => {
     const d = window.__MININOITA__.dungeon;
-    return { gold: d.run.gold, hp: d.wizard.player.hp, drawn: [...new Set(window.pacingText)] };
+    return { gold: d.run.gold, hp: d.wizard.player.hp, drawn: window.pacingText() };
   });
   assert.equal(loot.gold, 10);
   assert.equal(loot.hp, 100);
@@ -74,7 +68,7 @@ try {
     await page.clock.fastForward(17);
     damage = await page.evaluate(() => {
       const d = window.__MININOITA__.dungeon, p = d.wizard.player;
-      return { hp: p.hp, source: p.lastDamageSource, drawn: [...new Set(window.pacingText)] };
+      return { hp: p.hp, source: p.lastDamageSource, drawn: window.pacingText() };
     });
     if (damage.drawn.some(text => text.includes('缺氧 −'))) break;
   }

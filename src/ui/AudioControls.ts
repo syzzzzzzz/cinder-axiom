@@ -1,4 +1,5 @@
 import { AudioMixer, audioMixer } from '../audio/AudioMixer';
+import './audio-tracks.css';
 import { mountCuePicker, type CueActions } from './MusicCuePicker';
 const readouts=new Set<HTMLElement>();
 let readout='';
@@ -26,9 +27,9 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
     info.textContent=readout || '等待播放 · Synth Engine';
     readouts.add(info);panel.append(info);
     for (const [name, label] of [
-      ['master','主音量'],
       ['bgm', '背景音乐'],
-      ['sfx', '环境与音效'],
+      ['sfx', '物理与战斗音效'],
+      ['ui', '界面提示音'],
     ] as const) {
       const row = document.createElement('label'),
         input = document.createElement('input'),
@@ -40,19 +41,29 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
       row.htmlFor = input.id;
       out.htmlFor.add(input.id);
       row.append(label, out, input);
-      panel.append(row);
+      const line = document.createElement('div'), toggle = document.createElement('button');
+      line.className = 'mix-track';
+      toggle.type = 'button';
+      toggle.dataset.trackMute = name;
+      toggle.setAttribute('aria-label', label + '静音');
+      toggle.addEventListener('click', () => {
+        void m.unlock();
+        m.setTrackMuted(name, !m.trackMuted(name));
+      }, { signal });
+      line.append(row, toggle);
+      panel.append(line);
       input.addEventListener(
         'input',
         () => {
           void m.unlock();
-          if (name === 'master') m.setMasterVolume(input.valueAsNumber / 100);
-          else if (name === 'bgm') m.setBgmVolume(input.valueAsNumber / 100);
-          else m.setSfxVolume(input.valueAsNumber / 100);
+          m.setTrackVolume(name, input.valueAsNumber / 100);
         },
         { signal },
       );
       sync.push(() => {
-        const val=name==='master'?m.masterVolume:name==='bgm'?m.bgmVolume:m.sfxVolume;
+        const val = m[`${name}Volume`], off = m.trackMuted(name);
+        toggle.setAttribute('aria-pressed', String(off));
+        toggle.textContent = off ? '恢复' : '静音';
         input.value = String(Math.round(val * 100));
         out.value = input.value + '%';
       });
@@ -95,6 +106,11 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
         if (value) value.textContent = el.value + '%';
       });
     }
+  }
+  const music = document.getElementById('musicToggle');
+  if (music) {
+    music.addEventListener('click', () => m.setTrackMuted('bgm', !m.trackMuted('bgm')), { signal });
+    sync.push(() => music.setAttribute('aria-pressed', String(!m.trackMuted('bgm'))));
   }
   const legacy = document.getElementById('mute');
   if (legacy) {

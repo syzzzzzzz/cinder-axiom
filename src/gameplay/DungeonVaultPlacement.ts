@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import type { GridWorld } from '../core/GridWorld';
 import { AIR, LIQUID, phase } from '../core/materials';
 import { recipeHash } from './AlchemyAnvil';
@@ -88,10 +89,5 @@ export const VaultScene = {
 export function drawDungeonVault(lab: DungeonLab, c: CanvasRenderingContext2D) {
   const gate = lab.tower?.vault, p = lab.wizard.player;
   if (!gate || gate.open || Math.hypot(p.x - gate.target.x, p.y - gate.target.y) > 86) return;
-  c.save();
-  c.font = '7px sans-serif';
-  c.textAlign = 'center';
-  c.fillStyle = '#efc586';
-  c.fillText(gate.hint, gate.target.x, gate.target.y - 8);
-  c.restore();
+  worldLabel(c, gate.hint, gate.target.x, gate.target.y - 8, 'action');
 }

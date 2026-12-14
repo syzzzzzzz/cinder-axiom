@@ -15,7 +15,7 @@ test('touch layout round trip, validation and reset do not replace unrelated set
   assert.deepEqual(b.get(), a.get());
   assert.deepEqual(b.get().positions, { cast: { x: 12, y: 35 } });
   assert.equal(b.get().radius, 64);
-  assert.equal(b.get().opacity, .90);
+  assert.equal(b.get().opacity, .80);
   assert.equal(b.get().floating, false);
   b.reset();
   assert.deepEqual(b.get(), parseTouchLayout(null));
@@ -26,7 +26,7 @@ test('touch layout round trip, validation and reset do not replace unrelated set
 });
 
 test('all default battle and laboratory controls fit both viewports at the supported scales', () => {
-  for (const [w, h] of [[844, 390], [390, 844]]) {
+  for (const [w, h] of [[844, 390], [915, 412], [390, 844]]) {
     for (const scale of [.8, 1, 1.35]) {
       const config = parseTouchLayout({ scale });
       for (const ids of [
@@ -45,4 +45,18 @@ test('all default battle and laboratory controls fit both viewports at the suppo
       }
     }
   }
+});
+
+test('old opacity default becomes 30%; custom positions and 20–80% clamps survive migration', () => {
+  const data = new Map([['mininoita_touch_layout_v1', JSON.stringify({
+    opacity:.72, mode:'on', positions:{ cast:{x:78,y:85} },
+  })]]);
+  const disk = { getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v) };
+  const controls = new TouchLayoutStore(disk);
+  assert.equal(controls.get().opacity,.30);
+  assert.deepEqual(controls.get().positions,{ cast:{x:78,y:85} });
+  controls.update({opacity:.02});
+  assert.equal(new TouchLayoutStore(disk).get().opacity,.20);
+  controls.update({opacity:1});
+  assert.equal(new TouchLayoutStore(disk).get().opacity,.80);
 });

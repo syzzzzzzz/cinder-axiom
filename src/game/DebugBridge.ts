@@ -73,6 +73,7 @@ type DebugMetrics = GpuNumbers & {
     track: ReturnType<MusicEngine['snapshot']>;
     bgmVolume: number;
     sfxVolume: number;
+    uiVolume: number;
     muted: boolean;
     renderedEvents: number;
   };

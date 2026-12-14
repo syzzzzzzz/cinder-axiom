@@ -1,0 +1,39 @@
+[data-audio-controls] .mix-panel {
+  color: #f2e8d5;
+  font: 500 13px/1.4 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  border-color: rgba(204,164,96,.42);
+  background: rgba(11,13,18,.72);
+}
+details[data-audio-controls] .mix-panel {
+  width: min(258px, calc(100vw - 24px));
+  max-height: calc(100dvh - 64px - env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-audio-controls] .mix-track {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 48px;
+  gap: 9px;
+  align-items: center;
+}
+[data-audio-controls] .mix-track :is(label,button,output) {
+  font: inherit;
+  min-width: 0;
+  letter-spacing: normal;
+  color: inherit;
+}
+[data-audio-controls] .mix-track button {
+  padding: 4px 0;
+  min-height: 36px;
+  border: 1px solid rgba(204,164,96,.42);
+  background: rgba(11,13,18,.72);
+}
+[data-audio-controls] .mix-track button[aria-pressed=true] {
+  color: #ffd791;
+  border-color: #e1aa60;
+}
+[data-audio-controls] .mix-track input[type=range] {
+  min-width: 0;
+  min-height: 22px;
+}

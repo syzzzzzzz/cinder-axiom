@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import { admitBoss, admitEnemy, advanceDeaths, deathCauseOf, deathJournal, type DeathCause,
   drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
 import { preparePhysicalContact } from './EnemyPhysicalContact';
@@ -127,7 +128,7 @@ export class Enemies {
       st.burning = Math.max(0, st.burning - 0.3);
     }
     if (e.kind === 'FIRE_WISP' && s.atmosphere.enabled && s.atmosphere.oxygenAt(x, y) < 0.28) {
-      if (e.tick % 15 === 0) { e.hurt(5, '环境缺氧'); emitDiscovery(s.world,'F07'); }
+      if (e.tick % 15 === 0) { e.hurt(5, '环境缺氧'); emitDiscovery(s.world,'F07',x,y); }
       e.timer = Math.max(e.timer, 10);
     }
     if (!burning && st.burning > 0 && e.kind !== 'FIRE_WISP') this.onNotice?.('BURNING!', x, e.y);
@@ -172,7 +173,7 @@ export class Enemies {
     const coolant = e.kind === 'POWDER_BEETLE' && st.coolantContact;
     const soaked = coolant || st.waterFraction > 0 || e.wet >= 22;
     if (e.kind === 'POWDER_BEETLE' && soaked && !e.burst) {
-      if (e.fuse >= 0 && coolant) emitDiscovery(s.world,'D07');
+      if (e.fuse >= 0 && coolant) emitDiscovery(s.world,'D07',x,y);
       e.fuse = -1;
       e.vx *= 0.65;
     }
@@ -324,7 +325,7 @@ export class Enemies {
         e.leak--;
       }
       if (!e.dead) continue;
-      if (e.brittleExecution) emitDiscovery(s.world,'T07');
+      if (e.brittleExecution) emitDiscovery(s.world,'T07',e.x,e.y);
       admitEnemy(this.deaths, e);
       this.nk++;
       this.onDropGear?.(e.x + e.width / 2, e.y + e.height / 2, e.elite, e);
@@ -430,21 +431,13 @@ export class Enemies {
         ctx.restore();
       }
     if (!this.onNotice && this.notices.length) {
-      ctx.save();
-      ctx.font = 'bold 6px monospace';
-      ctx.textAlign = 'center';
       for (const n of this.notices) {
         const breach = n.text.startsWith('BREACH');
-        ctx.font = breach ? 'bold 9px monospace' : 'bold 6px monospace';
         const margin = breach ? 60 : 43;
         const x = Math.max(margin, Math.min(this.worldWidth - margin, n.x)),
           y = Math.max(8, n.y - 5 - (72 - n.ttl) * 0.12);
-        ctx.fillStyle = '#2e1420';
-        ctx.fillText(n.text, x + 1, y + 1);
-        ctx.fillStyle = breach ? '#ffd333' : '#ffe08b';
-        ctx.fillText(n.text, x, y);
+        worldLabel(ctx, n.text, x, y, 'notice', breach ? '#ffd333' : '#ffe08b');
       }
-      ctx.restore();
     }
   }
 }

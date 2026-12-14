@@ -105,12 +105,6 @@ export function createGameAudio(session: GameSession) {
     woodBreakCount: 0,
     chestCount: 0,
   };
-  const musicToggle = document.getElementById('musicToggle') as HTMLButtonElement | null;
-  if (musicToggle)
-    musicToggle.onclick = () => {
-      sound.music.enabled = !sound.music.enabled;
-      musicToggle.setAttribute('aria-pressed', String(sound.music.enabled));
-    };
   const soundStatus = ui.get('soundStatus');
   const getMusicLibrary=()=>MUSIC_LIBRARY;
   bindAudioControls(sound.mixer,{getMusicLibrary,previewMusicCue,returnToAutoMusic});
@@ -120,6 +114,7 @@ export function createGameAudio(session: GameSession) {
       track: sound.music.snapshot(),
       bgmVolume: sound.mixer.bgmVolume,
       sfxVolume: sound.mixer.sfxVolume,
+      uiVolume: sound.mixer.uiVolume,
       muted: sound.mixer.muted,
       renderedEvents: sound.renderedEvents, sensoryDropped: sensory.drops,
     };
@@ -252,9 +247,11 @@ export function createGameAudio(session: GameSession) {
     audioFrame.burningCount = session.isMenu() ? soundBurn * 0.1 : soundBurn;
     audioFrame.vaporizeCount = session.isMenu() ? soundHiss * 0.035 : soundHiss;
     audioFrame.acidDissolveCount = 0;
-    if (document.hidden) for (const key of soundEventKeys) audioFrame[key] = 0;
+    // The looping title tableau is not a combat scene. Keep only the two sustained ambient beds.
+    const quietEffects = document.hidden || session.isMenu();
+    if (quietEffects) for (const key of soundEventKeys) audioFrame[key] = 0;
     sound.update(audioFrame);
-    if (!document.hidden) sensory.drain(playSensory);
+    if (!quietEffects) sensory.drain(playSensory);
     else sensory.clear();
     clearAudioEvents();
   }
@@ -276,7 +273,7 @@ export function createGameAudio(session: GameSession) {
     scoreContext = -1;
   }
   function afterCombat(castBefore: number) {
-    const p = session.wizard.player, w = session.wizard.wands, now = performance.now();
+    const p = session.wizard.player, w = session.wizard.wands;
     const b = session.isDungeon() ? session.dungeon.boss : undefined;
     if (b !== lastBoss) { lastBoss = b; lastBossPhase = b?.phase ?? 0; }
     else if (b && b.phase !== lastBossPhase) {
@@ -291,7 +288,7 @@ export function createGameAudio(session: GameSession) {
       sound.element('hit',p.x,p.y);
       pulse(.58);
     }
-    environment.movement(now);
+    environment.movement();
     lastHealth = p.hp;
   }
   function onPhysical(q: PhysicalEventRing, k: number) {

@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import { MUTATOR_NAMES } from './Mutators';
 import { BIOMES } from './Biomes';
 import type { OptionalRoom } from './OptionalRoom';
@@ -17,13 +18,7 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
           : '[E / ↓] 打开宝箱',
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),
         py = Math.max(oy + 15, p.y - 9);
-      c.font = '8px system-ui';
-      c.textAlign = 'center';
-      c.fillStyle = '#111125e8';
-      c.fillRect(px - 43, py - 9, 86, 13);
-      c.fillStyle = '#f0d7ff';
-      c.fillText(l, px, py);
-      c.textAlign = 'start';
+      worldLabel(c, l, px, py, 'action', '#dbbdff');
     }
 }
 

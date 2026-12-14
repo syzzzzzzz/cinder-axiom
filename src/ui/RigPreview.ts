@@ -59,6 +59,7 @@ export class RigPreview {
   private flashes = 0;
   private aliquot = 0;
   private speed = 0;
+  onTrial?: (rig: Rig) => void;
   private peakTemp = 0;
   private rig: Rig = {};
   private time = 0;
@@ -140,6 +141,7 @@ export class RigPreview {
     this.set(this.rig, this.aliquot);
     this.time = performance.now();
     this.advance(this.time);
+    if (this.wands.casts > 0) this.onTrial?.(this.rig);
   }
 
   private advance = (now: number) => {

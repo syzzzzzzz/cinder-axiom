@@ -10,7 +10,7 @@ export class ThermalWitness implements ThermalObserver {
   // A single signed stamp per pixel avoids mistaking two stationary neighbouring hot/cold materials for a swing.
   private readonly extreme: Int32Array;
   private pending = -1;
-  constructor(private w: GridWorld, private emit: (id: 'T01' | 'T02' | 'T10') => void) {
+  constructor(private w: GridWorld, private emit: (id: 'T01' | 'T02' | 'T10', cell: number) => boolean) {
     this.extreme = new Int32Array(w.size);
   }
   reset() {
@@ -23,14 +23,14 @@ export class ThermalWitness implements ThermalObserver {
     this.pending = (m === M.GUNPOWDER || m === M.OIL || m === M.ETHER) && this.isolated(i) ? i : -1;
   }
   afterIgnition(i: number) {
-    if (this.pending === i && (this.w.flags[i] & M.BURNING)) this.emit('T02');
+    if (this.pending === i && (this.w.flags[i] & M.BURNING)) this.emit('T02',i);
     this.pending = -1;
   }
   sample(i: number, t: number, tick: number) {
     if (this.swingDone || (t <= 300 && t >= -30)) return;
     const s = this.extreme[i], hot = t > 300;
     if (s && ((s>0) !== hot) && tick+1-Math.abs(s) <= 120) {
-      this.swingDone = true; this.emit('T10');
+      this.swingDone = this.emit('T10',i);
     }
     this.extreme[i] = (hot ? 1 : -1)*(tick+1);
   }
@@ -55,7 +55,8 @@ export class ThermalWitness implements ThermalObserver {
     }
     r.credited += Math.abs(face) / M.heatCapacity[r.m];
     if (r.credited > 120 && w.temp[dst]+w.tempFraction[dst]-r.base > 120) {
-      this.wallDone = true; this.walls.clear(); this.emit('T01');
+      this.wallDone = this.emit('T01',dst);
+      if (this.wallDone) this.walls.clear();
     }
   }
   isolated(i: number) {

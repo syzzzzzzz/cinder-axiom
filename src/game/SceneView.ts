@@ -1,3 +1,5 @@
+import { WorldLettering } from '../ui/WorldLettering';
+import '../ui/world-lettering.css';
 import { presentationZoom, screenShake } from '../ui/MotionPreference';
 import { PresentationOptics } from './PresentationOptics';
 import { bindTerrainDisplay } from './TerrainDisplay';
@@ -106,7 +108,7 @@ export function createSceneView(session: GameSession) {
   lightingUI();
   const structureEffects=new StructureEffects(ui.get<HTMLCanvasElement>('structuralFX').getContext('2d')!);
   const actorCtx = ui.get<HTMLCanvasElement>('actors').getContext('2d')!;
-  const ctx = ui.overlay.getContext('2d')!;
+  const ctx = ui.overlay.getContext('2d')!, lettering = new WorldLettering(actorCtx, session.viewport);
   const effects = new ParticleRenderer(
     ui.get<HTMLCanvasElement>('particles').getContext('2d')!,
     session.sim.particles,
@@ -116,7 +118,6 @@ export function createSceneView(session: GameSession) {
   ui.canvas.dataset.renderer = session.metrics.renderer;
   ui.canvas.setAttribute('aria-label', '炼金谜题画布：放置限量材料');
   ui.get('engine').textContent = session.metrics.renderer + ' / 固定 60 Hz';
-
   const probePanel = new ProbeTelemetryPanel(probes, session, ui.canvas);
   const windBench = new WindTunnelPanel(session, ui.canvas);
   const emOverlay = new ElectromagneticOverlay(session);
@@ -198,7 +199,6 @@ export function createSceneView(session: GameSession) {
     lastZoom = value;
     ui.get('stage').style.setProperty('--death-zoom', String(value));
   }
-
   function invalidateLighting() {
     fieldDirty = true;
   }
@@ -407,8 +407,8 @@ export function createSceneView(session: GameSession) {
       } else session.wizard.draw(actorCtx, session.brush.hover, session.sim.ticks);
       hud.wizardHUD.update();
     }
+    lettering.flush(lastZoom, session.isDungeon() ? session.dungeon.wizard.player : undefined);
   }
-
   return {
     ...lighting,
     windBench,

@@ -8,7 +8,7 @@ import { affixDamage, affixImpact, type WandAffix } from './WandAffixes';
 import { ShotPool, type Shot } from './ShotPool';
 import { WandGlowPool } from './WandGlowPool';
 import { group, targetAt, type Targets } from './SpellContact';
-import { emitDiscovery } from '../progression/DiscoverySignals';
+import { creditInteraction, emitDiscovery } from '../progression/DiscoverySignals';
 import { ArchetypeSpells, type RoleTicket } from './ArchetypeSpells';
 import { WandFrames } from './WandFrames';
 import { reserveInfusion, releaseInfusion, type ReservedInfusion } from './AlchemyAnvil';
@@ -31,6 +31,7 @@ export class Wands extends WandFrames {
   private readonly roles=new ArchetypeSpells();
   lastPrismRays: PrismRay[] = [];
   lastField?: FieldResult;
+  onRigContact?: (x: number, y: number, rig: import('./ModularWeapons').Rig) => void;
   private emission = 0;
   private activeWorld?: SimulationEngine['world'];
   readonly programs=new WandPrograms();
@@ -138,13 +139,16 @@ export class Wands extends WandFrames {
   }
   private contact(sim: SimulationEngine, s: Shot, x: number, y: number, px: number, py: number, t?: Targets) {
     if (!s.rig) return;
+    creditInteraction(sim.world, x, y);
     this.lastField = rigContact(sim, s, x, y, px, py, group(t), s.rig);
+    this.onRigContact?.(x, y, s.rig);
     if (s.rig.COUPLER === 'delay') this.roles.scheduleValve(sim, px, py);
     const c = rigStats(s.rig).rgb;
     this.light(x, y, c >> 16, c >> 8 & 255, c & 255, 9);
   }
   private impact(sim: SimulationEngine, s: Shot, x: number, y: number,
     prevX: number, prevY: number, t?: Targets) {
+    if (!s.rig) creditInteraction(sim.world, x, y);
     this.roles.impact(sim,s.role,prevX,prevY,s.vx,s.vy);
     releaseInfusion(s.infusion, sim, prevX, prevY, s.vx, s.vy);
     const direct = targetAt(t, x, y);

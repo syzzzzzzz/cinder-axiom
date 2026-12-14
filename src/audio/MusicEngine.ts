@@ -169,6 +169,10 @@ export class MusicEngine {
   private tone(kind:Timbre,hz:number,t:number,v:number,d:number,from?:number){
     this.voices++;
     if(!this.synth){this.simpleTone(hz,t,v,d);return;}
+    if (!this.phase && this.layer < 2 && (kind === 'glass' || kind === 'harp' || kind === 'marimba')) {
+      this.synth.veil(kind, hz, t, v, d);
+      return;
+    }
     if(kind==='bass')this.synth.bass(hz,t,v,d,this.director.value,from);
     else if(kind==='lead')this.synth.lead(hz,t,v,d,this.bpm,from);
     else this.synth[kind](hz,t,v,d);
@@ -285,7 +289,6 @@ export class MusicEngine {
       this.melodic(note,s===8||s===12?'glass':'harp',breath,1,0.62);
       if(!s){
         this.tone('pad',sanctumBass[chord],t,0.56,beat*3.65);
-        if(!(bar%2))this.strike('heartbeat',t,0.18);
       }
     }else if(id==='mines'||id==='frozen_crystal'){
       const mine=id==='mines',root=mine?mineRoots[chord]:roots[chord];
@@ -294,9 +297,8 @@ export class MusicEngine {
       if(l===0){
         if(s===4||s===10||(answer&&s===14))this.melodic(motif,'glass',breath,mine?2:1,0.47);
       }else{
-        if(mine)this.drums(chord===3&&l>=2?'fill':l===1?'L1':l===2?'L2':'L3',t,s);
-        else if(l>=2)this.drums('L2',t,s);
-        else if(s===0||s===10)this.strike('Rim',t,0.28);
+        // L1: let the pitched bass imply the pulse. Reserve hats/rims and kick clicks for actual battle.
+        if (l >= 2) this.drums(mine && chord===3 ? 'fill' : mine && l===3 ? 'L3' : 'L2', t, s);
         if(mine)this.melodic(seq.bass[chord][s],'bass',t,1,0.62);
         else if(s===0||s===6||s===10)this.tone('bass',root,t,0.66,beat*0.65);
         if(l===1&&s%4===0)this.melodic(motif,'harp',breath,mine?2:1,0.50);

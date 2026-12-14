@@ -189,7 +189,7 @@ export class Contraptions {
           this.hit.get(c.id)?.add(e);
           const hp=e.hp;
           e.hurt(45 + Math.round(c.vy * 0.25), '环境断链');
-          if(e.hp<hp) emitDiscovery(this.sim.world,'D02');
+          if(e.hp<hp) emitDiscovery(this.sim.world,'D02',c.x,c.y);
           if (e.dead && e.fatalSource === '环境断链') this.chainKills++;
         }
       }
@@ -209,7 +209,7 @@ export class Contraptions {
         if (this.sim.airflow.velocityX(xx,v.y)*v.dirX >= 2) forced = true;
       }
       v.sprayTicks = emitted && forced ? (v.sprayTicks ?? 0)+1 : 0;
-      if (v.sprayTicks === 180) emitDiscovery(this.sim.world,'F10');
+      if (v.sprayTicks === 180) emitDiscovery(this.sim.world,'F10',v.x,v.y);
       const ticks = Math.round(v.remainingSec * 60) - 1;
       v.remainingSec = ticks / 60;
       if (ticks <= 0) v.state = 'DEPLETED';

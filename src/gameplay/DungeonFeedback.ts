@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import type { DungeonLab } from './DungeonLab';
 import { ACID, ACID_GAS, FIRE, LAVA, BURNING } from '../core/materials';
 
@@ -90,14 +91,9 @@ export function drawDungeonFeedback(d: DungeonLab, c: CanvasRenderingContext2D, 
     c.fillRect(x + w - 2, y + 16, 2, h - 32);
     c.globalAlpha = 1;
   }
-  c.font = '8px system-ui';
-  c.textAlign = 'center';
   const draw = (label: string, tone: Sentiment, level: number) => {
-    const half = Math.ceil(c.measureText(label).width / 2) + 5;
-    const px = Math.max(x + half + 3, Math.min(x + w - half - 3, p.x + 3));
     const py = Math.max(y + 47, p.y - 32) - level * 13;
-    c.fillStyle = '#111524ef'; c.fillRect(px - half, py - 9, half * 2, 12);
-    c.fillStyle = colors[tone]; c.fillText(label, px, py);
+    worldLabel(c, label, p.x + 3, py, tone === 'loot' ? 'notice' : 'warning', colors[tone]);
   };
   if (signal) draw(signal.label, signal.tone, 0);
   if (hazard && (!hurt || hurt.tone !== hazard)) draw(words[hazard], hazard, signal ? 1 : 0);

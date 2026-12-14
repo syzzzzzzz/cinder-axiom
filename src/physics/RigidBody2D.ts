@@ -85,7 +85,7 @@ export class RigidBodySystem {
   }
   get count(){return this.bodies.length;}
   constructor(private w:GridWorld,private dirty:DirtyChunkManager){}
-  onCutPoolImpact?:()=>void;
+  onCutPoolImpact?:(x:number,y:number)=>void;
   clear(){
     while(this.bodies.length)this.free.push(this.bodies.pop()!);
     this.links.length=0;this.settled=this.extracted=this.pairContacts=0;
@@ -282,7 +282,7 @@ export class RigidBodySystem {
       if(!b.wetSound){
         b.wetSound=true;
         if(b.origin==='cut' && speed>=HARD_RIGID_STRIKE && pooled>=Math.max(2,samples*.045) &&
-          this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact?.();
+          this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact?.(wx/wet,wy/wet);
         if(speed>=.65)emit?.('splash',wx/wet,wy/wet,Math.min(1,speed*weight/6));
       }
     }else if(wet<=samples*.015&&b.wetSound&&++b.dryTicks>=6)b.wetSound=false;

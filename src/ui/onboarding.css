@@ -1,0 +1,57 @@
+/* DOM-sized lettering is independent of the world texture and current render tier. */
+#onboarding:not([hidden]) {
+  position: absolute;
+  inset: 14px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  white-space: nowrap;
+  pointer-events: none;
+  gap: 9px;
+  font: 500 16px/1.35 system-ui, "PingFang SC", "Microsoft Yahei", sans-serif;
+  color: #f2e8d5;
+  text-shadow: 0 1px 3px #030304;
+  background: rgba(11, 13, 18, .72);
+  border: 1px solid rgba(204, 164, 96, .42);
+  padding-inline: 9px 0;
+  border-radius: 3px 10px 3px 10px;
+}
+#onboarding b { color: #ffda97; font-size: 13px; font-variant-numeric: tabular-nums; }
+#onboarding strong { font: inherit; }
+#onboarding #skip-onboarding {
+  min-height: 28px; padding: 0 8px; font-family: inherit; font-weight: 550;
+  font-size: 13px; line-height: 1.35; color: #e5d7bc; pointer-events: auto;
+  border: 0; border-left: 1px solid #cca4606b;
+  border-radius: 0 10px 3px 0; background: #cca46012; touch-action: manipulation;
+}
+#onboarding-target:not([hidden]) {
+  width: 11px; height: 11px; position: absolute; z-index: 6; pointer-events: none;
+  transform: translate(-50%, -110%) rotate(45deg);
+  border: solid #ffd483; border-width: 0 3px 3px 0;
+  box-shadow: 2px 2px 2px #0e0c0f; filter: drop-shadow(0 0 4px #e79d4f);
+}
+body.touch-enabled #onboarding:not([hidden]) {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+@media (orientation: portrait) {
+  body.touch-enabled #onboarding:not([hidden]) { top: calc(env(safe-area-inset-top, 0px) + 160px); }
+}
+@media (max-width: 359px) {
+  #onboarding:not([hidden]) { gap: 4px; padding-left: 4px; }
+  #onboarding #skip-onboarding { padding-inline: 4px; }
+}
+body[data-guide=reload] #riggingDock button[data-rig=reload],
+body[data-guide=bench] #riggingDock button[data-rig=bench],
+body[data-guide=fit] #rigging-bench button[data-part],
+body[data-guide=test] #rigging-bench [data-rig-action=test],
+body:is([data-guide=left],[data-guide=right]) #touch-controls :is([data-touch-id=stick],[data-touch-id=jump]),
+body:is([data-guide=aim],[data-guide=shoot]) #touch-controls [data-touch-id=cast] {
+  outline: 2px solid #ffd787;
+  outline-offset: 3px;
+  box-shadow: 0 0 12px 2px #ffb74790;
+  color: #fff4c9;
+}

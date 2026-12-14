@@ -315,6 +315,19 @@ export class SynthInstruments {
       }
     }, 0);
   }
+  /** Keep the written melody and timbre family without the pick / hammer transient at low threat. */
+  veil(color: 'glass' | 'harp' | 'marimba', hz: number, t: number, velocity: number, duration: number) {
+    const end = Math.min(1.12, .4 + duration), level = unit(velocity);
+    const overtone = color === 'glass' ? 2.006 : color === 'harp' ? 1.501 : 3.99;
+    this.play(t, end, 6, v => {
+      const filter = v.filter('lowpass', color === 'glass' ? 1670 : 1220);
+      const out = this.routing.glassBus ?? this.bus;
+      v.wire(v.osc('sine', hz), v.env(t, .058, end, level * .23), filter);
+      v.wire(v.osc('sine', hz * overtone), v.env(t, .092, end, level * .054), filter);
+      filter.connect(out);
+      if (this.routing.glassWetBus) v.wire(filter, v.gain(.27), this.routing.glassWetBus);
+    });
+  }
   harp(hz: number, t: number, velocity: number, duration: number) {
     const end = Math.min(0.78, 0.18 + duration), level = unit(velocity);
     this.play(t, end, 5, v => {
