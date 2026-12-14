@@ -161,7 +161,8 @@ try {
     await page.locator(customButton).evaluate(n => n.scrollIntoView({block:'center',behavior:'instant'}));
     await click(customButton);
     const picker = await page.locator('#runKitPicker').evaluate(n=>({
-      cards:[...n.querySelectorAll('[data-starter-kit]')].filter(x=>x.getBoundingClientRect().width>0).length,
+      cards:[...n.querySelectorAll('[data-starter-kit]')].filter(x=>x.getBoundingClientRect().width>0 &&
+        !x.closest('details:not([open]),[hidden]')).length,
       scroll:n.scrollHeight>n.clientHeight+1,
       bottom:n.getBoundingClientRect().bottom,
     }));
