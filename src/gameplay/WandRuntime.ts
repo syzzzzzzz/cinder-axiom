@@ -1,3 +1,4 @@
+import { isRig, readyRig, rigWand } from './ModularWeapons';
 import { BELT_SIZE } from './WandBelt';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { ReservedInfusion } from './AlchemyAnvil';
@@ -45,6 +46,13 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
   check(data.seed<=0xffffffff&&typeof data.rogue==='boolean'&&data.lights.every(Number.isFinite));
   for(const w of data.slots){
     check(Object.hasOwn(spells,w.projectile)&&w.mana>=0&&w.mana<=w.manaMax&&uint(w.cooldown));
+    if (w.rig !== undefined) {
+      check(isRig(w.rig) && !w.program && !w.affix && !w.infusion && w.projectile === rigWand(w.rig).projectile);
+      check(w.modifier === 'NONE' && w.amplifier === 'BALANCED');
+      check(typeof w.heat === 'number' && w.heat >= 0 && w.heat <= 100 && typeof w.overheated === 'boolean');
+      check(w.aliquot !== undefined && uint(w.aliquot) && w.aliquot <= 24);
+      Object.freeze(w.rig);
+    }
     if(w.program){check(previewProgram(w.program).ok);Object.freeze(w.program);}
   }
   check(data.carry.every(n=>Number.isFinite(n)&&Math.abs(n)<=1));
@@ -56,12 +64,19 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
   const sprays=data.sprays.map(list=>new Set(list.map(bind)));
   const restored=data.moving.map(({pierced,spray,infusion,role,...shot})=>{
     check(Object.hasOwn(spells,shot.p)&&[shot.x,shot.y,shot.vx,shot.vy,shot.dist].every(Number.isFinite));
+    if (shot.rig !== undefined) {
+      check(isRig(shot.rig) && readyRig(shot.rig) && shot.p === 'SPARK_BOLT');
+      check(shot.aliquot === undefined || uint(shot.aliquot) && shot.aliquot <= 24);
+      check(shot.venting === undefined || typeof shot.venting === 'boolean');
+      Object.freeze(shot.rig);
+    }
     return {...shot,pierced:new Set(pierced.map(bind)),sprayHits:ref(sprays,spray),
       infusion:ref(data.infusions,infusion),role:ref(data.roles,role)};
   });
   const programs=new WandPrograms();
   programs.importState(data.programs);
-  check(data.fuses.every(f=>sim&&uint(f.left)&&f.left<=30&&[f.x,f.y].every(Number.isFinite)));
+  check(data.fuses.length <= 512 && data.fuses.every(f => sim && uint(f.left) && f.left <= 30 &&
+    [f.x, f.y].every(Number.isFinite) && (f.rig === undefined || typeof f.rig === 'boolean')));
   v.programs.importState(data.programs);
   v.programs.lastField=data.lastField;
   v.roles.importFuses(data.fuses,sim);

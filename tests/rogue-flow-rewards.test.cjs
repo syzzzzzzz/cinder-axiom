@@ -4,6 +4,7 @@ const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
 const { WizardLab } = require('../.test-build/gameplay/WizardLab');
 const { DungeonLab } = require('../.test-build/gameplay/DungeonLab');
 const { takeAscension, stepAscension, ESSENCE_CAP } = require('../.test-build/gameplay/Ascension');
+const { PORTABLE_WELDER } = require('../.test-build/gameplay/PartsInventory');
 const { powers } = require('../.test-build/gameplay/AscensionPowers');
 const { storeDungeonFrame, restoreDungeonFrame } = require('../.test-build/game/DungeonCheckpoint');
 const { LoreDirector } = require('../.test-build/lore/LoreDirector');
@@ -15,7 +16,8 @@ function fixture() {
   // Keep the save test small; production 1600×960 generation and controls are covered in verify-rogue-flow.
   d.start('ESSENCE');
   d.run.start('ESSENCE', { large: true });
-  d.run.chooseKit(wizard.wands, 'oil');
+  wizard.wands.startAbyssKit(); // Preserve explicit legacy-save coverage.
+  d.run.ascension.owned.length = 0;
   d.bindCombatNotifications();
   const p = wizard.player;
   d.gear.items.length = 0;
@@ -99,15 +101,16 @@ test('Elite-only kills pay even at incidental item budget; fill slot 4 then repl
 
 test('Seeded drafts carry overflow and never repeat unlocked powers, even in the abyss', () => {
   const d = fixture(), a = d.run.ascension;
-  a.charge = powers.length * 5 + 8;
-  for (let i = 0; i <= powers.length; i++) {
+  const available = powers.filter(p => p.id !== PORTABLE_WELDER);
+  a.charge = available.length * 5 + 8;
+  for (let i = 0; i <= available.length; i++) {
     for (let j = 0; j < 25; j++) stepAscension(d);
     assert.equal(new Set(a.offers).size, 3);
     assert.ok(a.offers.every(q => !a.owned.includes(q)));
     assert.ok(takeAscension(d, 0));
   }
   assert.equal(a.charge, 3);
-  assert.deepEqual(new Set(a.owned), new Set(powers.map(q => q.id)));
+  assert.deepEqual(new Set(a.owned), new Set(available.map(q => q.id)));
   d.start('FRESH');
   assert.equal(d.run.ascension.charge, 0);
   assert.deepEqual(d.wizard.wands.ascensions, []);

@@ -1,3 +1,4 @@
+import { rigStats } from "./ModularWeapons";
 import { affixMana } from './WandAffixes';
 import { castDelayTicks, spells, type WandSlot } from './WandCatalog';
 import { previewProgram, type ProgramCard } from './WandProgram';
@@ -5,6 +6,7 @@ import { isBolt } from './AscensionPowers';
 
 const costs = new WeakMap<readonly ProgramCard[], number>();
 function basePrice(w: WandSlot) {
+  if (w.rig) return rigStats(w.rig).energy;
   const mana = spells[w.projectile][0] * (w.modifier === 'TRIPLE_CAST' ? 3 : 1);
   const extra = w.modifier === 'TRIGGER_LIGHTNING' ? 4 : w.modifier === 'FLAME_TRAIL' ? 3 : 0;
   return (mana + extra) * (w.amplifier === 'FOCUS' ? 2 : 1) + affixMana(w.affix);

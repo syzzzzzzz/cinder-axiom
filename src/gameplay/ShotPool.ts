@@ -4,6 +4,9 @@ import type { Amp } from './WandChains';
 import type { SpellTarget, Projectile, Modifier } from './WandCatalog';
 import { noteProjectileAllocations } from './ProjectileAllocations';
 export interface Shot {
+  rig?: import('./ModularWeapons').Rig;
+  aliquot?: number;
+  venting?: boolean;
   affix?: import('./WandAffixes').WandAffix;
   infusion?: ReservedInfusion;
   role?:RoleTicket;
@@ -35,6 +38,7 @@ export class ShotPool {
   }
   release(shot: Shot) {
     shot.pierced.clear();
+    shot.rig = undefined; shot.aliquot = 0; shot.venting = false;
     shot.infusion = undefined; shot.role = undefined; shot.sprayHits = undefined;
     this.free.push(shot);
   }

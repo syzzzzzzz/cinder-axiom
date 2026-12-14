@@ -66,7 +66,7 @@ export function stepDungeonDevices(lab: DungeonLab) {
   if (!tower || !gate || gate.open || Math.abs(p.x - gate.x) > 220 || Math.abs(p.y - gate.y) > 170) return;
   if (!gate.step(lab.sim)) return;
   tower.chests.push({ ...gate.reward });
-  lab.gear.treasure(gate.reward.x, gate.reward.y);
+  lab.gear.treasure(gate.reward.x, gate.reward.y, gate.kind);
   lab.onAudioCue?.('chest', gate.target.x, gate.target.y);
 }
 

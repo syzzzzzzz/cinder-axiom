@@ -138,6 +138,7 @@ export class WizardLab {
       this.aimY,
       !this.paint && !p.dead && !p.stains.stunTicks && fire,
       combat ?? (this.target.hp > 0 ? this.target : undefined),
+      this.casting,
     );
     if (!combat) p.recoverFromTerrain(sim);
     playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts);

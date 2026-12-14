@@ -1,3 +1,4 @@
+import { nearbyStation } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
 import { BOTTLES, ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
@@ -8,7 +9,7 @@ export function nearInteraction(s: GameSession) {
   if (!s.isDungeon() || s.pendingStarter) return false;
   const d = s.dungeon;
   return interaction(d.run.state === 'playing', s.lore.plaqueAvailable(),
-    d.overExit, d.chestNearby, !!d.nearContract, !!d.gear.nearby || VaultScene.nearby(d));
+    d.overExit, d.chestNearby, !!d.nearContract, !!d.gear.nearby || !!nearbyStation(d) || VaultScene.nearby(d));
 }
 export function guidedAngle(s: GameSession, assist: boolean) {
   const p = s.wizard.player, x = p.x + p.width / 2, y = p.y + p.height / 2;

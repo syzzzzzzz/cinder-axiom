@@ -1,3 +1,4 @@
+import { PORTABLE_WELDER } from './PartsInventory';
 import { recipeHash } from './AlchemyAnvil';
 import { onKill, powers } from './AscensionPowers';
 import type { DungeonLab } from './DungeonLab';
@@ -26,7 +27,10 @@ export const ascensionCard = (id: string) => powers.find(p => p.id === id) ?? re
 
 function draft(d: DungeonLab) {
   const a = d.run.ascension;
-  const pool = powers.map(p => p.id).filter(id => !a.owned.includes(id));
+  const portable = !!d.wizard.wands.slots[0]?.rig && a.level >= 1 &&
+    recipeHash(d.run.seed + ':welder:' + a.level) % 20 === 0;
+  const pool = powers.map(p => p.id).filter(id => !a.owned.includes(id) && id !== PORTABLE_WELDER);
+  if (portable && !a.owned.includes(PORTABLE_WELDER)) a.offers.push(PORTABLE_WELDER);
   // First ascension always offers an immediately visible demonstration of the system.
   if (!a.level) a.offers.push(...pool.splice(pool.indexOf('double'), 1));
   while (pool.length && a.offers.length < 3) {

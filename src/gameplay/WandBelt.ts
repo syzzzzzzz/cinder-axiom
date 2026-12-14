@@ -1,3 +1,4 @@
+import { rigStats } from "./ModularWeapons";
 import type { Wands } from './Wands';
 import type { Projectile, WandSlot } from './WandCatalog';
 
@@ -19,6 +20,7 @@ const labels: Record<Projectile, string> = {
   PRISM_BEAM: '棱光 · 折射分束',
 };
 export function wandLabel(w: WandSlot) {
+  if (w.rig) return rigStats(w.rig).name;
   if (w.program) return w.program[0] === 'ON_TIMER' ? '符阵 · 定时触发' : '符阵 · 命中触发';
   if (w.projectile === 'SPARK_BOLT') {
     if (w.modifier === 'TRIGGER_LIGHTNING') return '电矢 · 命中放电';
@@ -28,6 +30,7 @@ export function wandLabel(w: WandSlot) {
   return labels[w.projectile];
 }
 export function wandColor(w: WandSlot) {
+  if (w.rig) return rigStats(w.rig).color;
   if (w.program) return '#e5b1ff';
   switch (w.projectile) {
     case 'MINING_LASER': case 'CRYO_JET': case 'WATER_FLASK': return '#75edff';

@@ -1,3 +1,9 @@
+import { canBuild, changeAtBench, nearbyStation, restoreRigRecipe,
+  saveMountedRig, toolbox } from '../gameplay/DungeonRigging';
+import { ownedParts } from '../gameplay/PartsInventory';
+import { START_KNOWN, partClue, readPartsArchive } from '../gameplay/PartsCodex';
+import { RiggingBench } from '../ui/RiggingBench';
+import { RiggingDock } from '../ui/RiggingDock';
 import type { GameSession } from './GameSession';
 import type { GameAudio } from './GameAudio';
 import type { RuntimeActions } from './RuntimeActions';
@@ -50,6 +56,39 @@ export function createGameHud(
       if (session.paused) actions.toggle();
     },
   );
+  const lab = () => session.dungeon;
+  let resumeBench = false;
+  const riggingBench = new RiggingBench({
+    canBuild: () => session.isDungeon() && canBuild(lab()),
+    equipped: frame => lab().wizard.wands.slots[frame]?.rig ?? {},
+    parts: () => ownedParts(toolbox(lab())),
+    change: (frame, slot, part) => changeAtBench(lab(), frame, slot, part),
+    known: id => START_KNOWN.includes(id) || readPartsArchive().known.includes(id),
+    clue: partClue,
+    recipes: () => readPartsArchive().recipes,
+    save: (frame, name) => saveMountedRig(lab(), frame, name),
+    apply: (frame, name) => restoreRigRecipe(lab(), frame, name),
+    aliquot: frame => lab().wizard.wands.slots[frame]?.aliquot ?? 0,
+    onClose: () => {
+      actions.stopInput();
+      wizardHUD.sync();
+      if (resumeBench && session.isDungeon() && session.paused && lab().run.state === 'playing') actions.toggle();
+      resumeBench = false;
+      session.overlayDirty = true;
+    },
+  });
+  function openRigging() {
+    if (!session.isDungeon() || session.pendingStarter || session.pausedByMenu || !canBuild(lab())) return false;
+    if (riggingBench.visible) return true;
+    actions.stopInput();
+    const workshop = nearbyStation(lab())?.name === '安全炼金工坊';
+    if (workshop) lab().run.workshopVisited = true;
+    resumeBench = !session.paused;
+    if (resumeBench) actions.toggle();
+    riggingBench.open(session.wizard.wands.selected);
+    return true;
+  }
+  const rigging = new RiggingDock(ui.get('stage'), lab, openRigging, actions.stopInput);
   const dungeonHUD = new DungeonHUD(
     session.dungeon,
     () => wizardHUD.sync(),
@@ -73,6 +112,7 @@ export function createGameHud(
       if (session.paused) actions.toggle();
     },
     telemetry.pick,
+    rigging, openRigging,
   );
   wizardHUD.visible(false);
   wizardHUD.setRun(null);
@@ -110,6 +150,6 @@ export function createGameHud(
     freshRun: () => actions.startRoguelike(randomSeed(), session.runOptions),
   });
 
-  return { hub, dungeonHUD, wizardHUD, puzzleHUD, preset, hint, labRun, extra };
+  return { hub, dungeonHUD, rigging, riggingBench, openRigging, wizardHUD, puzzleHUD, preset, hint, labRun, extra };
 }
 export type GameHud = ReturnType<typeof createGameHud>;

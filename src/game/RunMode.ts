@@ -1,3 +1,4 @@
+import { nearbyStation } from '../gameplay/DungeonRigging';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -105,7 +106,10 @@ export function createRunMode(
   }
   function enterPortal() {
     const before=session.dungeon.run.floor;
-    if (session.pendingStarter || !session.isDungeon() || !session.dungeon.enter()) return;
+    if (session.pendingStarter || !session.isDungeon()) return;
+    const d = session.dungeon;
+    if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && nearbyStation(d) && hud.openRigging()) return;
+    if (!d.enter()) return;
     if(before===4 && session.dungeon.run.floor===5)session.lore.ending('abyss');
     if(session.dungeon.run.state==='victory')session.lore.ending('core');
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');

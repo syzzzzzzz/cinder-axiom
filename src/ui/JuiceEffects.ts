@@ -7,8 +7,9 @@ export type Notice =
   | 'CORRODED!'
   | '炼金补给 +生命 / 法力'
   | import('../gameplay/PhysicalCriticals').Critical
-  | 'NO MANA';
-const inks: Record<Notice, string> = {
+  | 'NO MANA'
+  | `已收容【${string}】 · ${string}`;
+const inks: Partial<Record<Notice, string>> = {
   'BREACH KILL! +3x GOLD': '#ffcf31',
   'ENV KILL! +2x GOLD': '#ffe18c',
   'WET CRIT!': '#55cfff',
@@ -118,7 +119,7 @@ export class JuiceEffects {
       c.fillStyle = '#211426';
       c.fillText(n.text, x - 1, y);
       c.fillText(n.text, x + 1, y + 1);
-      c.fillStyle = inks[n.text];
+      c.fillStyle = inks[n.text] ?? '#8ae8cd';
       c.fillText(n.text, x, y);
     }
     c.restore();

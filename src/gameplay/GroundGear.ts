@@ -1,3 +1,8 @@
+import { PARTS, type PartId } from './ModularWeapons';
+import { isModular, obtainPart, toolbox } from './DungeonRigging';
+import { ownedParts } from './PartsInventory';
+import { choosePart, readPartsArchive } from './PartsCodex';
+import type { VaultKind } from './PhysicalVault';
 import { equipLoot } from './WandBelt';
 import { AFFIX_NAMES, gearAffix } from './WandAffixes';
 import type { DungeonLab } from './DungeonLab';
@@ -8,7 +13,8 @@ import { BOTTLES, recipeHash, type Element } from './AlchemyAnvil';
 
 export interface GroundGear {
   beacon?: boolean;
-  kind: 'scroll' | 'wand' | 'bottle';
+  kind: 'scroll' | 'wand' | 'bottle' | 'part';
+  part?: PartId;
   spell?: Projectile;
   wand?: WandSlot;
   bottle?: Element;
@@ -25,6 +31,7 @@ export class GroundGearPool {
   private get w() { return this.lab.sim.world; }
   private get spells() { return ELEMENT_IDS; }
   private item(type: number, h: number, x: number, y: number, price = 0): GroundGear {
+    if (type === 2 && isModular(this.lab)) return this.part(h, x, y, price);
     const spell = this.spells[h % this.spells.length];
     if (type === 0) return { kind: 'scroll', spell, x, y, price };
     if (type === 1) return { kind: 'bottle', bottle: BOTTLES[h % BOTTLES.length], x, y, price };
@@ -83,14 +90,25 @@ export class GroundGearPool {
       }
     }
   }
+  private part(hash: number, x: number, y: number, price = 0, special?: VaultKind | 'elite', first = false)
+    : GroundGear {
+    const owned = ownedParts(toolbox(this.lab));
+    const part = choosePart(hash, readPartsArchive().known, special, first, owned);
+    return { kind: 'part', part, x, y, price, beacon: true };
+  }
   cursedWand(x: number, y: number) {
     const item = this.item(2, this.seed + 17, x, y - 4);
+    if (item.part) { this.items.push(item); return; }
     if (!item.wand) return;
     item.wand.name = '诅咒遗物 · 封契枝';
     item.wand.origin = 'CURSED_WAND';
     this.items.push(item);
   }
-  treasure(x: number, y: number) {
+  treasure(x: number, y: number, vault?: VaultKind) {
+    if (isModular(this.lab)) {
+      this.items.push(this.part(this.seed + 11, x, y - 4, 0, vault));
+      return;
+    }
     const q = this.item(2, this.seed + 11, x, y - 4);
     if (q.wand) {
       q.wand.name = '秘藏 · 星刻法杖';
@@ -104,6 +122,11 @@ export class GroundGearPool {
     if (camp || elite) {
       // The camp's grounded rally point remains reachable even if its last flier died in a shaft.
       const first = camp && ++this.camps === 1 && this.lab.run.floor === 1;
+      if (isModular(this.lab)) {
+        this.items.push(this.part(h, Math.round(camp?.x ?? x), Math.round(camp?.y ?? y) - 3,
+          0, elite ? 'elite' : undefined, !!first));
+        return;
+      }
       const item = first ? wand('电矢 · 命中放电', 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 6, 17, 160, 48, 1, 6)
         : h % 3 === 0 ? wand('三连火球', 'TRIPLE_CAST', 'FIREBALL', 11, 23, 185, 44, 4, 4)
         : h % 3 === 1 ? wand('冻流', 'NONE', 'CRYO_JET', 6, 18, 142, 42, 1, 6)
@@ -168,7 +191,9 @@ export class GroundGearPool {
   private acquire(q: GroundGear) {
     const { run, wizard } = this.lab;
     if (q.price > run.gold) return false;
-    if (q.bottle) run.anvil.bottles[q.bottle]++;
+    if (q.part) {
+      if (!obtainPart(this.lab, q.part, q.x, q.y)) return false;
+    } else if (q.bottle) run.anvil.bottles[q.bottle]++;
     else if (q.kind === 'wand' && q.wand) {
       equipLoot(wizard.wands, q.wand);
       if (!run.modifiers.includes(q.wand.modifier)) run.modifiers.push(q.wand.modifier);
@@ -182,6 +207,10 @@ export class GroundGearPool {
   }
   draw(c: CanvasRenderingContext2D) {
     for (const q of this.items) {
+      if (q.part) {
+        drawPartBeacon(c, q.part, q.x, q.y, this.lab.sim.ticks);
+        continue;
+      }
       if (q.beacon && q.wand) drawBeacon(c, q.wand, q.x, q.y, this.lab.sim.ticks);
       c.fillStyle = q.kind === 'wand' ? '#f2bc69' : q.kind === 'bottle' ? '#78ddd2' : '#c596ed';
       if (q.kind === 'bottle') { c.fillRect(q.x - 1, q.y - 4, 2, 2); c.fillRect(q.x - 2, q.y - 2, 5, 4); }
@@ -192,8 +221,25 @@ export class GroundGearPool {
 }
 
 function drawBeacon(c: CanvasRenderingContext2D, item: WandSlot, x: number, y: number, tick: number) {
+  const tint = item.rarity === 'rare' ? '#ffcb49' : item.rarity === 'uncommon' ? '#67c2ff' : '#f5f8ff';
+  drawLootLight(c, tint, x, y, tick);
+}
+
+export const partTint = { CHASSIS: '#ffb35e', PAYLOAD: '#78e7dd', FIELD_MOD: '#c1a4ff', COUPLER: '#ffdb7d' };
+function drawPartBeacon(c: CanvasRenderingContext2D, id: PartId, x: number, y: number, tick: number) {
+  const slot = PARTS[id].slot;
+  drawLootLight(c, partTint[slot], x, y, tick);
   c.save();
-  c.fillStyle = item.rarity === 'rare' ? '#ffcb49' : item.rarity === 'uncommon' ? '#67c2ff' : '#f5f8ff';
+  c.fillStyle = partTint[slot];
+  if (slot === 'CHASSIS') { c.fillRect(x-4, y-3, 8, 4); c.fillStyle = '#252235'; c.fillRect(x+1, y-2, 2, 2); }
+  if (slot === 'PAYLOAD') { c.fillRect(x-2, y-4, 5, 5); c.fillRect(x-1, y-6, 3, 2); }
+  if (slot === 'FIELD_MOD') for (let i = -3; i <= 3; i += 3) c.fillRect(x+i, y-4, 2, 5);
+  if (slot === 'COUPLER') { c.fillRect(x-4, y-3, 8, 2); c.fillRect(x-1, y-5, 2, 6); }
+  c.restore();
+}
+function drawLootLight(c: CanvasRenderingContext2D, color: string, x: number, y: number, tick: number) {
+  c.save();
+  c.fillStyle = color;
   for (let i = 0; i < 8; i++) {
     c.globalAlpha = .14 - .015 * i;
     c.fillRect(x - 5, y - 6 * i - 6, 11, 6);

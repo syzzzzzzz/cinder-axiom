@@ -50,6 +50,7 @@ export function createGameAudio(session: GameSession) {
   };
   session.dungeon.onAudioCue = (cue,x,y) => {
     if (cue === 'essence') sound.essence(session.dungeon.run.ascension.charge);
+    else if (cue === 'reloadRig') sound.sensoryVoice('rigClick', x ?? 0, y ?? 0, .75);
     else if (cue === 'dash') {
       audioFrame.dashCount = (audioFrame.dashCount ?? 0) + 1;
       audioFrame.dashX = x; audioFrame.dashY = y;

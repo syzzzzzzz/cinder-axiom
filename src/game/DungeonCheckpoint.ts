@@ -1,3 +1,5 @@
+import { isModular, toolbox } from '../gameplay/DungeonRigging';
+import { mayAssemble, validateToolbox } from '../gameplay/PartsInventory';
 import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
 import { deathJournal } from '../gameplay/EnemyDeaths';
 import { reinforceDungeon } from '../gameplay/DungeonFoundations';
@@ -121,6 +123,11 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   if (d.boss instanceof BossCrucible) d.boss.bindTargets();
   bindDungeonBoss(d);
   wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);
+  if (isModular(d)) {
+    const box = toolbox(d), rigs = wands.slots.map(q => q.rig!);
+    insist(rigs.length === 2 && rigs.every(Boolean) && validateToolbox(box) &&
+      mayAssemble(box, rigs, 0, rigs[0]), 'invalid hardware inventory');
+  }
   d.effects = d.tower && host.mutators ?
     applyMutators(sim, d.tower, isPhysicalBossHall(d.tower.title) ? [] : d.run.mutatorIds,
       d.run.seed + ':' + d.run.floor, host.mutators) : null;

@@ -42,7 +42,8 @@ try {
       await advance(250);
       const wall = await page.evaluate(() => {
         const { sim, wizard, dungeon } = window.__MININOITA__, w = sim.world;
-        if (wizard.wands.slots[1].projectile !== 'MINING_LASER') throw Error('missing [2] starter laser');
+        const rig = wizard.wands.slots[0].rig;
+        if (!rig || !wizard.wands.setRig(1, { ...rig, CHASSIS: 'drill' })) throw Error('drill fixture failed');
         const x = dungeon.layout.spawn.x + 18, y = dungeon.layout.spawn.y;
         for (let j = y - 3; j < y + 12; j++) for (let i = x; i < x + 8; i++) {
           if (w.mat[j * w.width + i] !== 0 || w.isBedrock(i, j)) throw Error('blocked approach');
@@ -125,11 +126,17 @@ try {
       const after = await snapshot();
       assert.ok(!after.held && after.casts === 1);
       // Reconfiguring the same slot must also refresh its badge, without a selection round trip.
-      await page.evaluate(() => window.__MININOITA__.wizard.wands.configure(1, 'POWDER_PACK', 'SPARK_BOLT'));
+      await page.evaluate(() => {
+        const wands = window.__MININOITA__.wizard.wands;
+        wands.setRig(1, { ...wands.slots[1].rig, CHASSIS: 'jet', PAYLOAD: 'acid' });
+      });
       await advance(35);
-      assert.equal(await page.locator(slot).getAttribute('data-hazard'), 'blast');
+      assert.equal(await page.locator(slot).getAttribute('data-hazard'), 'breach');
       assert.match(await page.locator(slot).evaluate(el => getComputedStyle(el, '::before').content), /!/);
-      await page.evaluate(() => window.__MININOITA__.wizard.wands.configure(1, 'NONE', 'SPARK_BOLT'));
+      await page.evaluate(() => {
+        const wands = window.__MININOITA__.wizard.wands;
+        wands.setRig(1, { ...wands.slots[1].rig, PAYLOAD: 'empty' });
+      });
       await advance(35);
       assert.equal(await page.locator(slot).getAttribute('data-hazard'), '');
       assert.deepEqual(errors, []);

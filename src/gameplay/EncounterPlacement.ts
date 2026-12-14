@@ -62,6 +62,21 @@ function guard(p: Point, kind: EnemyKind, encounter: number): EnemySpawn {
   return { x: p.x - (width >> 1), y: p.y - height, kind, encounter };
 }
 
+/** Select from verified route poses without flattening or reserving new terrain. */
+export function placeDeepWorkshop(w: GridWorld, tower: TowerLayout, path: readonly Point[]) {
+  if (tower.depth <= 1 || !path.length) return;
+  const mid = Math.floor(path.length * .52);
+  const blocked = [...tower.enemies, ...tower.entities ?? [], ...tower.chests, tower.exit];
+  for (let offset = 0; offset <= Math.ceil(path.length * .22); offset++) {
+    for (const k of [mid - offset, mid + offset]) {
+      const p = path[k];
+      if (!p || !safe(w, p) || blocked.some(q => dist(p, q) < 40)) continue;
+      tower.riggingStation = { x: p.x, y: p.y - 6 };
+      return;
+    }
+  }
+}
+
 function flank(w: GridWorld, a: Point, b: Point) {
   if (Math.abs(a.y - b.y) > 3 || Math.abs(a.x - b.x) > 48) return false;
   for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++)
@@ -128,6 +143,9 @@ export function stageEncounters(w: GridWorld, tower: TowerLayout, poses: readonl
   }
   if (sites.length < 3) return false;
   tower.encounters = sites.map(s => ({ x: s.x, y: s.y - 6 }));
+  const pathPoint = path.filter(q => dist(q, p) >= 150 && dist(q, p) <= 360 && safe(w, q) &&
+    sites.every(site => dist(site, q) >= 44)).sort((a, b) => dist(a, p) - dist(b, p))[0];
+  if (pathPoint) tower.riggingStation = { x: pathPoint.x, y: pathPoint.y - 6 };
   const entities = tower.entities ??= [];
   // Far sentries enter the simulation first, leaving the starter pairing in the established order.
   for (let n = sites.length - 1; n >= 0; n--) {

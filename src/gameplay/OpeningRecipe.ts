@@ -25,7 +25,7 @@ export function issueStartingKit(run: RoguelikeRun, wands: Wands, bottle: Elemen
   run.openingRecipe = { bottle, mods: [...run.modifiers],
     shots: [...run.projectiles], amps: [...run.amplifiers] };
   bottles[bottle]++;
-  if (run.large) wands.startAbyssKit();
+  if (run.large) wands.startRigKit();
   else { wands.reset(); wands.rogue = true; wands.slots = recipes; }
   wands.ascensions = run.ascension.owned;
   for (const slot of recipes) {

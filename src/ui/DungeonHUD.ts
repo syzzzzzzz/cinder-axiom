@@ -1,3 +1,6 @@
+import { isModular, nearbyStation } from '../gameplay/DungeonRigging';
+import type { RiggingDock } from './RiggingDock';
+import { control } from './WandInspector';
 import { AscensionHUD } from './AscensionHUD';
 import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
@@ -67,6 +70,7 @@ export class DungeonHUD {
   private readonly tools = node('details');
   private readonly loading = node('dialog');
   private readonly footer = node('span');
+  private shrineRig?: HTMLButtonElement;
   bind(lab: DungeonLab) { this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
   constructor(
     private lab: DungeonLab,
@@ -80,6 +84,9 @@ export class DungeonHUD {
     stopInput: () => void,
     resume: () => void,
     private readonly pickedReward: (id: string) => void = () => {},
+    private readonly rigging?: RiggingDock,
+    openRigging: () => void = () => {},
+
   ) {
     this.gradient.id = 'depthGradientHUD';
     this.floor.after(this.gradient);
@@ -95,6 +102,10 @@ export class DungeonHUD {
     this.tools.append(node('summary', '可选 · 商人 / 铁砧 / 法杖换装'), this.forge.box, this.equip);
     this.footer.setAttribute('role', 'status');
     this.reroll.before(this.footer);
+    this.shrineRig = control('圣山工坊 · 改装 / 图鉴 / 配方', openRigging);
+    this.shrineRig.id = 'shrineRigging';
+    this.tools.before(this.shrineRig);
+    this.shrineRig.hidden = true;
     this.loading.id = 'shrineLoading';
     this.loading.setAttribute('aria-label', '正在下潜');
     this.loading.oncancel = event => event.preventDefault();
@@ -190,6 +201,7 @@ export class DungeonHUD {
   }
   visible(active: boolean) {
     this.current = active;
+    if (!active) this.rigging?.update(false);
     this.bar.hidden = !active;
     this.mapDock.hidden = !active;
     get('abyssOptions').hidden = !active || this.mode.value !== 'abyss';
@@ -218,6 +230,7 @@ export class DungeonHUD {
   update() {
     if (!this.current) return;
     this.wayfinder.update(this.lab);
+    this.rigging?.update(true);
     this.sandboxBadge.hidden = !this.lab.run.isSandboxed;
     const hall = this.hall ??= this.bar.querySelector<HTMLButtonElement>('#reselectArchetype') ?? undefined;
     if (hall) hall.hidden = !canReselectStarter(this.lab);
@@ -260,8 +273,9 @@ export class DungeonHUD {
     const contract = this.lab.contract;
     const local = this.lab.nearContract;
     const tracking = contract?.state === 'active' || contract?.state === 'ready';
-    const vault = VaultScene.nearby(this.lab);
-    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 && !local && !tracking && !vault;
+    const vault = VaultScene.nearby(this.lab), station = nearbyStation(this.lab);
+    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 &&
+      !local && !tracking && !vault && !station;
     say(
       this.portal,
       bossPortal === 'victory' ? '左门 · 携炼金核心凯旋 [E / ↓]' :
@@ -273,7 +287,7 @@ export class DungeonHUD {
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
           : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓'
-          : vault ? '密库 · E 布置样品' : contract?.prompt ?? '',
+          : vault ? '密库 · 布置样品' : station ? station.name + ' · 交互' : contract?.prompt ?? '',
     );
     if (nearby?.beacon || key === 'ascend') this.portal.hidden = true;
     if (this.lastState !== key) {
@@ -283,9 +297,9 @@ export class DungeonHUD {
   }
   private updateActions() {
     const r = this.lab.run;
-    const selected = r.choices[r.selected];
+    const selected = r.choices[r.selected], modular = isModular(this.lab);
     this.reroll.disabled = !!selected || r.gold < r.rerollCost;
-    this.reroll.hidden = !!selected;
+    this.reroll.hidden = !!selected || modular;
     say(this.reroll, '刷新 · ' + r.rerollCost + ' 金');
     say(this.footer, selected ? '✓ 已领取 · ' + selected.title : '免费奖励 · 三选一');
     say(this.onward, selected ? '进入第 ' + (r.floor + 1) + ' 层 →' : '↑ 选一份奖励');
@@ -302,13 +316,16 @@ export class DungeonHUD {
       this.overlay.scrollTop = 0;
     }
     this.tools.hidden = this.footer.hidden = !rest;
-    this.forge.show(rest);
-    this.putConsole(rest);
+    const modular = isModular(this.lab);
+    if (this.shrineRig) this.shrineRig.hidden = !rest || !modular;
+    this.forge.show(rest && !modular);
+    if (modular) this.tools.hidden = true;
+    this.putConsole(rest && !modular);
     this.overlay.hidden = closed;
     this.reroll.hidden = this.onward.hidden = !rest;
     this.finish.hidden = this.abyss.hidden = !choice;
     this.replay.hidden = rest || closed || choice;
-    this.equip.hidden = !rest;
+    this.equip.hidden = !rest || modular;
     this.end.hidden = rest || closed || choice;
     this.grid.replaceChildren();
     this.end.replaceChildren();
@@ -336,7 +353,8 @@ export class DungeonHUD {
         b.type = 'button';
         b.disabled = r.selected >= 0;
         b.setAttribute('aria-pressed', String(r.selected === i));
-        const benefit = choice.kind === 'spell' ? '解锁 · 可换装' : choice.kind === 'perk' ? '被动 · 自动生效' : '强化当前杖';
+        const benefit = choice.kind === 'part' ? '收入零件箱' : choice.kind === 'spell' ? '解锁 · 可换装' :
+          choice.kind === 'perk' ? '被动 · 自动生效' : '强化当前杖';
         b.append(node('small', r.selected === i ? '✓ 已领取' : benefit), choice.title);
         const details = document.createElement('span');
         details.textContent = choice.description;

@@ -1,4 +1,5 @@
 import type { WandSlot } from '../gameplay/WandCatalog';
+import { readyRig } from '../gameplay/ModularWeapons';
 import { wandHazard } from '../gameplay/WandSafety';
 import { wandColor, wandLabel } from '../gameplay/WandBelt';
 
@@ -18,7 +19,7 @@ export function updateWandWarning(button: HTMLButtonElement, slot: WandSlot | un
   button.dataset.hazard = hazard;
   button.dataset.wandName = name;
   button.dataset.label = label;
-  button.disabled = !slot;
+  button.disabled = !slot || !!slot.rig && !readyRig(slot.rig);
   button.style.setProperty('--wand-ink', slot ? wandColor(slot) : '#9eabc0');
   const prefix = (index + 1) + ' ';
   const full = prefix + label;
