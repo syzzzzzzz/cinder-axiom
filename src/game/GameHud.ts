@@ -3,6 +3,7 @@ import { canBuild, changeAtBench, nearbyStation, restoreRigRecipe,
 import { ownedParts } from '../gameplay/PartsInventory';
 import { START_KNOWN, partClue, readPartsArchive } from '../gameplay/PartsCodex';
 import { RiggingBench } from '../ui/RiggingBench';
+import { Onboarding } from '../ui/Onboarding';
 import { RiggingDock } from '../ui/RiggingDock';
 import type { GameSession } from './GameSession';
 import type { GameAudio } from './GameAudio';
@@ -57,12 +58,19 @@ export function createGameHud(
     },
   );
   const lab = () => session.dungeon;
+  const onboarding = new Onboarding(session, actions, ui.get('stage'));
   let resumeBench = false;
   const riggingBench = new RiggingBench({
     canBuild: () => session.isDungeon() && canBuild(lab()),
     equipped: frame => lab().wizard.wands.slots[frame]?.rig ?? {},
     parts: () => ownedParts(toolbox(lab())),
-    change: (frame, slot, part) => changeAtBench(lab(), frame, slot, part),
+    change: (frame, slot, part) => {
+      const before = lab().wizard.wands.slots[frame]?.rig;
+      if (!changeAtBench(lab(), frame, slot, part)) return false;
+      if (before) onboarding.fit(frame, before, lab().wizard.wands.slots[frame].rig!);
+      return true;
+    },
+    onTrial: (frame, rig) => onboarding.trial(frame, rig),
     known: id => START_KNOWN.includes(id) || readPartsArchive().known.includes(id),
     clue: partClue,
     recipes: () => readPartsArchive().recipes,
@@ -150,6 +158,7 @@ export function createGameHud(
     freshRun: () => actions.startRoguelike(randomSeed(), session.runOptions),
   });
 
-  return { hub, dungeonHUD, rigging, riggingBench, openRigging, wizardHUD, puzzleHUD, preset, hint, labRun, extra };
+  return { hub, dungeonHUD, rigging, riggingBench, openRigging, onboarding,
+    wizardHUD, puzzleHUD, preset, hint, labRun, extra };
 }
 export type GameHud = ReturnType<typeof createGameHud>;

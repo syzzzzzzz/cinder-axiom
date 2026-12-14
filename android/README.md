@@ -1,4 +1,4 @@
-# MiniNoita offline Android test build
+# Cinder Axiom offline Android test build
 
 Native Android WebView wrapper, no server, Internet permission or embedded browser.
 Requires Android 8+ and an updated Android System WebView supporting WebGL2.
@@ -19,9 +19,9 @@ In the repository root run, in order:
     npm run build
     python android/build_apk.py
 
-For the separate QA.6 flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
+For the separate QA flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
 The `--playtest` flag selects a separate manifest with a different Android application ID;
-it does not replace the default app. Cover-installing QA.5 also requires the same signing certificate.
+it does not replace the default app. An in-place update requires the same signing certificate and a non-decreasing version code.
 
 On Windows set ANDROID_HOME with PowerShell and use py -3 instead of python.
 The script checks dist assets byte for byte, verifies the signature and alignment.

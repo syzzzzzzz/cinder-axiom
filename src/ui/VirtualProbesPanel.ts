@@ -8,7 +8,8 @@ export const panelMarkup = `
 </header>
 <output id="probeReading"></output>
 <label class="probe-metric">示波器 <select id="probeChannel"></select></label>
-<canvas id="probeScopeChart" width="320" height="116" aria-label="点、线、框测量曲线"></canvas>
+<div class="probe-chart"><canvas id="probeScopeChart" width="320" height="116" aria-label="点、线、框测量曲线"></canvas>
+<div class="probe-scale"></div></div>
 <div id="probeRoster" aria-label="选择观测通道"></div>
 <output id="probeCaption">尚无观测记录。</output>
 <details id="probeDetails"><summary>全部测量字段</summary><dl id="probeValues"></dl></details>

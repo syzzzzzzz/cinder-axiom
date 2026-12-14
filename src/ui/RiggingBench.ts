@@ -16,6 +16,7 @@ export interface RiggingController {
   apply(frame: number, name: string): boolean;
   aliquot?(frame: number): number;
   onClose(): void;
+  onTrial?(frame: number, rig: Rig): void;
 }
 
 type Page = 'shop' | 'recipes' | 'codex';
@@ -88,6 +89,7 @@ export class RiggingBench {
     test.dataset.rigAction = 'test';
     this.preview = new RigPreview(test, () => this.visible && this.ctl.canBuild());
     const name = node('form', '', 'rig-name'), range = node('div', '', 'rig-range');
+    this.preview.onTrial = rig => this.ctl.onTrial?.(this.frame, rig);
     this.code.id = 'rig-recipe-name';
     this.code.placeholder = '配方名（可留空）';
     this.code.maxLength = 24;

@@ -7,7 +7,7 @@ import type { SensoryKind } from './SensoryDirector';
 export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
   hazard: (kind: SensoryKind, x: number, y: number) => void) {
   let lastFlash: object | null = null, lastBreak: object | null = null;
-  let wasProtected = false, nextFootstep = 0;
+  let wasProtected = false, lastX = NaN, stride = 0;
   function submerged() {
     const p = session.wizard.player, w = session.sim.world;
     const x = Math.floor(p.x + p.width / 2), y = Math.floor(p.y + p.height * 0.32);
@@ -22,7 +22,7 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
     const camera = session.isDungeon() ? session.dungeon.camera : session.menuCamera;
     const p = session.wizard.player, live = session.isWizard() && !p.dead;
     sound.setListener(live ? p.x+p.width/2 : camera.x+camera.width/2,
-      live ? p.y+p.height/2 : camera.y+camera.height/2,camera.width);
+      live ? p.y+p.height/2 : camera.y+camera.height/2,camera.width,live);
     sound.setAcousticWorld(session.sim.world);
   }
   function nearbyBoss() {
@@ -71,7 +71,7 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
       if (burst) hazard('pressure',burst.x,burst.y);
     }
   }
-  function movement(now: number) {
+  function movement() {
     const p = session.wizard.player;
     const protectedNow = p.heartbeat > 0;
     if (protectedNow && !wasProtected) {
@@ -79,12 +79,17 @@ export function createAudioEnvironment(session: GameSession, sound: SoundEngine,
       sound.hitStop(p.x,p.y);
     }
     wasProtected = protectedNow;
-    if (p.grounded && Math.abs(p.vx) > 0.35 && now >= nextFootstep) {
-      nextFootstep = now + 210;
+    // Contact distance drives footfalls. Neither idling against a wall nor a stalled RAF can tick.
+    const dx = Math.abs(p.x - lastX);
+    lastX = p.x;
+    if (!p.grounded || p.rolling || !(dx > .15 && dx <= 3)) { stride = 0; return; }
+    stride += dx;
+    if (stride >= 22) {
+      stride -= 22;
       sound.element('footstep',p.x,p.y+p.height);
     }
   }
   return {listener,scene,nearbyBoss,physics,movement,reset() {
-    lastFlash = lastBreak = null; wasProtected = false; nextFootstep = 0;
+    lastFlash = lastBreak = null; wasProtected = false; lastX = NaN; stride = 0;
   }};
 }

@@ -1,7 +1,7 @@
 import { SpatialVoice } from './AcousticPath';
 import type { GridWorld } from '../core/GridWorld';
 import { SfxEmitter } from './SfxEmitter';
-import { materialId, signatureId, type SfxKind } from './SfxMaterials';
+import { isUiCue, materialId, signatureId, soundGap, type SfxKind } from './SfxMaterials';
 export { ComboPitch, SfxVoiceGuard, positionalPan } from './SfxDynamics';
 import { MusicEngine } from './MusicEngine';
 import { audioMixer } from './AudioMixer';
@@ -39,9 +39,7 @@ export class SoundEngine {
   private hiss: GainNode | null = null;
   private bedSpaces:SpatialVoice[]=[];
   private nextSpace=0;
-  private nextPop = 0;
   private nextBlast = 0;
-  private nextZap = 0;
   private nextPickup = 0;
   private lastCoin = -99;
   private streak = 0;
@@ -75,7 +73,7 @@ export class SoundEngine {
       makeNoise(this.noise.getChannelData(0));
       if(this.modern)this.emitter.warm(c);
       this.flame = this.loop('bandpass', 570, 0.85);
-      this.hiss = this.loop('highpass', 2550, 0.7);
+      this.hiss = this.loop('lowpass', 1390, 0.65);
       const m=this.mixer;
       this.music.attach(c,m.musicBus!,n=>this.music.activeAudioNodes+n<=96,{
         scheduleMusicBreath:(a,b)=>m.scheduleMusicBreath(a,b),
@@ -99,7 +97,7 @@ export class SoundEngine {
     // Score keeps its clock, shared budget and reverb tails across scene crossfades.
     this.cooldown.clear();
     this.nextSpace=0;
-    this.nextPop = this.nextBlast = this.nextZap = this.nextPickup = 0;
+    this.nextBlast = this.nextPickup = 0;
     this.lastCoin = -99;
     this.streak = 0;
     const t = this.mixer.ctx?.currentTime ?? 0;
@@ -125,12 +123,13 @@ export class SoundEngine {
     s.start();
     return g;
   }
-  private can(cost: number, limit = 39) {
+  private can(cost: number, limit = 39, ui = false) {
     return (
       this.state === 'running' &&
       !!this.noise &&
       !this.mixer.muted &&
-      this.mixer.sfxVolume > 0 &&
+      (ui ? this.mixer.uiVolume : this.mixer.sfxVolume) > 0 &&
+      !this.mixer.trackMuted?.(ui ? 'ui' : 'sfx') &&
       (this.modern ? this.voiceNodeCount+cost<=limit : this.activeAudioNodes+cost<=limit)
     );
   }
@@ -220,8 +219,8 @@ export class SoundEngine {
     s.start(t, Math.random() * 0.3);
     s.stop(t + d + 0.012);
   }
-  private melody(notes: readonly number[], beat: number, vol: number, shape: OscillatorType) {
-    if (!this.can(2)) return;
+  private melody(notes: readonly number[], beat: number, vol: number, shape: OscillatorType, ui=false) {
+    if (!this.can(2, 39, ui)) return;
     const c = this.mixer.ctx!,
       t = c.currentTime,
       o = c.createOscillator(),
@@ -233,24 +232,27 @@ export class SoundEngine {
       this.envelope(g, at, beat - 0.012, vol);
     });
     o.connect(g);
-    g.connect(this.mixer.sfxBus!);
+    g.connect(ui ? this.mixer.uiBus! : this.mixer.sfxBus!);
     this.track(o, g);
     o.start(t);
     o.stop(t + beat * notes.length);
   }
   private get modern(){return typeof this.mixer.ctx?.createStereoPanner==='function';}
   setAcousticWorld(w:GridWorld|null){this.emitter.setWorld(w);}
-  setListener(x:number,y:number,width:number){this.emitter.listener(x,y,width);}
+  setListener(x:number,y:number,width:number,play=false){this.emitter.listener(x,y,width,play);}
   private emit(id:SfxKind,x?:number,y?:number,chime=false,loop=false,level=1,shape=1){
-    const c=this.mixer.ctx,b=this.mixer.sfxBus;
-    if(!this.modern||!c||!b||c.state!=='running'||this.mixer.muted||this.mixer.sfxVolume<=0)return false;
+    const c = this.mixer.ctx, ui = isUiCue(id), b = ui ? this.mixer.uiBus : this.mixer.sfxBus;
+    if (!this.modern || !c || !b || c.state !== 'running' || this.mixer.muted) return false;
+    if (!this.mixer.trackLevel(ui ? 'ui' : 'sfx')) return false;
+    if (!ui && !chime && !id.endsWith('Warning') && !this.emitter.audible(x, y)) return false;
+    if (ui) x = y = undefined;
     const interval=chime?this.emitter.combo.next(c.currentTime):0;
     const track=this.music.trackId,phrygian=track==='mines'||track==='boss_crucible';
     let degree:number=interval;
     if(phrygian&&(degree===2||degree===14))degree--;
     if(track==='boss_crucible'&&degree===3)degree=4;
     const freq=(this.music.tonicHz?.(5)??587.33)*2**(degree/12);
-    const ok=this.emitter.play(c,b,id,x,y,freq,chime,loop,level,this.mixer.sfxWetBus,shape);
+    const ok=this.emitter.play(c,b,id,x,y,freq,chime,loop,level,ui ? null : this.mixer.sfxWetBus,shape);
     if(ok)this.renderedEvents++;return ok;
   }
   signature(type:string,x?:number,y?:number){
@@ -276,7 +278,7 @@ export class SoundEngine {
     const ok=this.emit('backdraft',x,y);if(ok)this.mixer.triggerImpactDuck(.95);return ok;
   }
   setValve(x:number,y:number,audible:boolean){
-    if(!audible||this.mixer.muted){this.emitter.valveStop();return;}
+    if(!audible||!this.emitter.audible(x,y)||this.mixer.muted){this.emitter.valveStop();return;}
     this.emit('valve',x,y,false,true);
   }
   setWind(x:number,y:number,level:number){
@@ -312,29 +314,28 @@ export class SoundEngine {
       this.music.stinger(id);
       return;
     }
-    if (!this.can(2)) return;
+    const ui = id === 'holy' || id === 'puzzleWin';
+    if (!this.can(2, 39, ui)) return;
     this.renderedEvents++;
     this.melody(
       motifs[id],
       id === 'death' ? 0.22 : id === 'holy' ? 0.24 : 0.115,
       id === 'death' ? 0.12 : 0.1,
-      id === 'death' ? 'triangle' : 'sine',
+      id === 'death' ? 'triangle' : 'sine', ui,
     );
   }
   playEffect(id: Effect,x?:number,y?:number) {
+    if (id === 'iceMelt') return; // Aggregated into the hiss bed, not a per-pixel bell.
     if(this.modern){this.emit(materialId(id),x,y);return;}
     if (!this.can(2)) return;
     const t = this.mixer.ctx!.currentTime;
-    if ((this.cooldown.get(id) ?? -1) > t) return;
-    this.cooldown.set(id, t + (id === 'iceMelt' ? 0.13 : 0.065));
+    const next = this.cooldown.get(id) ?? -1;
+    this.cooldown.set(id, t + Math.max(.065, soundGap(materialId(id))));
+    if (next > t) return;
     this.renderedEvents++;
     switch (id) {
       case 'dash':
         this.hit(t, 0.12, 0.21, 'bandpass', 2450, 330);
-        break;
-      case 'iceMelt':
-        this.tone(t, 0.1, 0.044, 1450, 730, 'sine');
-        this.hit(t, 0.095, 0.033, 'highpass', 2400, 950);
         break;
       case 'iceBreak':
         this.hit(t, 0.11, 0.2, 'highpass', 1900, 3400);
@@ -368,10 +369,11 @@ export class SoundEngine {
   }
   discoveryPluck() {
     if(this.modern){this.emit('discovery');return;}
-    if (!this.can(2)) return;
-    const t=this.mixer.ctx!.currentTime;
-    this.tone(t,0.13,0.07,660,652,'triangle');
-    this.tone(t+0.025,0.16,0.043,990,982,'sine');
+    if (!this.can(2, 39, true)) return;
+    const t = this.mixer.ctx!.currentTime;
+    if ((this.cooldown.get('discovery') ?? -1) > t) return;
+    this.cooldown.set('discovery', t + soundGap('discovery'));
+    this.melody([660, 990], .135, .05, 'sine', true);
     this.renderedEvents++;
   }
   pickup(amount: number,x?:number,y?:number) {
@@ -393,24 +395,28 @@ export class SoundEngine {
     const c = this.mixer.ctx;
     if (!c || c.state !== 'running' || !this.flame || !this.hiss) return;
     this.music.tick(c as AudioContext, this.mixer.musicBus!, scorePlaying);
-    const t = c.currentTime,
-      f = Math.min(0.2, Math.sqrt(e.burningCount) * 0.014),
-      h = Math.min(0.17, Math.sqrt(e.vaporizeCount + e.acidDissolveCount) * 0.025);
+    const t = c.currentTime, steam = e.vaporizeCount + e.acidDissolveCount;
+    const sparks = e.sparkCount || 0, melt = e.iceMeltCount || 0;
+    const f = Math.min(.15, Math.sqrt(e.burningCount) * .011);
+    const h = Math.min(.12, Math.sqrt(steam + .55 * sparks + .35 * melt) * .018);
     if(t>=this.nextSpace && this.bedSpaces.length===2 && (f||h)){
       this.nextSpace=t+.075;
       this.bedSpaces[0].apply(this.emitter.path.sample(e.burnX,e.burnY),t,1,1,true);
-      this.bedSpaces[1].apply(this.emitter.path.sample(e.vaporX,e.vaporY),t,1,1,true);
+      const ice = e.materialPoints?.iceMelt;
+      const x = steam ? e.vaporX : sparks ? e.sparkX : ice?.x;
+      const y = steam ? e.vaporY : sparks ? e.sparkY : ice?.y;
+      this.bedSpaces[1].apply(this.emitter.path.sample(x,y),t,1,1,true);
     }
     if (f !== this.lastFlame) {
-      this.flame.gain.setTargetAtTime(f, t, f > 0.02 ? 0.04 : 0.13);
+      this.flame.gain.setTargetAtTime(f, t, f > 0.02 ? 0.10 : 0.24);
       this.lastFlame = f;
     }
     if (h !== this.lastHiss) {
-      this.hiss.gain.setTargetAtTime(h, t, h > 0.01 ? 0.022 : 0.2);
+      this.hiss.gain.setTargetAtTime(h, t, h > 0.01 ? 0.12 : 0.29);
       this.lastHiss = h;
     }
-    if (this.mixer.muted) return;
-    if (e.explosionCount && t >= this.nextBlast) {
+    if (this.mixer.muted || this.mixer.trackMuted?.('sfx')) return;
+    if (e.explosionCount && t >= this.nextBlast && this.emitter.audible(e.explosionX, e.explosionY)) {
       this.nextBlast = t + 0.085;
       if(!this.modern)this.renderedEvents++;
       const r = e.explosionRadius || 12,
@@ -422,24 +428,17 @@ export class SoundEngine {
       else {this.tone(t, d, loud, blastPitch(r), 30, 'sine', 37);
       this.hit(t, d * 0.59, loud * 0.59, 'lowpass', 390 + r * 21, 260, 37);}
     }
-    if (e.sparkCount && t >= this.nextZap) {
-      this.nextZap = t + 0.09;
-      if(!this.modern)this.renderedEvents++;
-      if(this.modern)this.emit('spark',e.sparkX,e.sparkY);
-      else {this.tone(t, 0.065, 0.039, 890 + Math.random() * 700, 260, 'square', 35);
-      this.hit(t, 0.068, 0.07, 'highpass', 2650, 3900, 35);}
-    }
-    if (e.burningCount && t >= this.nextPop) {
-      this.nextPop = t + 0.09 + Math.random() * 0.18;
-      if(this.modern)this.emit('pop',e.burnX,e.burnY);
-      else this.hit(t, 0.079, 0.05, 'bandpass', 320 + Math.random() * 450, 320, 32);
-    }
     if (e.dashCount) this.playEffect('dash',e.dashX,e.dashY);
     const m=e.materialPoints;
     if (e.iceMeltCount) this.playEffect('iceMelt',m?.iceMelt.x,m?.iceMelt.y);
     if (e.iceBreakCount) this.playEffect('iceBreak',m?.iceShatter.x,m?.iceShatter.y);
     if (e.crystalBreakCount) this.playEffect('crystalBreak',m?.crystalShatter.x,m?.crystalShatter.y);
-    if (e.woodBreakCount) this.playEffect('woodBreak',m?.woodBreak.x,m?.woodBreak.y);
+    if (e.woodBreakCount) {
+      const wood = m?.woodBreak;
+      const localBurn = e.burningCount && (!wood || e.burnX === undefined || e.burnY === undefined ||
+        Math.abs(e.burnX - wood.x) + Math.abs(e.burnY - wood.y) < 20);
+      if (!localBurn) this.playEffect('woodBreak',wood?.x,wood?.y);
+    }
     if (e.chestCount) this.playEffect('chest',e.chestX,e.chestY);
   }
 }

@@ -113,6 +113,7 @@ function settings() {
   function slider(key: 'scale' | 'opacity' | 'radius' | 'deadzone', label: string, min: number, max: number) {
     const row = node('label', label), input = node('input'), output = node('output');
     input.type = 'range';
+    input.id = 'touch-' + key;
     input.min = String(min); input.max = String(max); input.step = key === 'radius' ? '1' : '.01';
     input.oninput = () => touchLayout.update({ [key]: input.valueAsNumber });
     row.append(output, input);
@@ -123,7 +124,7 @@ function settings() {
     });
   }
   slider('scale', '按键大小', .8, 1.35);
-  slider('opacity', '按键透明度', .25, .9);
+  slider('opacity', '触控键透明度', .20, .80);
   slider('radius', '摇杆半径', 30, 64);
   slider('deadzone', '摇杆死区', .05, .4);
   const edit = node('button', '拖动编辑键位'), reset = node('button', '恢复默认布局');
@@ -149,16 +150,6 @@ export function mountTouchLayout(root: HTMLElement) {
   const enabled = () => {
     const mode = touchLayout.get().mode;
     return mode === 'on' || (mode === 'auto' && (touched || media.matches));
-  };
-  const hint = node('aside'), dismiss = node('button', '×');
-  hint.id = 'touch-orientation';
-  hint.append(node('span', '横屏可看得更远'), dismiss);
-  dismiss.setAttribute('aria-label', '关闭横屏建议');
-  document.body.append(hint);
-  try { hint.hidden = sessionStorage.getItem('mininoita_rotation_hint') === 'off'; } catch { /* optional */ }
-  dismiss.onclick = () => {
-    hint.hidden = true;
-    try { sessionStorage.setItem('mininoita_rotation_hint', 'off'); } catch { /* optional */ }
   };
   const update = () => {
     document.body.classList.toggle('touch-enabled', enabled());

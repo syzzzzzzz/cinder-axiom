@@ -1,3 +1,4 @@
+import { worldLabel } from './WorldLettering';
 /** Presentation clock: impacts stop simulation ticks, never animation frames or audio. */
 export type Notice =
   | 'BREACH KILL! +3x GOLD'
@@ -105,23 +106,11 @@ export class JuiceEffects {
   draw(c: CanvasRenderingContext2D, ox: number, oy: number, w: number, h: number) {
     this.labels = this.labels.filter((v) => this.now - v.at < 1120);
     if (!this.labels.length) return;
-    c.save();
-    c.textAlign = 'center';
-    c.textBaseline = 'bottom';
     for (const n of this.labels) {
       if (n.x < ox || n.x >= ox + w || n.y < oy || n.y >= oy + h) continue;
       const age = this.now - n.at;
-      c.globalAlpha = Math.min(1, (1120 - age) / 220);
-      c.font = 'bold ' + (n.text.startsWith('BREACH') ? 10 : 8) + 'px monospace';
-      const pad = Math.ceil(c.measureText(n.text).width / 2) + 2,
-        x = Math.round(Math.max(ox + pad, Math.min(ox + w - pad, n.x))),
-        y = Math.round(Math.max(oy + 11, n.y - 4 - age * 0.012));
-      c.fillStyle = '#211426';
-      c.fillText(n.text, x - 1, y);
-      c.fillText(n.text, x + 1, y + 1);
-      c.fillStyle = inks[n.text] ?? '#8ae8cd';
-      c.fillText(n.text, x, y);
+      const y = Math.max(oy + 11, n.y - 4 - age * 0.012);
+      worldLabel(c, n.text, n.x, y, 'notice', inks[n.text] ?? '#8ae8cd', Math.min(1, (1120 - age) / 220));
     }
-    c.restore();
   }
 }

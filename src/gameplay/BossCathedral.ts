@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import { reinforceDungeon } from './DungeonFoundations';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -107,7 +108,6 @@ export function drawCathedralPortals(c: CanvasRenderingContext2D, site: Cathedra
     c.fillStyle=id==='victory'?'#9f6638':'#5f407e';
     c.fillRect(x-6,y-1,13,20);
     c.fillStyle='#f5e4ae';c.fillRect(x-3+(t>>3)%6,y+6,2,4);
-    c.font='8px system-ui';c.textAlign='center';c.fillText(id==='victory'?'携核心凯旋':'踏入深渊',x,y-7);
-    c.textAlign='start';
+    worldLabel(c, id === 'victory' ? '携核心凯旋' : '踏入深渊', x, y - 7, 'action');
   }
 }

@@ -30,7 +30,7 @@ export class GameStructures {
     this.sim.world.observations.structure(kind,x,y,strength);
     this.onSound?.(kind,x,y,strength);
   };
-  private readonly discoverCutImpact=()=>emitDiscovery(this.sim.world,'D12');
+  private readonly discoverCutImpact=(x:number,y:number)=>emitDiscovery(this.sim.world,'D12',x,y);
   private readonly warn=(x:number,y:number,pixels:number)=>{
     this.sound('stress',x,y,Math.min(1,Math.sqrt(pixels/300)));
   };
@@ -82,11 +82,11 @@ export class GameStructures {
       this.playerHits[slot]=t;
       if(p.hurt(Math.min(54,Math.round(speed*7)),origin==='collapse'?'结构坍塌':'刚体砸击')) {
         p.shove((x<p.x+p.width/2?1:-1)*Math.min(3,speed*0.5),-1);
-        if(origin==='cut' && speed>=HARD_RIGID_STRIKE)this.discoverCutImpact();
+        if(origin==='cut' && speed>=HARD_RIGID_STRIKE)this.discoverCutImpact(x,y);
       }
     }
     if(this.contacts.strike(x,y,speed,slot,t,origin) && (origin==='collapse'||speed>=HARD_RIGID_STRIKE))
-      emitDiscovery(this.sim.world,origin==='collapse'?'D11':'D12');
+      emitDiscovery(this.sim.world,origin==='collapse'?'D11':'D12',x,y);
   };
   snapshot() {
     return {

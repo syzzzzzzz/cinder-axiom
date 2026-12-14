@@ -8,24 +8,35 @@ export function restoreLesson(d: DungeonLab, state: Lesson | undefined) {
   if (state) lessons.set(d, state);
 }
 const WIDTH = 43;
+export const STEP_X = 34, CASK_X = 54, CASK_W = 14;
 
 // On the new flat approach a 2px skid and 3px lid are walkable. A missed shot passes above;
 // aiming down either lights the wood or cuts through it to spill a few real drops of oil.
 function placePracticeCrate(d: DungeonLab) {
   const w = d.sim.world, p = d.layout.spawn;
-  const x = Math.floor(p.x) + 44, foot = Math.floor(p.y) + 12;
-  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < 14; dx++) {
+  const x = Math.floor(p.x) + CASK_X, foot = Math.floor(p.y) + 12;
+  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < CASK_W; dx++) {
     if (w.mat[(foot - dy) * w.width + x + dx] !== M.AIR) return false;
   }
-  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < 14; dx++) {
+  for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < CASK_W; dx++) {
     if (dy > 2 && (dx < 3 || dx > 10)) continue;
-    const oil = dx >= 4 && dx <= 9 && dy >= 2 && dy <= 3;
+    // Leave a vent directly over the oil so a glancing impact lights the contents, not just the lid.
+    if (dy === 5 && dx >= 4 && dx <= 9) continue;
+    const oil = dx >= 4 && dx <= 9 && dy >= 2 && dy <= 4;
     const a = x + dx, b = foot - dy;
     w.set(a, b, oil ? M.OIL : M.WOOD, true);
     if (!oil) {
       const hoop = dx === 3 || dx === 10;
       w.colorRGBA[b*w.width+a] = hoop ? 0xff619bee : dy === 5 ? 0xff3684da : 0xff26399c;
     }
+  }
+  // A low, walkable threshold just beyond the 28 px + body-width clear runway. This is
+  // part of the landing, not a tutorial-only collision mask: it also works on revisits.
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) {
+    const a = Math.floor(p.x) + STEP_X + i, b = foot - 1 - j;
+    if (w.mat[b * w.width + a] !== M.AIR) continue;
+    w.set(a, b, M.STONE, true);
+    w.colorRGBA[b * w.width + a] = j ? 0xff8bc5ee : 0xff465377;
   }
   return true;
 }
@@ -91,20 +102,6 @@ export function firstLessonPrompt(d: DungeonLab): string | undefined {
     target = q; dist = r;
   }
   return target ? (target.action ? '[' + lessonKey(target.action) + '] ' : '') + target.text : undefined;
-}
-
-export function drawFirstLesson(d: DungeonLab, c: CanvasRenderingContext2D) {
-  const line = firstLessonPrompt(d);
-  if (!line) return;
-  c.save();
-  c.font = '8px system-ui';
-  c.textAlign = 'center';
-  const half = Math.ceil(c.measureText(line).width / 2) + 5, p = d.wizard.player, cam = d.camera;
-  const x = Math.max(cam.x + half + 3, Math.min(cam.x + cam.width - half - 3, p.x + 3));
-  const y = Math.max(cam.y + 25, p.y - 9);
-  c.fillStyle = '#151424ed'; c.fillRect(x - half, y - 9, half * 2, 12);
-  c.fillStyle = '#f7e1ad'; c.fillText(line, x, y);
-  c.restore();
 }
 
 export function canReselectStarter(d: DungeonLab) {

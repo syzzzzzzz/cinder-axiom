@@ -1,3 +1,4 @@
+import { markTouchGlyph } from '../ui/TouchGlyphs';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { isMiningWand } from '../gameplay/WandSafety';
 import { updateWandWarning } from '../ui/WandWarning';
@@ -12,6 +13,7 @@ import { DUNGEON_CAST_DRAG_PX, DUNGEON_CAST_HOLD_MS, TouchState, type Role } fro
 import { bindMobileDismiss, closeLabFactors } from '../ui/MobileDismiss';
 
 const wandKeys = ['wand1', 'wand2', 'wand3', 'wand4'] as const;
+const heldKeys: readonly Role[] = ['stick', 'cast', 'jump', 'flask'];
 type Actions = Pick<RuntimeActions, 'enterPortal' | 'toggle' | 'showPauseMenu'>;
 export function mountTouchControls(s: GameSession, hud: GameHud, actions: Actions, canvas: HTMLCanvasElement,
   resize: (w: number, h: number) => void) {
@@ -22,6 +24,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.touchId = id; b.textContent = KEY_NAMES[id];
     b.setAttribute('aria-label', KEY_NAMES[id]);
+    markTouchGlyph(b, id);
     root.append(b); keys[id] = b;
   }
   keys.cast.setAttribute('aria-label', '拖动瞄准施法，或长按连发');
@@ -62,6 +65,10 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (state.fingers.has('cast')) {
       w.aimX = p.x + p.width / 2 + Math.cos(state.angle) * 100;
       w.aimY = p.y + p.height / 2 + Math.sin(state.angle) * 100;
+    }
+    for (const role of heldKeys) {
+      const key = keys[role], held = String(state.fingers.has(role));
+      if (key.dataset.held !== held) key.dataset.held = held;
     }
     data('move', String(state.axis)); data('thrust', String(jumping));
     data('casting', String(casting && w.casting));

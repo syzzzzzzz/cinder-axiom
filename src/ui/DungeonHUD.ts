@@ -267,7 +267,7 @@ export class DungeonHUD {
     const w=this.lab.wizard.wands;
     this.ascension.update(this.lab);
     const nearby = this.lab.gear.nearby;
-    this.comparison.update(nearby, w.slots[w.selected], r.gold, w.slots.length, this.lab.camera);
+    this.comparison.update(nearby, w.slots[w.selected], r.gold, w.slots.length);
     const bossPortal=this.lab.bossPortal;
     this.core.update(r.state==='playing' ? this.lab.boss?.snapshot() : undefined,bossPortal);
     const contract = this.lab.contract;

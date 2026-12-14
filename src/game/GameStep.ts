@@ -87,6 +87,7 @@ export function createGameStep(
     if (session.isDungeon()) {
       const pending = session.scriptedCast;
       session.scriptedCast = null;
+      const jump = session.wizard.input.thrust || session.wizard.input.thrustTap;
       const stateBefore = session.dungeon.run.state,
         castBefore = session.wizard.wands.casts;
       if (pending) {
@@ -97,6 +98,7 @@ export function createGameStep(
         });
         hud.wizardHUD.sync();
       } else session.dungeon.step();
+      hud.onboarding.tick(jump, session.wizard.wands.casts > castBefore);
       session.lore.step();
       audio.afterCombat(castBefore);
       if (stateBefore === 'playing' && (session.dungeon.run.state as string) === 'dead')

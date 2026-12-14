@@ -1,0 +1,55 @@
+/* Project to CSS pixels, never to the 480×270 sprite surface or a scaled/scrolled canvas. */
+#stage .world-lettering {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  user-select: none; contain: strict;
+}
+#world:is([data-science-view=thermal],[data-science-view=light]) ~ .world-lettering { visibility: hidden; }
+#stage .world-lettering > span {
+  position: absolute; width: max-content; max-width: min(95%, 350px); pointer-events: none;
+  color: var(--alch-ink); text-shadow: var(--alch-shadow); text-align: center;
+  font: 600 16px/1.38 var(--alch-font); overflow-wrap: anywhere;
+  padding: 1px 7px; border: 1px solid var(--alch-edge); border-left: 2px solid var(--accent);
+  border-radius: 3px; background: var(--alch-corners), var(--alch-glass);
+}
+#stage .world-lettering > [data-kind=notice] {
+  color: var(--accent); background: #0b0d12a8; border: 0; font-size: 14px;
+}
+#stage .world-lettering > [data-kind=warning] { color: var(--accent); }
+#stage .world-lettering > :is([data-kind=damage],[data-kind=critical]) {
+  border: none; padding: 0 2px; background: transparent; color: var(--accent);
+  text-shadow: 1px 1px 2px #000, -1px -1px 2px #000, 0 0 4px #000;
+  font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+#stage .world-lettering > [data-kind=critical] { font-size: 18px; font-weight: 800; }
+#stage #gearComparison {
+  pointer-events: none; transform: none; bottom: auto;
+  width: max-content; max-width: min(95%, 410px); font-size: 13px; line-height: 1.38;
+}
+#stage #gearComparison[data-beacon] { max-width: min(95%, 222px); border-left: 2px solid var(--grade); }
+#stage #gearComparison :is(small, p, .wi-tip) {
+  font: 500 13px/1.38 var(--alch-font); color: var(--alch-ink); margin-block: 1px;
+}
+#stage #gearComparison strong { font-size: 16px; line-height: 1.38; }
+#stage #gearComparison .wi-cols > div { min-width: 0; padding: 0 4px; }
+#stage #gearComparison .wi-tip { color: #90edbe; }
+#stage #gearComparison .wi-loss { color: #ffab9f; }
+#stage #gearComparison .wi-gain { color: #90edbe; }
+#stage #profilerHUD {
+  width: min(370px, 100% - 18px); max-height: calc(100% - 18px); aspect-ratio: auto;
+  padding: 5px 8px; background: var(--alch-glass); border: 1px solid var(--alch-edge);
+  color: var(--alch-ink); font: 500 13px/1.38 var(--alch-font); font-variant-numeric: tabular-nums;
+  text-shadow: var(--alch-shadow);
+}
+#profilerHUD > canvas { position: static; width: 100%; height: 36px; image-rendering: auto; }
+#profilerHUD > strong { font-size: 16px; color: var(--alch-gold); }
+#profilerHUD > canvas + div { display: flex; justify-content: space-between; flex-wrap: wrap; }
+#profilerHUD > canvas + div + div { color: var(--alch-muted); }
+
+/* Keep pickup name, effect and action in a small world card on phones. The detailed stat sheet
+   and inscriptions remain available in the inspector; never fit text by scaling the element. */
+#stage #gearComparison .wi-brief { display: none; }
+@media (max-height: 550px), (max-width: 820px) {
+  #stage #gearComparison:not([data-beacon]) { max-width: min(90%, 250px); text-align: center; padding: 4px 7px; }
+  #stage #gearComparison :is(.wi-cols,.wi-inscription) { display: none; }
+  #stage #gearComparison .wi-brief { display: block; }
+}

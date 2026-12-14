@@ -1,3 +1,4 @@
+import { creditInteraction } from '../progression/DiscoverySignals';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { mountCastGuard } from '../input/CastGuard';
 import { GamepadControls } from '../input/GamepadControls';
@@ -80,16 +81,12 @@ export function createInputController(
   }
   function paint(e: PointerEvent, first: boolean) {
     readPoint(e);
+    creditInteraction(session.sim.world, session.brush.x, session.brush.y);
     session.brush.hover = e.pointerType !== 'touch';
     if (session.isDungeon() && hud.hub.drawerOpen) {
       if (!eraser && hud.hub.tool === 'enemy') {
         if (first)
-          session.sandboxTools.spawnEnemy(
-            hud.hub.enemy,
-            session.brush.x,
-            session.brush.y,
-            hud.hub.elite,
-          );
+          session.sandboxTools.spawnEnemy(hud.hub.enemy, session.brush.x, session.brush.y, hud.hub.elite);
       } else
         session.sandboxTools.paintLine(
           eraser ? AIR : hud.hub.material,

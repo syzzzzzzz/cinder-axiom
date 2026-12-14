@@ -66,17 +66,6 @@ body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
   [data-touch-id=stick],[data-touch-id=cast],[data-touch-id=jump],[data-touch-id=dash],[data-touch-id=interact],
   [data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]
 ) { display: none; }
-#touch-orientation { display: none; }
-@media (orientation:portrait) {
-  .touch-enabled:not([data-mode=MENU]):has(#touch-controls[data-mode=play]) #touch-orientation {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(var(--play-safe-bottom) + 216px); z-index: 17;
-    display: flex; align-items: center; gap: 8px; white-space: nowrap;
-    background: #182339cf; border: 1px solid #526580; border-radius: 16px;
-    font-size: .75rem; color: #d3dae7; padding-left: 12px; pointer-events: none;
-  }
-  #touch-orientation button { border: 0; border-radius: 50%; background: transparent; pointer-events: auto; }
-}
 .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock {
   top: calc(50px + env(safe-area-inset-top, 0px)); right: 6px;
   width: clamp(100px, 16vw, 112px);
@@ -248,4 +237,51 @@ body.touch-enabled[data-mode=ROGUELIKE]:has(#touch-controls[data-mode=tools]) #h
 }
 #touch-controls [data-touch-id^=wand]:disabled {
   border-style:dashed; background:#141c2cd9; color:#acbbcb; opacity:.65;
+}
+
+/* Ghost input: solid touch targets remain full-size; only their ink becomes quiet. */
+#touch-controls [data-touch-id] {
+  display: grid; place-content: center; border: 1px solid #dcb982;
+  border-radius: 50%; color: #f2d4a0; background: transparent;
+  box-shadow: inset 0 0 0 1px #1a141054, 0 0 2px #05080a;
+  opacity: var(--touch-opacity, .30); font-size: 13px; line-height: 1.35;
+  transition: opacity 90ms linear, transform 90ms ease-out;
+}
+#touch-controls [data-touch-id][data-glyph=true] {
+  font-size: 13px; text-indent: -200em; white-space: nowrap; overflow: hidden; overflow: clip;
+}
+#touch-controls [data-glyph=true]::before {
+  content: ''; position: absolute; inset: 24%; border: 0; margin: 0;
+  pointer-events: none; background: currentColor;
+  -webkit-mask: var(--touch-glyph) center / contain no-repeat;
+  mask: var(--touch-glyph) center / contain no-repeat;
+}
+#touch-controls [data-touch-id=stick]::before { inset: 13%; opacity: .42; }
+#touch-controls [data-touch-id] .touch-thumb {
+  border: 1px solid currentColor; background: #f1c78144; box-shadow: none;
+}
+#touch-controls [data-touch-id=jump]::after {
+  inset: 2px; background: conic-gradient(#dab273 calc(var(--energy, 1) * 1turn), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1px), black 0);
+}
+body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after { content: none; }
+body[data-mode=ROGUELIKE] #touch-controls[data-mining=true] [data-touch-id=cast]::after {
+  content: '0.2s'; position: absolute; inset: auto 0 2px; margin: 0; text-align: center;
+  font: 650 13px/1.35 var(--alch-font, system-ui); text-indent: 0; color: #ffdf9f; pointer-events: none;
+}
+body[data-mode=ROGUELIKE] #touch-controls[data-mining=true] [data-touch-id=cast]::before { inset: 14% 29% 33%; }
+#touch-controls [data-touch-id^=wand]:is([aria-pressed=true],:disabled),
+#touch-controls [data-touch-id=erase][aria-pressed=true] {
+  opacity: var(--touch-opacity, .30); color: var(--wand-ink, #ffd28a);
+  border-color: currentColor; background: transparent; box-shadow: inset 0 0 0 1px currentColor;
+}
+#touch-controls [data-touch-id^=wand]:disabled { border-style: dashed; box-shadow: none; }
+#touch-controls [data-touch-id=flask] { padding: 2px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+#touch-controls [data-touch-id]:is(:active,[data-held=true]) {
+  opacity: .78; transform: translate(-50%, -50%) scale(.94);
+  color: #fff1c2; border-color: #fbd797; background: #15111839;
+}
+@media (prefers-reduced-motion: reduce) {
+  #touch-controls [data-touch-id] { transition: none; }
+  #touch-controls [data-touch-id]:is(:active,[data-held=true]) { transform: translate(-50%, -50%); }
 }
