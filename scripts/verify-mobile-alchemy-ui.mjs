@@ -204,8 +204,19 @@ try {
           await slider.focus();
           await page.keyboard.press('Home');
           assert.equal(await slider.inputValue(),'0.2');
+          const controlRoot = page.locator('#touch-controls');
+          assert.deepEqual(await controlRoot.evaluate(n => ({
+            mode: n.dataset.mode,
+            width: n.clientWidth,
+            saved: JSON.parse(localStorage.getItem('mininoita_touch_layout_v2')).opacity,
+            inline: Number(n.style.getPropertyValue('--touch-opacity')),
+          })), { mode: 'off', width: 0, saved: .2, inline: .2 });
           await press('#hubResume');
           await cast.waitFor({state:'visible'});
+          await page.waitForFunction(() => {
+            const button = document.querySelector('#touch-controls[data-mode=play] [data-touch-id=cast]');
+            return button && Math.abs(Number(getComputedStyle(button).opacity) - .2) < .015;
+          }, null, { timeout: 3000 });
           reducedOpacity = await cast.evaluate(n=>Number(getComputedStyle(n).opacity));
           assert.ok(Math.abs(reducedOpacity-.20)<.015,JSON.stringify({reducedOpacity}));
         }

@@ -14,8 +14,8 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
 const idFor = (e: HTMLElement) => e.dataset.touchId as KeyId;
 
 function applyGeometry(root: HTMLElement, width: number, height: number, config: TouchLayout) {
-  if (width <= 0 || height <= 0) return;
   root.style.setProperty('--touch-opacity', String(config.opacity));
+  if (width <= 0 || height <= 0) return;
   for (const e of root.querySelectorAll<HTMLElement>('[data-touch-id]')) {
     const id = idFor(e);
     if (!KEY_NAMES[id]) continue;
