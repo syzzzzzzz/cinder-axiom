@@ -15,13 +15,14 @@ export interface RiggingController {
   save(frame: number, name: string): boolean;
   apply(frame: number, name: string): boolean;
   aliquot?(frame: number): number;
+  relics?(mount: HTMLElement): void;
   onClose(): void;
   onTrial?(frame: number, rig: Rig): void;
 }
 
-type Page = 'shop' | 'recipes' | 'codex';
+type Page = 'shop' | 'relics' | 'recipes' | 'codex';
 const labels = { CHASSIS: '膛体', PAYLOAD: '弹仓', FIELD_MOD: '场域', COUPLER: '触发阀' };
-const tabs = { shop: '改装', recipes: '配方', codex: '图鉴' };
+const tabs = { shop: '改装', relics: '遗物法杖', recipes: '配方', codex: '图鉴' };
 const short = (v: number) => Number(v.toFixed(2)).toString();
 const caution = (id: PartId) => id === 'drill' || id === 'acid' ? '⚠ ' : '';
 const symbols: Record<PartId, string> = {
@@ -101,7 +102,7 @@ export class RiggingBench {
     stage.append(this.info, this.preview.canvas, range, name);
     gear.append(this.frames, this.sockets);
     this.workspace.append(gear, this.box, stage);
-    for (const page of ['shop', 'recipes', 'codex'] as const) {
+    for (const page of (ctl.relics ? ['shop','relics','recipes','codex'] : ['shop','recipes','codex']) as Page[]) {
       this.nav.append(action(page, tabs[page], () => this.show(page)));
     }
     head.append(node('h2', '炼金装配台'), this.nav, action('close', '返回', () => this.close()));
@@ -156,7 +157,8 @@ export class RiggingBench {
     if (page === 'shop') this.mount();
     else {
       this.preview.stop();
-      if (page === 'recipes') this.recipeList();
+      if (page === 'relics') this.ctl.relics?.(this.view);
+      else if (page === 'recipes') this.recipeList();
       else this.codex();
     }
   }

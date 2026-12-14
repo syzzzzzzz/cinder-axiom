@@ -169,3 +169,8 @@
   .rig-sockets svg { display: none; }
   #rigging-bench button[data-slot] { grid-template-columns: 1fr; }
 }
+.relic-bench-controls {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: start; padding-top: 6px;
+}
+.relic-bench-controls :is(details, p) { flex: 1 0 100%; margin: 0; }
+.relic-bench-controls select { max-width: min(100%, 14em); }

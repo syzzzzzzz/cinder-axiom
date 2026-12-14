@@ -184,8 +184,10 @@ function stagesAfterShell({s,b,lab,p},exit) {
   for(const k of ['victory','abyss']) { goTo(k); assert.equal(lab.bossPortal,k); }
   goTo(exit);
   assert.ok(lab.enter());
-  if(exit==='abyss') assert.equal(lab.run.floor,5);
-  else assert.equal(lab.run.state,'victory');
+  assert.equal(lab.run.floor,4);
+  assert.equal(lab.run.state,'choice');
+  if(exit==='abyss') { assert.ok(lab.enterAbyss()); assert.equal(lab.run.floor,5); }
+  else { assert.ok(lab.finishStandard()); assert.equal(lab.run.state,'victory'); }
   return {hottest};
 }
 test('9C: an acid-stripped core follows the same chain, falling, overheat and victory-portal route',()=>{

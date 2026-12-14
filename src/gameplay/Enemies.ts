@@ -1,3 +1,4 @@
+import { enemyKillKind } from './EnemyKillAttribution';
 import { worldLabel } from '../ui/WorldLettering';
 import { admitBoss, admitEnemy, advanceDeaths, deathCauseOf, deathJournal, type DeathCause,
   drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
@@ -35,6 +36,7 @@ export class Enemies {
   onWarning?: (kind: 'fuse' | 'aim' | 'mist' | TacticalCue, x: number, y: number) => void;
   breachKills = 0;
   backdraftKills = 0;
+  physicalChainKills = 0;
   private mobs: Enemy[] = [];
   private readonly boltPool = new BoltPool();
   private readonly bolts = this.boltPool.active;
@@ -91,7 +93,7 @@ export class Enemies {
     this.boltPool.clear(); this.tactical.reset(); this.specialists.reset();
     this.notices = [];
     this.nk = this.ne = this.tick = 0;
-    this.breachKills = this.backdraftKills = 0;
+    this.breachKills = this.backdraftKills = this.physicalChainKills = 0;
     this.waveTick=this.blastTick=-1;
     this.rng = 2166136261;
     for (const c of seed) this.rng = Math.imul(this.rng ^ c.charCodeAt(0), 16777619);
@@ -333,14 +335,10 @@ export class Enemies {
       const x = e.x + e.width / 2,
         y = e.y + e.height / 2,
         n = 3 + Math.floor(this.rand() * 4);
-      const breach =
-        e.env &&
-        ['环境坠落', '环境碎片', '环境溺水', '环境水汽', '熔岩', '腐蚀', '火焰'].includes(
-          e.fatalSource,
-        ) &&
-        s.isBreachKill(x, y);
+      const kind = enemyKillKind(s, e, x, y), breach = kind === 'breach';
       if (breach) this.breachKills++;
-      if (e.fatalSource === '环境回燃') this.backdraftKills++;
+      else if (kind === 'backdraft') this.backdraftKills++;
+      else if (kind === 'physicalChain') this.physicalChainKills = (this.physicalChainKills ?? 0) + 1;
       this.onKill?.(breach ? 'breach' : e.fatalSource === '环境回燃' ? 'backdraft' :
         e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y, deathCauseOf(e));
       if (e.env) {

@@ -8,7 +8,7 @@
         android:usesCleartextTraffic="false" android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
-        <activity android:name="com.mininoita.demo.MainActivity" android:screenOrientation="user"
+        <activity android:name="com.mininoita.demo.MainActivity" android:screenOrientation="sensorLandscape"
             android:label="@string/cinder_title" android:icon="@mipmap/ic_launcher"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"
             android:exported="true">

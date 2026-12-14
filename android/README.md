@@ -3,22 +3,25 @@
 The native Android wrapper runs the production web bundle fully offline.
 Minimum Android 8, target API 35; the system WebView must support WebGL2.
 The default application ID is `com.cinderaxiom.game`. Java class names are
-unchanged internally. Rotation follows the device preference. Android Back
+unchanged internally. The Android wrapper requests sensorLandscape (both
+landscape directions); web builds remain responsive in portrait. Android Back
 targets the active game dialog/pause handler, not a history of web pages.
 
 ## Build & signing
 
 Android SDK Platform 35, Build Tools 35.0.0, JDK 17/21, Python 3.10+ and
 Node are required. Set `ANDROID_HOME` and put the JDK on PATH. Install the
-optional Rust wasm32 target before the web build to include WASM modules.
+Rust wasm32 target before the strict web build. The shipped APK carries
+three external modules in `assets/public/wasm/`; assets must match the source
+`dist` byte-for-byte. An ordinary development build is not a release input.
 
 ```sh
 npm ci
-npm run build
+npm run build:release
 python android/init_keystore.py
 read -rsp 'Release passphrase: ' CINDER_ANDROID_KS_PASS; echo
 export CINDER_ANDROID_KS_PASS
-python android/build_apk.py --version-name 2.3.1 --output artifacts/cinder-axiom-release.apk
+python android/build_apk.py --dist dist
 unset CINDER_ANDROID_KS_PASS
 ```
 
@@ -41,13 +44,16 @@ If transferring to another checkout, transfer the private ledger or supply
 The build-only icon generator emits a 66%-safe adaptive vector foreground,
 an obsidian background and five densities of PNG fallbacks for both icon
 shapes. These generated files are not committed. Release verifies label,
-icons, zero requested permissions, no debugging, no cleartext, signature
+icons, landscape request, zero requested permissions, no debugging, no cleartext, signature
 schemes, alignment and identical assets. With platform minSdk 26, normal
 `apksigner verify` skips v1 if v2/v3 is usable; the second verification
 explicitly includes API 23 to verify v1 cryptographically. It does not
 change the APK's declared minSdk.
 
-For the QA switch and compatibility instructions see [ANDROID-PLAYTEST.md](../ANDROID-PLAYTEST.md).
+The release builder refuses unmarked, stale or QA web bundles and omits
+the QA bridge class at compile time. The separate QA build installs as
+`com.cinderaxiom.game.qa` (label **熔序 / Cinder Axiom · QA**), with identical
+signature requirements. For QA and compatibility instructions see [ANDROID-PLAYTEST.md](../ANDROID-PLAYTEST.md).
 For CI without javac, `ECJ_JAR` may point to Eclipse ECJ 3.37.0.
 Local release signing is not Google Play signing or a Play Protect
 reputation verdict; restricted installs and scanner warnings must still be

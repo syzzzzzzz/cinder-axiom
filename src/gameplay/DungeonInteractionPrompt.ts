@@ -9,12 +9,18 @@ export { VaultScene } from './DungeonVaultPlacement';
 
 export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox: number, oy: number) {
     drawDungeonVault(d,c);
+    const player = d.wizard.player;
+    const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
+    if (valve && !d.overExit && d.chestNearby < 0) {
+      const text = valve.d.kind === 'sluice' ? '放水泄压' : valve.on ? '关闭风阀' : '开启风阀';
+      worldLabel(c, '[E / ↓] ' + text, valve.d.x, valve.d.y - 13, 'action', '#dbbdff');
+    }
     if (!d.boss && (d.overExit || d.chestNearby >= 0)) {
       const p = d.wizard.player,
         l = d.overExit
           ? d.run.floor === 4
             ? '[E / ↓] 拾取炼金核心'
-            : '[E / ↓] 进入圣山'
+            : d.large && d.run.floor === 3 ? '[E / ↓] 进入法拉第牢笼' : '[E / ↓] 进入圣山'
           : '[E / ↓] 打开宝箱',
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),
         py = Math.max(oy + 15, p.y - 9);

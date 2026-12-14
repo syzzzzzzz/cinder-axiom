@@ -43,8 +43,13 @@ export function wandColor(w: WandSlot) {
 }
 
 export function equipLoot(wands: Wands, wand: WandSlot) {
-  const index = wands.slots.length < BELT_SIZE ? wands.slots.length : wands.selected;
-  wands.slots[index] = wand;
-  wands.select(index);
+  const empty = wands.slots.length < BELT_SIZE;
+  // Equipping a relic always switches the active weapon. Preserve the physical rigs and
+  // paid-for parts when both relic slots are occupied and the current grip is a rig.
+  const selected = wands.slots[wands.selected];
+  const index = empty ? wands.slots.length : selected.rig ?
+    wands.slots.findIndex(s => !s.rig) : wands.selected;
+  if (index === -1) return -1;
+  wands.swapLoot(index, wand);
   return index;
 }

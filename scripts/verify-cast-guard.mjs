@@ -86,6 +86,7 @@ async function run(browser, mobile) {
   }
 
   await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  await click('#hubUtility');
   await page.locator('#hubSeed').fill(seed);
   await click('#hubRun button[type=submit]');
   const starter = await now();

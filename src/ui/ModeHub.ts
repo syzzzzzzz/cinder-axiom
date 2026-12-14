@@ -22,6 +22,7 @@ type Callbacks = {
   toggleMutator: (id: string) => void;
   drawer?: (open: boolean) => void;
   freshRun: () => void;
+  stopInput: () => void;
 };
 const inks: [number, string][] = [
   [1, '石墙'],
@@ -90,6 +91,16 @@ export class ModeHub {
   private page = 'run';
   private report: ReturnType<DungeonLab['accidentReport']> | null = null;
   constructor(private c: Callbacks) {
+    const utility = el<HTMLDialogElement>('hubUtilityPanel');
+    el('hubUtility').onclick = () => { c.stopInput(); utility.showModal(); };
+    const close = () => { c.stopInput(); utility.close(); };
+    el('hubUtilityClose').onclick = close;
+    utility.oncancel = e => { e.preventDefault(); close(); };
+    dismissOnBackdrop(utility, close);
+    el('hubStart').onclick = () => {
+      c.stopInput();
+      c.startRoguelike(seed(), { large: true, starterKit: 'oil', chooseKit: false });
+    };
     const cards = el('hubCards').querySelectorAll<HTMLButtonElement>('button');
     cards.forEach((b, i) => {
       b.insertAdjacentHTML(
@@ -120,6 +131,7 @@ export class ModeHub {
           el('hubMutators').querySelectorAll<HTMLInputElement>('input:checked'),
           (i) => i.value,
         );
+      close();
       c.startRoguelike(el<HTMLInputElement>('hubSeed').value.trim() || seed(), {
         large: true,
         chooseKit: true,
@@ -257,7 +269,12 @@ export class ModeHub {
       ({ ROGUELIKE: '地下探险', PUZZLE: '炼金谜题', SANDBOX: '上帝沙盒' } as Record<string, string>)[
         mode
       ] || '';
-    if (mode === 'MENU') this.selectPage(this.page);
+    const utility = el<HTMLDialogElement>('hubUtilityPanel');
+    if (utility.open) utility.close();
+    if (mode === 'MENU') {
+      this.selectPage(this.page);
+      window.dispatchEvent(new Event('cinder:menu-entry'));
+    }
   }
   setPaused(open: boolean) {
     el('hubPauseLayer').hidden = !open;

@@ -14,7 +14,7 @@ function snapshotMotion(em: ElectromagneticCoupling) {
   const result = new Uint8Array(HEAD + 8 * n + POLE * poles.length);
   const v = new DataView(result.buffer);
   v.setUint32(0, n, true);
-  v.setUint32(4, poles.length, true);
+  v.setUint32(4, poles.length | (em.drivenOnly ? 0x80000000 : 0), true);
   let at = HEAD;
   for (const id of poles) {
     const p = em.bodyPoles.get(id)!;
@@ -34,7 +34,8 @@ function restoreMotion(em: ElectromagneticCoupling, bytes: Uint8Array) {
   const n = em.liquid.debtX.length;
   need(bytes.length >= HEAD);
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const poles = v.getUint32(4, true);
+  const config = v.getUint32(4, true), poles = config & 0x7fffffff;
+  em.trackWorldSources((config >>> 31) !== 0);
   need(v.getUint32(0, true) === n && poles <= 128 && bytes.length === HEAD + 8 * n + POLE * poles);
   let at = HEAD, previous = 0;
   for (let i = 0; i < poles; i++, at += POLE) {

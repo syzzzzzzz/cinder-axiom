@@ -107,7 +107,7 @@ export function firstLessonPrompt(d: DungeonLab): string | undefined {
 export function canReselectStarter(d: DungeonLab) {
   const p = d.wizard.player, q = d.layout?.spawn;
   return !!q && d.run.floor === 1 && d.run.state === 'playing' && !d.wizard.wands.casts && !d.picked &&
-    d.wizard.wands.slots.length === 2 && !d.run.ascension.level && !d.run.kills &&
+    d.wizard.wands.slots.length === 2 && !d.run.parts?.recovered.length && !d.run.ascension.level && !d.run.kills &&
     (!d.run.openingRecipe || d.run.anvil.bottles[d.run.openingRecipe.bottle] > 0) &&
     Math.hypot(q.x - p.x, q.y - p.y) < 80;
 }

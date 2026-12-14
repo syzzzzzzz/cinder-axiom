@@ -47,6 +47,7 @@ try{
   assert.equal(report.graphics.hardwareAccelerated,false);
   const startFromMenu=async kit=>{
     await page.locator('[data-page="run"]').click({force:true,timeout:60000});
+    await page.locator('#hubUtility').click();
     await page.locator('#hubSeed').fill(kit==='oil'?'PHASE7D-SYNTHETIC':'STORM-QA');
     await page.locator('#hubRun button[type=submit]').click({force:true,timeout:60000});
     assert.equal(await page.locator('#runKitPicker').isVisible(),true);

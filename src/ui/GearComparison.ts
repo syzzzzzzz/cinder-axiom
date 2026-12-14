@@ -3,6 +3,7 @@ import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
 import { castDelayTicks, spells, wandSpread, type WandSlot } from '../gameplay/WandCatalog';
+import { AFFIX_NAMES } from '../gameplay/WandAffixes';
 import { partTint, type GroundGear } from '../gameplay/GroundGear';
 import { PARTS } from '../gameplay/ModularWeapons';
 import { node } from './WandInspector';
@@ -25,8 +26,9 @@ export class GearComparison {
       node('span', label + (gain > 0 ? '▲' : gain < 0 ? '▼' : '＝'), gain > 0 ? 'wi-gain' : gain < 0 ? 'wi-loss' : '');
     row.append(stat('回蓝', item.manaRegen - w.manaRegen),
       stat('射速', castDelayTicks(w) - castDelayTicks(item)), stat('法力', item.manaMax - w.manaMax));
-    const action = slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : '替换手中法杖';
-    this.box.replaceChildren(node('strong', wandLabel(item)), row, node('div', '[E] ' + action, 'wi-tip'));
+    const action = slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : w.rig ? '换上遗物 · 保留当前框架' : '替换手中法杖';
+    const name = item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    this.box.replaceChildren(node('strong', name), row, node('div', '[E] ' + action, 'wi-tip'));
   }
   update(q: GroundGear | undefined, w: WandSlot, gold: number, slots: number) {
     this.box.hidden=!q;
@@ -77,7 +79,8 @@ export class GearComparison {
       if(q.spell) right.append(node('p',SPELL_METADATA[q.spell].summary));
     }
     cols.append(left,right);
-    const action = q.kind !== 'wand' ? '收入背包' : slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : '替换当前法杖';
+    const action = q.kind !== 'wand' ? '收入背包' : slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) :
+      w.rig ? '换上遗物 · 保留当前框架' : '替换当前法杖';
     const hint=q.price>gold?'金币不足 · 需要 '+q.price+' 金':'[E] '+action+(q.price?' · '+q.price+' 金':'');
     const brief = node('div', '', 'wi-brief');
     const desc = q.bottle ? '铁砧灌注 · 5 次施法' : SPELL_METADATA[t.projectile].summary;

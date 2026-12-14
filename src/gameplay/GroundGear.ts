@@ -1,6 +1,6 @@
 import { PARTS, type PartId } from './ModularWeapons';
 import { isModular, obtainPart, toolbox } from './DungeonRigging';
-import { ownedParts } from './PartsInventory';
+import { ownedParts, TOOLBOX_CAPACITY } from './PartsInventory';
 import { choosePart, readPartsArchive } from './PartsCodex';
 import type { VaultKind } from './PhysicalVault';
 import { equipLoot } from './WandBelt';
@@ -32,6 +32,9 @@ export class GroundGearPool {
   private get spells() { return ELEMENT_IDS; }
   private item(type: number, h: number, x: number, y: number, price = 0): GroundGear {
     if (type === 2 && isModular(this.lab)) return this.part(h, x, y, price);
+    return this.legacyItem(type, h, x, y, price);
+  }
+  private legacyItem(type: number, h: number, x: number, y: number, price = 0): GroundGear {
     const spell = this.spells[h % this.spells.length];
     if (type === 0) return { kind: 'scroll', spell, x, y, price };
     if (type === 1) return { kind: 'bottle', bottle: BOTTLES[h % BOTTLES.length], x, y, price };
@@ -107,11 +110,13 @@ export class GroundGearPool {
   treasure(x: number, y: number, vault?: VaultKind) {
     if (isModular(this.lab)) {
       this.items.push(this.part(this.seed + 11, x, y - 4, 0, vault));
-      return;
     }
-    const q = this.item(2, this.seed + 11, x, y - 4);
+    const q = this.legacyItem(2, this.seed + 11, x - (isModular(this.lab) ? 6 : 0), y - 4);
     if (q.wand) {
-      q.wand.name = '秘藏 · 星刻法杖';
+      q.beacon = true;
+      q.wand.affix = gearAffix(this.seed + 11, true);
+      q.wand.name = '秘藏 · ' + AFFIX_NAMES[q.wand.affix!];
+      q.wand.rarity = 'rare';
       q.wand.mana = q.wand.manaMax += 60;
       q.wand.manaRegen += 8;
     }
@@ -125,7 +130,7 @@ export class GroundGearPool {
       if (isModular(this.lab)) {
         this.items.push(this.part(h, Math.round(camp?.x ?? x), Math.round(camp?.y ?? y) - 3,
           0, elite ? 'elite' : undefined, !!first));
-        return;
+        if (!elite) return;
       }
       const item = first ? wand('电矢 · 命中放电', 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 6, 17, 160, 48, 1, 6)
         : h % 3 === 0 ? wand('三连火球', 'TRIPLE_CAST', 'FIREBALL', 11, 23, 185, 44, 4, 4)
@@ -139,7 +144,8 @@ export class GroundGearPool {
       }
       this.items.push({
         kind: 'wand', beacon: true, wand: item, spell: item.projectile, price: 0,
-        x: Math.round(camp?.x ?? x), y: Math.round(camp?.y ?? y) - 3,
+        x: Math.round(camp?.x ?? x) - (elite && isModular(this.lab) ? 6 : 0),
+        y: Math.round(camp?.y ?? y) - 3,
       });
       return;
     }
@@ -164,6 +170,7 @@ export class GroundGearPool {
     if (run.state !== 'playing') return;
     let distance = 28, result: GroundGear | undefined;
     for (const q of this.items) {
+      if (q.part && !this.isAvailable(q)) continue;
       const d = Math.hypot(wizard.player.x + 3 - q.x, wizard.player.y + 6 - q.y);
       if (d >= 28 || (result?.beacon && !q.beacon)) continue;
       if (d < distance || (q.beacon && !result?.beacon)) { distance = d; result = q; }
@@ -172,6 +179,11 @@ export class GroundGearPool {
   }
   get atMarket() { return this.lab.run.state === 'rest' && Math.abs(72 - this.restX) < 28; }
   isAvailable(q: GroundGear) {
+    if (q.part) {
+      const counts = toolbox(this.lab).counts;
+      if ((counts[q.part] ?? 0) >= 2 || Object.values(counts).reduce((a, b) => a + b, 0) >= TOOLBOX_CAPACITY)
+        return false;
+    }
     return q.kind !== 'scroll' || !q.spell || !this.lab.run.projectiles.includes(q.spell);
   }
   buy(q: GroundGear) {
@@ -195,7 +207,14 @@ export class GroundGearPool {
       if (!obtainPart(this.lab, q.part, q.x, q.y)) return false;
     } else if (q.bottle) run.anvil.bottles[q.bottle]++;
     else if (q.kind === 'wand' && q.wand) {
-      equipLoot(wizard.wands, q.wand);
+      const before = wizard.wands.slots.slice(), index = equipLoot(wizard.wands, q.wand);
+      if (index < 0) return false;
+      const replaced = before[index];
+      if (replaced && !replaced.rig) this.items.push({
+        kind: 'wand', beacon: true, wand: replaced, spell: replaced.projectile, price: 0,
+        x: Math.round(wizard.player.x + 3), y: Math.round(wizard.player.y + 6),
+      });
+      wizard.resetCast();
       if (!run.modifiers.includes(q.wand.modifier)) run.modifiers.push(q.wand.modifier);
       if (q.beacon) this.lab.onAudioCue?.('chest', q.x, q.y);
       run.learnSpell(q.wand.projectile);

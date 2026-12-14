@@ -37,3 +37,22 @@
   #runKitPicker summary { padding:.55rem 0; }
   .starter-belt { margin-bottom:.5rem; }
 }
+
+#runKitPicker {
+  width: min(660px, 96vw); max-height: calc(100dvh - 20px);
+  background: #0b0d12b8; border-color: #cca46087; color: #f2e8d5;
+}
+#runKitPicker .starter-choices { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#runKitPicker .starter-choices button {
+  background: #0b0d12c7; border: 1px solid #cca46087; color: #f2e8d5;
+  min-height: 75px; padding: clamp(6px,2vw,15px); gap: 4px;
+}
+#runKitPicker .starter-choices button:disabled { opacity: .63; }
+#runKitPicker .starter-choices button svg {
+  width: clamp(18px,2.5vw,28px); height: auto; fill: none;
+  stroke: #d9ac66; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round;
+}
+#runKitPicker .starter-choices small { color: #dfd1b5; line-height: 1.33; font-size: 13px; }
+#runKitPicker .starter-choices strong { color: #f2e8d5; font-size: 16px; line-height: 1.3; }
+#runKitPicker .starter-alternative { display:flex; align-items: center; justify-content: flex-start; gap: 7px; }
+#runKitPicker #starterNext { margin-top: 7px; }

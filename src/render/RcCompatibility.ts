@@ -1,7 +1,7 @@
 // Set only after an actual failure, never from a renderer/vendor string. A recovered main or new
 // benchmark context on this page must not repeatedly submit work that already crashed the driver.
 let quarantined = false;
-export function disableRcAfterLoss() { quarantined=true; }
+export function disableRcAfterFailure() { quarantined=true; }
 export function rcRecoveryBlock() { return quarantined?'RC 异常后已切换应急光照':null; }
 
 /** A first submission may fail before the browser exposes the lost flag/event. */

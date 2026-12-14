@@ -1,6 +1,6 @@
 import type { BlastKind } from './TerrainHardness';
 import { advanceTick } from './CoupledTick';
-import { setElectromagnetism } from '../physics/ElectromagneticCoupling';
+import { electromagneticFor, setElectromagnetism } from '../physics/ElectromagneticCoupling';
 import { MaterialChanges, type MaterialChangeKind } from './MaterialChanges';
 import { AtmosphereField } from '../physics/AtmosphereField';
 import { Breaches } from './Breaches';
@@ -118,6 +118,8 @@ export class SimulationEngine {
   ticks = 0;
   dispersion = 5;
   changed = true;
+  get electromagnetism() { return electromagneticFor(this.world); }
+  enableWorldElectromagnetism() { setElectromagnetism(this.world, true, true); }
   clear() {
     this.entrainment=new WindEntrainment();
     this.fields.pending.clear();

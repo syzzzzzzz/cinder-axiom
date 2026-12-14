@@ -2,6 +2,7 @@ import { canBuild, changeAtBench, nearbyStation, restoreRigRecipe,
   saveMountedRig, toolbox } from '../gameplay/DungeonRigging';
 import { ownedParts } from '../gameplay/PartsInventory';
 import { START_KNOWN, partClue, readPartsArchive } from '../gameplay/PartsCodex';
+import { renderRelicBench } from '../ui/RelicBench';
 import { RiggingBench } from '../ui/RiggingBench';
 import { Onboarding } from '../ui/Onboarding';
 import { RiggingDock } from '../ui/RiggingDock';
@@ -62,6 +63,7 @@ export function createGameHud(
   let resumeBench = false;
   const riggingBench = new RiggingBench({
     canBuild: () => session.isDungeon() && canBuild(lab()),
+    relics: mount => renderRelicBench(mount, lab(), actions.stopInput),
     equipped: frame => lab().wizard.wands.slots[frame]?.rig ?? {},
     parts: () => ownedParts(toolbox(lab())),
     change: (frame, slot, part) => {
@@ -143,6 +145,7 @@ export function createGameHud(
   }
   const hub = new ModeHub({
     startRoguelike: actions.startRoguelike,
+    stopInput: actions.stopInput,
     loadPuzzle: actions.loadPuzzle,
     loadPreset: actions.loadPreset,
     resume: actions.resumeGame,

@@ -51,6 +51,7 @@ export class DungeonLab {
   private breachKills = 0;
   private backdraftKills = 0;
   private trackedBackdraft = 0;
+  private trackedChain = 0;
   private chainKills = 0;
   boss?: BossCrucible | PhysicalBoss;
   contraptions?: Contraptions;
@@ -127,12 +128,12 @@ export class DungeonLab {
     this.load(true);
     return true;
   }
-  private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test) {
+  private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test, annex = false) {
     this.biomeContraptions?.dispose(); this.discoveries.floor(keepHealth);
-    const p = this.wizard.player,
-      health = p.hp, capacity = p.maxHp, curse = p.cursedVulnerable;
+    const p = this.wizard.player, health = p.hp, capacity = p.maxHp, curse = p.cursedVulnerable;
     if (this.large) {
-      const t=openBoss && physicalBossDepth(this.run.floor) ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
+      const sideHall = annex || openBoss && this.run.floor !== 3 && physicalBossDepth(this.run.floor);
+      const t=sideHall ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
         !test && this.run.floor === 4 && this.cathedralFactory ?
         this.cathedralFactory(this.sim,this.run.seed) : this.towerFactory(
         this.sim,
@@ -143,8 +144,7 @@ export class DungeonLab {
         true,
         fixture,
       );
-      this.tower = t;
-      this.layout = t;
+      this.tower = this.layout = t; this.sim.enableWorldElectromagnetism();
       this.effects = applyMutators(
         this.sim,
         t,
@@ -166,8 +166,7 @@ export class DungeonLab {
     this.fixtures = new DungeonFixtures(this.sim.world, this.layout.fixtures ?? []);
     const marks = this.tower?.entities ?? [];
     this.contraptions = new Contraptions(this.sim, marks, this.run.biomeId);
-    const mounted = this.contraptions.chains;
-    if (this.tower && mounted.length) this.tower.entities = marks.filter((_, i) => !mounted.some(c => c.id === i));
+    if (this.tower) this.tower.entities = marks.filter((_, i) => !this.contraptions?.chains.some(c => c.id === i));
     this.biomeContraptions = undefined;
     if (this.tower?.grammar || this.tower?.cathedral) {
       configureDepthGradient(this.sim, this.boss instanceof PhysicalBoss ? 2 : this.run.floor, this.tower.biomeId);
@@ -175,7 +174,7 @@ export class DungeonLab {
       this.biomeContraptions.onWarn = () => p.onDangerCue?.('attack');
     }
     this.gear.floor(); DungeonCombat.floor(this);
-    this.juice.reset(); this.trackedBackdraft = 0;
+    this.juice.reset(); this.trackedBackdraft = this.trackedChain = 0;
     this.enemies.reset(
       this.layout.enemies,
       this.run.seed + ':' + this.run.floor,
@@ -194,7 +193,8 @@ export class DungeonLab {
     p.rogueFairness = true;
     p.floodGates = this.tower?.weakPoints ?? [];
     if (keepHealth) { p.resources.maxHealth = capacity; p.hp = health; p.cursedVulnerable = curse; }
-    resetDungeonFeedback(this); stepDungeonFeedback(this, 0); this.wizard.wands.restock();
+    resetDungeonFeedback(this); stepDungeonFeedback(this, 0);
+    if (!annex) this.wizard.wands.restock(); else this.wizard.wands.clearFlight();
     this.camera.snap(this.sim.world, p.x + p.width / 2, p.y + p.height / 2); this.updateWindow();
   }
   bindCombatNotifications() {
@@ -270,14 +270,12 @@ export class DungeonLab {
     this.wizard.step(this.sim, this.boss ? [...targets,...this.boss.targets] : targets);
     VaultScene.step(this);
     this.boss?.step(p,this.enemies,this.camera);
-    if (machines) {
-      const prior = machines.chainKills;
-      machines.step(actors);
-      this.chainKills += machines.chainKills - prior;
-    }
+    machines?.step(actors);
     this.enemies.step(this.sim, p, this.camera, this.run.biomeId);
     this.backdraftKills += this.enemies.backdraftKills - this.trackedBackdraft;
     this.trackedBackdraft = this.enemies.backdraftKills;
+    const chain = this.enemies.physicalChainKills ?? 0;
+    this.chainKills += chain - (this.trackedChain ?? 0); this.trackedChain = chain;
     this.gear.step(); DungeonCombat.step(this);
     this.cursed?.step(this.enemies); this.challenge?.step(this.enemies);
     this.effects?.step(this.sim);
@@ -358,6 +356,8 @@ export class DungeonLab {
         });
       }
       if (VaultScene.nearby(this)) return VaultScene.collect(this);
+      const { x, y } = this.wizard.player;
+      if (this.biomeContraptions?.usePressure(x + 3, y + 6)) return true;
       const index = this.chestNearby;
       if (index < 0) return this.gear.nearby ? VaultScene.collect(this) : false;
       this.opened.add(index);
@@ -374,11 +374,11 @@ export class DungeonLab {
       return true;
     }
     this.wizard.stop();
-    const which = this.bossPortal;
+    if (this.large && this.run.floor === 3 && !this.boss) {
+      this.load(true, false, undefined, true, true); return true;
+    }
     if (!this.run.reachExit(this.wizard.player, this.wizard.wands.slots[0]?.rig !== undefined)) return false;
-    settleParts(this);
-    if (this.boss instanceof PhysicalBoss) return true;
-    return which === 'victory' ? this.finishStandard() : which === 'abyss' ? this.enterAbyss() : true;
+    settleParts(this); return true;
   }
   light(field: LightField) {
     const firstLight = this.run.floor === 1 && !this.run.mutatorIds.includes('PERPETUAL_DARKNESS');
@@ -438,7 +438,7 @@ export class DungeonLab {
     drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);
     if (this.boss && this.tower?.cathedral) {
       this.boss.draw(c);
-      if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t);
+      if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t,this.run.floor===4);
     } else drawDungeonExit(c,this.layout.exit,this.run.floor,t);
     drawDungeonPrompt(this,c,ox,oy);
     this.juice.draw(c, ox, oy, this.camera.width, this.camera.height);

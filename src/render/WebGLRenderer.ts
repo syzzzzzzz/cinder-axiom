@@ -1,6 +1,6 @@
 import { motionProbeScale, postQuality, selectLightingBackend } from './RenderQuality';
 /// <reference types="vite/client" />
-import { rcRecoveryBlock, disableRcAfterLoss, RcSubmissionError, RcRecoveryDelay } from './RcCompatibility';
+import { rcRecoveryBlock, disableRcAfterFailure, RcSubmissionError, RcRecoveryDelay } from './RcCompatibility';
 import { GpuProfiler, identifyRenderer } from './GpuProfiler';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { W, H } from '../core/materials';
@@ -59,7 +59,7 @@ export class WebGLRenderer extends RenderPrograms {
     const time = this.canvas.ownerDocument?.timeline?.currentTime;
     return typeof time === 'number' ? time : null;
   }
-  pollGpuFrame() { this.timer.poll(this.displayTime()); }
+  pollGpuFrame() { if (this.active && !this.gl.isContextLost()) this.timer.poll(this.displayTime()); }
   drainGpuSamples() { return this.timer.drain(); }
   private rc: RadianceCascades | null = null;
   get rcWork(){return this.rc?.work??null;}
@@ -124,7 +124,7 @@ export class WebGLRenderer extends RenderPrograms {
   private readonly onLost = (event: Event) => {
     event.preventDefault();
     this.recoveryDelay.cancel();
-    disableRcAfterLoss();
+    this.canvas.dataset.lightingBackend = 'lost';
     this.meter = undefined; this.meterUnavailable = false;
     this.optics.release(true);
     this.timer.dispose(true);
@@ -143,9 +143,10 @@ export class WebGLRenderer extends RenderPrograms {
       this.programHandles = [];
       this.textures = [];
       this.fbos = [];
+      this.historyIndex = 0;
       this.initialize();
       if (this.lastOptions) this.draw(performance.now(), this.lastOptions, this.lastMotion);
-      this.notice.hidden = true;
+      if (this.active && !this.gl.isContextLost()) this.notice.hidden = true;
     } catch (e) {
       this.notice.textContent = '光影恢复失败，请刷新。' + String(e);
       this.notice.hidden = false;
@@ -356,11 +357,12 @@ export class WebGLRenderer extends RenderPrograms {
           this.rcDirty = false;
           this.rcBloomDirty = true;
         } catch (error) {
-          disableRcAfterLoss();
+          // A lost device is not evidence that the RC pass itself failed.
+          if (g.isContextLost() || error instanceof RcSubmissionError && error.glCode === g.CONTEXT_LOST_WEBGL) return;
+          disableRcAfterFailure();
           this.timer.cancel();
           this.rcFailure='RC 绘制失败：'+String(error); console.warn(this.rcFailure);
-          if (error instanceof RcSubmissionError &&
-            (error.glCode === g.INVALID_OPERATION || error.glCode === g.CONTEXT_LOST_WEBGL)) {
+          if (error instanceof RcSubmissionError && error.glCode === g.INVALID_OPERATION) {
             this.suspendAfterSubmission();
             return;
           }
@@ -419,7 +421,6 @@ export class WebGLRenderer extends RenderPrograms {
         }
       }
       const caustics=this.optics.render(g,this.width,this.height,this.meta,effective!=='legacy',mode===0 && tier<3);
-      // Canvas backing remains 480×270; CSS handles pixel-perfect enlargement.
       this.use(p.composite, null);
       this.bind(0, this.albedo); this.bind(1, this.meta);
       this.bind(2, targets.history[this.historyIndex].texture);
@@ -443,7 +444,7 @@ export class WebGLRenderer extends RenderPrograms {
       this.lightCurrent = lightPass;
     } catch (error) {
       this.timer.cancel();
-      throw error;
-    } finally { this.timer.endFrame(); }
+      if (!g.isContextLost()) throw error;
+    } finally { if (!g.isContextLost()) this.timer.endFrame(); }
   }
 }

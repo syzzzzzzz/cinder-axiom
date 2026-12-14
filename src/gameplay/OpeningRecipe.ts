@@ -3,6 +3,8 @@ import type { Wands } from './Wands';
 import { startPair, type Amp, type START_KITS } from './WandChains';
 import type { Modifier, Projectile, WandSlot } from './WandCatalog';
 import type { Element } from './AlchemyAnvil';
+import { BASE_RIG, type Rig } from './ModularWeapons';
+import { newToolbox } from './PartsInventory';
 
 // Store on the run, not a WeakMap: reloading at spawn must not duplicate bottles or stockpile recipes.
 export type OpeningRecipe = { bottle: Element; mods: Modifier[]; shots: Projectile[]; amps: Amp[] };
@@ -17,15 +19,18 @@ function returnStartingKit(run: RoguelikeRun) {
   run.openingRecipe = undefined;
   return true;
 }
-// Full dungeon: profession chooses supplies and shrine recipes, not the two buttons learnt at spawn.
-// The small laboratory can still exercise the original chain recipes directly.
-export function issueStartingKit(run: RoguelikeRun, wands: Wands, bottle: Element, recipes: WandSlot[]) {
+// The laboratory still exercises the original chain recipes directly.
+export function issueStartingKit(run: RoguelikeRun, wands: Wands, bottle: Element, recipes: WandSlot[],
+  primary: Rig = BASE_RIG) {
   if (!returnStartingKit(run)) return false;
   const bottles = run.anvil.bottles;
   run.openingRecipe = { bottle, mods: [...run.modifiers],
     shots: [...run.projectiles], amps: [...run.amplifiers] };
   bottles[bottle]++;
-  if (run.large) wands.startRigKit();
+  if (run.large) {
+    wands.startRigKit(primary);
+    run.parts = newToolbox(primary);
+  }
   else { wands.reset(); wands.rogue = true; wands.slots = recipes; }
   wands.ascensions = run.ascension.owned;
   for (const slot of recipes) {

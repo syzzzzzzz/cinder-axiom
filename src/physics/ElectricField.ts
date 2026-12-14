@@ -37,6 +37,7 @@ export class ElectricField {
     this.pixels = new Int32Array(world.size + 1);
   }
 
+  get hasDrive() { return this.emf.size > 0; }
   get isPowered() { return this.powered; }
   get backend() { return this.stencil?.coarse.backend ?? 'ts'; }
   get sweeps() { return this.performed; }

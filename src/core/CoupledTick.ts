@@ -6,6 +6,7 @@ import { stepProfiles, type StepProfile } from './StepProfile';
 import type { WindEntrainment } from './WindEntrainment';
 
 export interface CoupledOperator {
+  shouldStep?(sim: SimulationEngine): boolean;
   stepFields(sim: SimulationEngine): void;
   stepChemistry?(sim: SimulationEngine): void;
 }
@@ -90,7 +91,7 @@ export function advanceTick(s: SimulationEngine, fields: FieldCadence, entrainme
   s.chemistry.begin(s.ticks);
   s.explosions.begin();
   const input = fields.input(r, s.ticks);
-  if (coupled) {
+  if (coupled && coupled.shouldStep?.(s) !== false) {
     const caStart = performance.now();
     terrain(s, r, left, top, right, bottom, false);
     packets(s, r, left, top, right, bottom, probe);

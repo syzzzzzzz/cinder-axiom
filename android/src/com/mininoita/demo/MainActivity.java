@@ -11,7 +11,7 @@ import android.webkit.WebView;
 
 public final class MainActivity extends Activity {
     private WebView game;
-    private QaFileBridge qa;
+    private final FlavorHooks flavor = new FlavorHooks();
     private long exitDeadline;
     private static final String HOME = "https://localhost/index.html?touch=1&native=android";
 
@@ -28,10 +28,7 @@ public final class MainActivity extends Activity {
         options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         options.setMediaPlaybackRequiresUserGesture(true);
         game.setWebViewClient(new LocalAssets(getAssets()));
-        if (BuildSettings.QA) {
-            qa = new QaFileBridge(this, game);
-            game.addJavascriptInterface(qa, "CinderQa");
-        }
+        flavor.attach(this, game);
         setContentView(game);
         game.loadUrl(HOME);
     }
@@ -91,11 +88,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == QaFileBridge.EXPORT_REQUEST && qa != null) qa.receive(result, data);
+        flavor.receive(request, result, data);
     }
 
     @Override protected void onDestroy() {
-        if (qa != null) qa.close();
+        flavor.close();
         if (game != null) {
             ((android.view.ViewGroup) game.getParent()).removeView(game);
             game.destroy();

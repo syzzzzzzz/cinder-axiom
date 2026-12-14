@@ -6,9 +6,9 @@ const { spells, wand } = require('../.test-build/gameplay/WandCatalog');
 const { Player } = require('../.test-build/gameplay/Player');
 const { RoguelikeRun } = require('../.test-build/gameplay/RoguelikeRun');
 const { placeFirstLesson, canReselectStarter } = require('../.test-build/gameplay/DungeonLesson');
-const { ARCHETYPE_IDS, equipArchetype } = require('../.test-build/progression/Archetypes');
+const { ARCHETYPE_IDS, createArchetypeLoadout, equipArchetype } = require('../.test-build/progression/Archetypes');
 const { BELT_SIZE, equipLoot, wandLabel, wandColor } = require('../.test-build/gameplay/WandBelt');
-const { BASE_RIG, readyRig } = require('../.test-build/gameplay/ModularWeapons');
+const { BASE_RIG, readyRig, rigStats } = require('../.test-build/gameplay/ModularWeapons');
 const M = require('../.test-build/core/materials');
 
 test('all fresh dungeons start with one assembled rig, an empty frame and one class bottle', () => {
@@ -17,8 +17,9 @@ test('all fresh dungeons start with one assembled rig, an empty frame and one cl
   for (const kit of ['oil','storm', ...ARCHETYPE_IDS, 'RANDOM']) {
     assert.ok(kit === 'oil' || kit === 'storm' ? r.chooseKit(w, kit) : equipArchetype(r, w, kit, 30, true));
     assert.equal(Object.values(r.anvil.bottles).reduce((a,b) => a + b, 0), 1);
-    assert.deepEqual(w.slots.map(s => s.rig), [BASE_RIG,{}]);
-    assert.deepEqual(w.slots.map(wandLabel), ['喷流 · 点火','空备用框架']);
+    const primary = kit === 'oil' || kit === 'storm' ? BASE_RIG : createArchetypeLoadout(kit, r.seed).rig;
+    assert.deepEqual(w.slots.map(s => s.rig), [primary, {}]);
+    assert.deepEqual(w.slots.map(wandLabel), [rigStats(primary).name, '空备用框架']);
     assert.equal(BELT_SIZE - w.slots.length, 2);
     assert.notEqual(wandColor(w.slots[0]), wandColor(w.slots[1]));
     assert.deepEqual(w.slots.map(s => readyRig(s.rig)), [true,false]);

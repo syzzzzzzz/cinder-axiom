@@ -43,6 +43,7 @@ async function run(ctx, mobile, url) {
     await page.goto(url + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
     await page.waitForFunction(() => !!window.__GAME_API__);
     await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+    await tap('#hubUtility');
     await page.locator('#hubSeed').fill(seed);
     await tap('#hubRun button[type=submit]');
     await tap('#runKitPicker [data-starter-kit=oil]');

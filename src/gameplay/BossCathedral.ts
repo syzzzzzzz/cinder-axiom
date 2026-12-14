@@ -100,7 +100,7 @@ export function portalAt(site: CathedralLayout, p: Player) {
       p.y + p.height > r.y && p.y < r.y + r.height) return key;
   }
 }
-export function drawCathedralPortals(c: CanvasRenderingContext2D, site: CathedralLayout, t: number) {
+export function drawCathedralPortals(c: CanvasRenderingContext2D, site: CathedralLayout, t: number, final = true) {
   for (const id of ['victory','abyss'] as const) {
     const p=site.portals[id], x=p.x+22, y=p.y+8;
     c.fillStyle=id==='victory'?'#ffc35f':'#ab8aea';
@@ -108,6 +108,6 @@ export function drawCathedralPortals(c: CanvasRenderingContext2D, site: Cathedra
     c.fillStyle=id==='victory'?'#9f6638':'#5f407e';
     c.fillRect(x-6,y-1,13,20);
     c.fillStyle='#f5e4ae';c.fillRect(x-3+(t>>3)%6,y+6,2,4);
-    worldLabel(c, id === 'victory' ? '携核心凯旋' : '踏入深渊', x, y - 7, 'action');
+    worldLabel(c, final ? '炼金核心 · 选择去向' : '战后出口 · 前往圣山', x, y - 7, 'action');
   }
 }

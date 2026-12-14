@@ -22,7 +22,7 @@ import {
 export type EnemyKind = 'OIL_SLIME' | 'FIRE_WISP' | 'STONE_TURRET' | 'POWDER_BEETLE' | 'MIST_DAMPENER'
   | 'MASON_GOLEM' | 'FROST_MOTH' | 'ACID_CARRIER'
   | 'ARC_DRONE' | 'GAS_STALKER' | 'ICE_CHARGER' | 'PRISM_TURRET' | 'CRYSTAL_SPIRIT';
-export type EnemySpawn = { kind: EnemyKind; x: number; y: number; encounter?: number };
+export type EnemySpawn = { kind: EnemyKind; x: number; y: number; encounter?: number; elite?: boolean };
 export type FloorLayout = {
   title: string;
   spawn: { x: number; y: number };

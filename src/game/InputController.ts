@@ -370,7 +370,8 @@ export function createInputController(
       if (session.isDungeon() && ['KeyE', 'KeyS', 'ArrowDown'].includes(code)) {
         const d = session.dungeon;
         if (d.overExit || d.chestNearby >= 0 || d.nearContract || (code === 'KeyE' &&
-            (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d)))) {
+            (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
+              d.biomeContraptions?.nearPressure(d.wizard.player.x + 3, d.wizard.player.y + 6)))) {
           e.preventDefault();
           if (!e.repeat) actions.enterPortal();
         }

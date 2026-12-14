@@ -9,7 +9,8 @@ const picks = new Set([
   'OVERHEAT', 'RECOIL', 'BLOOD', 'FOCUS', 'WET_CRIT', 'ACID_FLASK', 'MINING_LASER', 'CHAIN_LIGHTNING',
 ]);
 const base = ['v', 'type', 'sessionId', 'runId', 'at'];
-const summary = ['depth', 'biome', 'activeMs', 'kills', 'environmentKills', 'breachKills', 'backdraftKills'];
+const summary = ['depth', 'biome', 'activeMs', 'kills', 'environmentKills', 'breachKills', 'backdraftKills',
+  'physicalChainKills'];
 const fields = {
   run_start: ['depth', 'biome', 'kit', 'previousDeathRunId', 'restartedWithin30s'],
   run_end: [...summary, 'outcome'], player_death: summary, run_abandoned: summary,
@@ -42,6 +43,8 @@ export function validEvent(e, t) {
   return integer(e.activeMs, 0, 30 * 86400000) && integer(e.kills, 0, 10000000) &&
     integer(e.environmentKills, 0, e.kills) && integer(e.breachKills, 0, e.environmentKills) &&
     integer(e.backdraftKills, 0, e.environmentKills) &&
+    (!('physicalChainKills' in e) || integer(e.physicalChainKills, 0, e.environmentKills)) &&
+    e.breachKills + e.backdraftKills + (e.physicalChainKills ?? 0) <= e.environmentKills &&
     (e.type !== 'run_end' || ['death', 'victory'].includes(e.outcome));
 }
 const median = values => {
@@ -89,7 +92,7 @@ export async function aggregateFile(file, now = Date.now()) {
     const death = runs.get(key)?.player_death;
     if (death && s.at >= death.at && s.at - death.at <= 30000) restarts.add(key);
   }
-  let eligible = 0, pending = 0, kills = 0, environment = 0, breach = 0, backdraft = 0;
+  let eligible = 0, pending = 0, kills = 0, environment = 0, breach = 0, backdraft = 0, physicalChain = 0;
   for (const [key, run] of runs) {
     if (run.player_death) {
       const d = run.player_death;
@@ -103,6 +106,7 @@ export async function aggregateFile(file, now = Date.now()) {
     const m = r.activeMs / 60000;
     inc(bins, m < 10 ? 'under10m' : m < 20 ? 'from10to20m' : m < 30 ? 'from20to30m' : 'overOrEqual30m');
     kills += r.kills; environment += r.environmentKills; breach += r.breachKills; backdraft += r.backdraftKills;
+    physicalChain += r.physicalChainKills ?? 0;
   }
   const choices = Object.entries(picks).sort((a,b) => b[1] - a[1]), count = choices.reduce((s, v) => s + v[1], 0);
   return {
@@ -111,9 +115,9 @@ export async function aggregateFile(file, now = Date.now()) {
     restartedWithin30s: { matched: restarts.size, eligible, pending, rate: ratio(restarts.size, eligible) },
     startingKits, picksBySource,
     shrinePicks: { choices, entropyBits: choices.reduce((h,[,n]) => h - n/count * Math.log2(n/count), 0) },
-    deathsByBiomeAndDepth: deaths, kills: { total: kills, environment, breach, backdraft,
+    deathsByBiomeAndDepth: deaths, kills: { total: kills, environment, breach, backdraft, physicalChain,
       environmentRate: ratio(environment, kills), breachRate: ratio(breach, kills),
-      backdraftRate: ratio(backdraft, kills) },
+      backdraftRate: ratio(backdraft, kills), physicalChainRate: ratio(physicalChain, kills) },
     clientReportedGpu: Object.fromEntries(Object.entries(gpu).map(([k,g]) => [k, {
       reports: g.count, validGpuSamples: g.gpu.length, medianGpuMs: median(g.gpu), medianCpuSubmitMs: median(g.cpu),
     }])),

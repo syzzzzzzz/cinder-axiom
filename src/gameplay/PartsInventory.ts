@@ -21,7 +21,7 @@ export function newToolbox(parts: Rig): PartsInventory {
     const id = parts[slot];
     if (id) result.counts[id] = 1;
   }
-  result.counts.oil = 1;
+  result.counts.oil = result.counts.empty = 1;
   return result;
 }
 

@@ -1,6 +1,6 @@
 import { BASE_RIG, isRig, readyRig, rigWand, type Rig } from './ModularWeapons';
 import { AMPS, startPair, type Amp, type START_KITS } from './WandChains';
-import { MODIFIERS, PROJECTILES, ROLE_MODS, wand, defaults } from './WandCatalog';
+import { MODIFIERS, PROJECTILES, ROLE_MODS, wand, defaults, type WandSlot } from './WandCatalog';
 import { isElement } from './ElementSpellStats';
 import { previewProgram, type ProgramCard } from './WandProgram';
 import { volleyCost } from './WandVolley';
@@ -14,10 +14,10 @@ export abstract class WandFrames {
   rogue = false;
   selected = 0;
 
-  startRigKit() {
+  startRigKit(primary: Rig = BASE_RIG) {
     this.reset();
     this.rogue = true;
-    this.slots = [rigWand(BASE_RIG), rigWand({})];
+    this.slots = [rigWand(primary), rigWand({})];
   }
 
   setRig(i: number, rig: Rig) {
@@ -59,6 +59,12 @@ export abstract class WandFrames {
       this.selected = prior;
     }
     return true;
+  }
+
+  swapLoot(i: number, incoming: WandSlot) {
+    this.carry.delete(this.slots[i]);
+    this.slots[i] = incoming;
+    this.select(i);
   }
 
   manaCost(i = this.selected) {

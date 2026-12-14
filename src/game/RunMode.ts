@@ -67,15 +67,20 @@ export function createRunMode(
     if (recipe) run.learnSpell(recipe);
     return true;
   }
+  function protectEntry() {
+    actions.stopInput();
+    document.dispatchEvent(new Event('cinder:cast-entry'));
+  }
   function chooseStarter(kit: StarterKitId, payload?: string) {
     if (!session.pendingStarter || !session.isDungeon()) return false;
     if (!applyKit(kit,payload)) return false;
     closeStarter();
+    hud.onboarding.start();
     session.runOptions = {
       ...session.runOptions, starterKit: kit, starterPayload: payload, chooseKit: false, recordPlaytest: true,
     };
     telemetry.begin();
-    actions.stopInput();
+    protectEntry();
     hud.wizardHUD.sync();
     if (session.paused) actions.toggle();
     return true;
@@ -105,15 +110,14 @@ export function createRunMode(
     if (session.paused && !session.pendingStarter) actions.toggle();
   }
   function enterPortal() {
-    const before=session.dungeon.run.floor;
+    const before = session.dungeon.tower;
     if (session.pendingStarter || !session.isDungeon()) return;
     const d = session.dungeon;
     if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && nearbyStation(d) && hud.openRigging()) return;
     if (!d.enter()) return;
-    if(before===4 && session.dungeon.run.floor===5)session.lore.ending('abyss');
-    if(session.dungeon.run.state==='victory')session.lore.ending('core');
+    if (before !== d.tower && d.run.state === 'playing') enterDepth();
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');
-    if (session.dungeon.run.state === 'choice' || session.dungeon.run.state === 'victory')
+    if (session.dungeon.run.state === 'victory')
       audio.sound.stinger('victory');
     if (session.dungeon.run.state !== 'playing' && !session.paused) actions.toggle();
     session.wizard.stop();
@@ -170,7 +174,7 @@ export function createRunMode(
     hud.extra.hidden = true;
     events.clearTotals();
     enterDepth(true);
-    if (frame.paused && !session.paused) actions.toggle();
+    protectEntry();
     return true;
   }
   function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): PublicState {
@@ -194,10 +198,10 @@ export function createRunMode(
       large: true,
       direct: options.direct ?? options.abyss ?? false,
     });
-    hud.onboarding.start();
     session.pendingStarter = !!options.chooseKit;
     if (!session.pendingStarter && (options.starterKit || options.starterPayload))
       applyKit(options.starterKit ?? 'oil', options.starterPayload);
+    if (!session.pendingStarter) hud.onboarding.start();
     session.lastSeed = hud.dungeonHUD.seed.value = session.dungeon.run.seed;
     hud.wizardHUD.visible(true);
     hud.wizardHUD.setRun(session.dungeon.run);
@@ -208,7 +212,7 @@ export function createRunMode(
     events.clearTotals();
     enterDepth();
     if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated);
-    else telemetry.begin();
+    else { protectEntry(); telemetry.begin(); }
     ui.get('controlHelp').textContent =
       'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
     actions.showWorldState();

@@ -1,3 +1,4 @@
+import type { FieldBounds } from './MagneticFieldEddy';
 import { DETACHED } from '../core/Acid';
 import { gasSpace } from '../core/DensityMotion';
 import type { DirtyChunkManager } from '../core/DirtyChunkManager';
@@ -80,13 +81,14 @@ export class LiquidFieldImpulse {
     this.seen = new Uint8Array(w.size);
   }
 
-  step(f: PlanarElectromagnetics, dirty: DirtyChunkManager, tick: number, airflow?: AirflowField) {
+  step(f: PlanarElectromagnetics, dirty: DirtyChunkManager, tick: number, airflow?: AirflowField, box?: FieldBounds) {
     this.seen.fill(0);
     let moved = 0;
     const w = this.w;
-    for (let y = 0; y < w.height; y++) {
+    const left = box?.left ?? 0, right = box?.right ?? w.width;
+    for (let y = box?.top ?? 0; y < (box?.bottom ?? w.height); y++) {
       const order = (y + tick) & 1 ? 1 : -1;
-      for (let x = order > 0 ? 0 : w.width - 1; x >= 0 && x < w.width; x += order) {
+      for (let x = order > 0 ? left : right - 1; x >= left && x < right; x += order) {
         const i = y * w.width + x, mat = w.mat[i];
         if (this.seen[i]) continue;
         const p = properties[mat], liquid = phase[mat] === LIQUID;

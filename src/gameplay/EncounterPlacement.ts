@@ -57,9 +57,9 @@ function safe(w: GridWorld, p: Point) {
   return true;
 }
 
-function guard(p: Point, kind: EnemyKind, encounter: number): EnemySpawn {
-  const [width, height] = enemyStats[kind];
-  return { x: p.x - (width >> 1), y: p.y - height, kind, encounter };
+function guard(p: Point, kind: EnemyKind, encounter: number, elite = false): EnemySpawn {
+  const [width, height] = enemyStats[kind], size = elite ? 2 : 0;
+  return { x: p.x - ((width + size) >> 1), y: p.y - height - size, kind, encounter, ...(elite && { elite }) };
 }
 
 /** Select from verified route poses without flattening or reserving new terrain. */
@@ -109,8 +109,9 @@ function pickSite(w: GridWorld, positions: readonly Point[], path: readonly Poin
     const guards: EnemySpawn[] = [];
     for (const q of lanes) {
       const kind = pair[guards.length % pair.length], [width, height] = enemyStats[kind];
-      if (!berth(w, q, width, height)) continue;
-      guards.push(guard(q, kind, index));
+      const elite = index === 2 && !guards.length, size = elite ? 2 : 0;
+      if (!berth(w, q, width + size, height + size)) continue;
+      guards.push(guard(q, kind, index, elite));
       if (guards.length === 3) break;
     }
     if (guards.length < 3 || lanes.length < 4) continue;

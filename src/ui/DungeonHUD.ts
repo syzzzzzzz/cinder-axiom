@@ -252,7 +252,7 @@ export class DungeonHUD {
       this.floor,
       depth +
         ' · ' +
-        (BIOMES[id]?.name || this.lab.layout.title) +
+        (this.lab.boss ? this.lab.layout.title : BIOMES[id]?.name || this.lab.layout.title) +
         (terms.length ? ' [' + terms.join(' / ') + ']' : ''),
     );
     const climate=this.lab.sim.world.depthGradient, player=this.lab.wizard.player;
@@ -278,12 +278,11 @@ export class DungeonHUD {
       !local && !tracking && !vault && !station;
     say(
       this.portal,
-      bossPortal === 'victory' ? '左门 · 携炼金核心凯旋 [E / ↓]' :
-      bossPortal === 'abyss' ? '右门 · 进入无限深渊 [E / ↓]' :
+      bossPortal ? r.floor === 4 ? '接触炼金核心，选择去向 · E / ↓' : '战后出口 · E / ↓' :
       this.lab.overExit
         ? r.floor === 4
           ? '拾取炼金核心 · E / ↓'
-          : '进入圣山 · E / ↓'
+          : r.floor === 3 && this.lab.large ? '进入法拉第牢笼 · E / ↓' : '进入圣山 · E / ↓'
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
           : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓'
@@ -369,7 +368,7 @@ export class DungeonHUD {
       }
       this.updateActions();
     } else if (choice) {
-      say(this.title, '炼金核心大厅');
+      say(this.title, '炉心已熄灭 · 选择去向');
       say(this.note, '可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。');
     } else if (!closed) {
       const v = r.summary(),

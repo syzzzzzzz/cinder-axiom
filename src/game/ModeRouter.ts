@@ -27,6 +27,17 @@ export function createModeRouter(
 ) {
   const ROGUE_W = 426,
     ROGUE_H = 240;
+  function fitViewport() {
+    const rogue = session.isDungeon();
+    const portrait = rogue && innerHeight > innerWidth &&
+      (document.body.classList.contains('touch-enabled') || matchMedia('(pointer: coarse)').matches);
+    // Preserve square world pixels: enlarge the logical vertical view rather than stretching sprites.
+    const h = portrait ? Math.max(320, Math.min(540, Math.round(ROGUE_W * (innerHeight - 270) / innerWidth))) :
+      rogue ? ROGUE_H : H;
+    view.resizeViewport(rogue ? ROGUE_W : W, h);
+  }
+  window.addEventListener('resize', fitViewport);
+  new MutationObserver(fitViewport).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   function showWorldState() {
     ui.showPause(session.paused);
     if (session.isPuzzle()) ui.state.textContent = '谜题 · 480 × 270 · 固定视口';
@@ -92,7 +103,7 @@ export function createModeRouter(
     hud.hub.setMode(next);
     updateRecords();
     session.menuCamera.x = session.menuCamera.y = 0;
-    view.resizeViewport(next === 'ROGUELIKE' ? ROGUE_W : W, next === 'ROGUELIKE' ? ROGUE_H : H);
+    fitViewport();
   }
   function enterMenu(): PublicState {
     transition('MENU');

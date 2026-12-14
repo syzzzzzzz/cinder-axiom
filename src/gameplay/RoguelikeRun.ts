@@ -407,9 +407,9 @@ export class RoguelikeRun {
     this.selected = index;
     return true;
   }
-  equip(wands: Wands, index: number, modifier: string, projectile: string, amp?: string) {
+  equip(wands: Wands, index: number, modifier: string, projectile: string, amp?: string, inWorkshop = false) {
     return (
-      this.state === 'rest' && !wands.slots[index]?.rig &&
+      (this.state === 'rest' || this.state === 'playing' && inWorkshop) && !wands.slots[index]?.rig &&
       this.modifiers.includes(modifier as Modifier) &&
       this.projectiles.includes(projectile as Projectile) &&
       (amp === undefined || this.amplifiers.includes(amp as Amp)) &&

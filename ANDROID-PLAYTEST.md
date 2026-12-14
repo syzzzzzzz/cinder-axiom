@@ -1,8 +1,9 @@
-# 熔序 / Cinder Axiom 安卓测试版 · 2.3.1-qa.9
+# 熔序 / Cinder Axiom 安卓 QA
 
-离线运行，需要 Android 8 及以上和支持 WebGL 2 的系统 WebView。新版测试包采用正式应用 ID
-`com.cinderaxiom.game` 和持久化 Release 签名，与使用旧应用 ID 的 QA.8 并存，不自动读取旧存档。
-如需保留旧数据，请勿卸载或清空旧应用。
+离线运行，需要 Android 8 及以上和支持 WebGL 2 的系统 WebView。新版 QA 使用独立 ID
+`com.cinderaxiom.game.qa` 和持久化 Release 签名。它与正式包 `com.cinderaxiom.game` 并存，
+各自存档。若曾把以正式 ID 打包的旧 QA.9 安装在手机上，请先保留旧数据；
+新版 QA 不会自动复制旧存档，正式同签名更新也不再提供 QA 导出按钮。
 
 ## 第一局怎么上手
 
@@ -17,7 +18,7 @@
 若界面提示结束本局，请确认愿意重开后再点一次。
 
 - **触控**：按键默认半透明。打开「暂停 → 触控操作」，可把「触控键透明度」从默认 30% 调到
-  20%–80%，也可调整大小、移动键位或恢复默认布局。测试包跟随系统的旋转偏好。
+  20%–80%，也可调整大小、移动键位或恢复默认布局。Android 请求横屏，并允许两个横向旋转方向；网页仍支持竖屏。
 - **声音**：主菜单「曲库与混音」或暂停页可分别调节「背景音乐」「物理与战斗音效」「界面提示音」，
   也可以单独静音，或用主音量统一调整。
 - **换装**：开局一把主武器、一个空框架。野外可快换弹仓，贴近匹配的液池可灌装。
@@ -30,7 +31,7 @@
 包体检查可核对版本、三种签名、应用图标、权限、对齐和离线资源。Playwright 在浏览器里模拟触屏和视口，
 不等于 Android 真机安装、物理按键、扬声器或帧率测试。本页不是全量回归通过报告。
 
-真机建议先验证桌面图标与离线冷启动，再试横竖屏切换、双指移动与施法、
+真机建议先验证桌面图标与离线冷启动，再试两个横向方向的旋转、双指移动与施法、
 系统返回关闭改装台。按住移动键时切后台，再切回来，确认没有持续移动或重复播放音轨。
 
 ## 自行构建
@@ -40,15 +41,17 @@
 
 ```sh
 npm ci
-MININOITA_QA_RECORDER=1 npm run build
+MININOITA_QA_RECORDER=1 npm run build:release
 python android/init_keystore.py  # 只需初始化一次
 read -rsp 'Release passphrase: ' CINDER_ANDROID_KS_PASS; echo
 export CINDER_ANDROID_KS_PASS
-python android/build_apk.py --qa --output cinder-axiom-2.3.1-qa.9.apk
+python android/build_apk.py --qa --dist dist
 unset CINDER_ANDROID_KS_PASS
 ```
 
-`--qa` 启用测试包原生导出桥；配合 Vite 的 `MININOITA_QA_RECORDER=1` 打开 BUG 按钮。
+`--qa` 选择独立应用与原生导出桥；必须提供由 `MININOITA_QA_RECORDER=1` 构建的专用网页产物。
+普通 Release APK 拒绝 QA 网页产物；想同时保留两套文件，签名后把 `dist` 移到另一个构建目录，
+再用对应配置重新建 `dist`。
 若要覆盖老测试包，必须**同时**使用 `--playtest`、原签名库和别名
 （`--keystore`、`--key-alias`）和更高的 versionCode；新版正式签名不能覆盖旧签名。
 本地签名不等于应用商店背书，也不能保证某款手机安全软件不再提示。

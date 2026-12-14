@@ -35,7 +35,7 @@ async function load(){
       Object.entries(p).sort((a,b)=>b[1]-a[1]).map(v=>v.join(' × ')).join('、')));
     card('死亡热点 · 生态:深度',Object.entries(s.deathsByBiomeAndDepth).sort((a,b)=>b[1]-a[1]).map(x=>x.join(' → ')));
     card('击杀归因',['总击杀：'+k.total,'环境：'+pct(k.environmentRate),'破顶：'+pct(k.breachRate),
-      '回燃：'+pct(k.backdraftRate),'破顶和回燃为环境杀的子集，不叠加。']);
+      '回燃：'+pct(k.backdraftRate),'物理连锁：'+pct(k.physicalChainRate),'子类互斥，均已计入环境杀。']);
     card('跑分 · 每类中位数',Object.entries(s.clientReportedGpu).map(([key,g])=>
       key+'：'+g.reports+' 份；GPU '+num(g.medianGpuMs)+' ms ('+g.validGpuSamples+' 份)，CPU '+
       num(g.medianCpuSubmitMs)+' ms'));

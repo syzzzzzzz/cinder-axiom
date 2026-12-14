@@ -33,7 +33,9 @@ const mobile = {
   ...desktop, right: '右推摇杆，轻点跳跃', left: '左推摇杆，跳回台阶', aim: '拖动施法，点燃油桶',
   reload: '点亮起的弹仓换弹', shoot: '向前拖动施法试射', bench: '点装配终端',
 };
-export const guideText = (cue: GuideCue, touch: boolean) => (touch ? mobile : desktop)[cue];
+export const guideText = (cue: GuideCue, touch: boolean, ignition = true) =>
+  cue === 'aim' && !ignition ? (touch ? '拖动施法，击中练习桶' : '左键射击，击中练习桶') :
+    (touch ? mobile : desktop)[cue];
 
 /**
  * Observer of committed simulation results. A click, failed cast, auto-step, interrupted reload
@@ -53,7 +55,7 @@ export class FirstDescent {
   private mounted?: Rig;
   private editedFrame = -1;
 
-  constructor(private preference: GuidePreference) {}
+  constructor(private preference: GuidePreference, readonly ignition = true) {}
   private finish(result: Progress) {
     this.finished = result;
     this.preference.finish(result);
@@ -75,14 +77,18 @@ export class FirstDescent {
     if (jumping && this.jumpFrom === undefined) this.jumpFrom = dx;
     if (this.jumpFrom === undefined || y > -2 || this.jumpFrom * dx > 0 ||
         Math.abs(this.jumpFrom - dx) < 2) return;
-    this.step = 2;
+    this.step = this.chain && !this.ignition ? 3 : 2;
   }
 
   // Called by the real impact path after fuel and ignition have been applied, not at pointer down.
   contact(dx: number, dy: number, rig: Rig, casts = this.casts) {
     if (this.finished) return;
-    if (this.step <= 2 && dx >= CASK_X - 4 && dx < CASK_X + CASK_W + 4 && dy >= 2 && dy <= 13 &&
-        rig.FIELD_MOD === 'igniter') this.impactAge = 0;
+    if (this.step <= 2 && dx >= CASK_X - 4 && dx < CASK_X + CASK_W + 4 && dy >= 2 && dy <= 13) {
+      if (!this.ignition) {
+        this.chain = true;
+        if (this.step === 2) { this.step = 3; return; }
+      } else if (rig.FIELD_MOD === 'igniter') this.impactAge = 0;
+    }
     // A point-blank shot can land before the end-of-step observer sees its cast.
     if (this.step === 3 && (this.released || casts > this.casts) &&
         this.loaded && rig.PAYLOAD === this.loaded) this.step = 4;

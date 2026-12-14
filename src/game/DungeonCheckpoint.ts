@@ -128,8 +128,9 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   bindDungeonBoss(d);
   wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);
   if (isModular(d)) {
-    const box = toolbox(d), rigs = wands.slots.map(q => q.rig!);
-    insist(rigs.length === 2 && rigs.every(Boolean) && validateToolbox(box) &&
+    const box = toolbox(d), rigSlots = wands.slots.slice(0, 2);
+    const rigs = rigSlots.flatMap(q => q.rig ? [q.rig] : []);
+    insist(rigs.length === 2 && wands.slots.slice(2).every(q => !q.rig) && validateToolbox(box) &&
       mayAssemble(box, rigs, 0, rigs[0]), 'invalid hardware inventory');
   }
   d.effects = d.tower && host.mutators ?

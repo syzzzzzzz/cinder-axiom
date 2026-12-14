@@ -8,6 +8,7 @@ import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlaceme
 import { placeDeepWorkshop } from './EncounterPlacement';
 import { stockFirstDepth } from './FirstDepthPacing';
 import { validateDungeonMap } from './MapValidator';
+import { installMainlinePressure } from './MainlinePressure';
 import { chooseLandmarkPlaque } from '../lore/LandmarkPlaque';
 
 /** Real game map factory. No player is placed in a draft that did not pass the physical validator. */
@@ -43,6 +44,10 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
       }
       if (!landmarkId) placeDeepWorkshop(sim.world, draft, walk);
       const plaque=chooseLandmarkPlaque(sim.world,draft,poses);
+      if (!landmarkId) {
+        installMainlinePressure(sim, draft, walk);
+        sim.enableWorldElectromagnetism();
+      }
       return { ...draft, plaque, validation, attempts: i + 1 };
     }
     failed = Object.entries(validation).filter(([, v]) => v === false).map(([k]) => k).join(', ');

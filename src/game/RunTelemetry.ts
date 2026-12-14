@@ -12,13 +12,13 @@ export function createRunTelemetry(session: GameSession) {
   const host = document.getElementById('hubTelemetry');
   if (host) mountTelemetrySettings(client, host);
   let entered = false;
-  let tally = { kills: 0, environment: 0, breach: 0, backdraft: 0 };
+  let tally = { kills: 0, environment: 0, breach: 0, backdraft: 0, chain: 0 };
 
   function begin() {
     const run = session.dungeon.run;
     if (entered || !session.runOptions.recordPlaytest || run.debugAssisted || run.isSandboxed) return;
     entered = true;
-    tally = { kills: 0, environment: 0, breach: 0, backdraft: 0 };
+    tally = { kills: 0, environment: 0, breach: 0, backdraft: 0, chain: 0 };
     const kit = session.runOptions.starterKit;
     client.start(run.floor, run.biomeId, kit === 'oil' || kit === 'storm' ? kit : undefined);
   }
@@ -35,12 +35,14 @@ export function createRunTelemetry(session: GameSession) {
     const env = Math.max(0, run.envKills - tally.environment);
     const breach = Math.min(env, Math.max(0, p.breach - tally.breach));
     const backdraft = Math.min(env - breach, Math.max(0, p.backdraft - tally.backdraft));
+    const chain = Math.min(env - breach - backdraft, Math.max(0, p.chain - tally.chain));
     const direct = Math.max(0, run.kills - tally.kills - env);
     client.kill('direct', direct);
-    client.kill('environment', env - breach - backdraft);
+    client.kill('environment', env - breach - backdraft - chain);
+    client.kill('physicalChain', chain);
     client.kill('breach', breach);
     client.kill('backdraft', backdraft);
-    tally = { kills: run.kills, environment: run.envKills, breach: p.breach, backdraft: p.backdraft };
+    tally = { kills: run.kills, environment: run.envKills, breach: p.breach, backdraft: p.backdraft, chain: p.chain };
     if (run.state === 'dead' || run.state === 'victory') {
       client.finish(run.state === 'dead' ? 'death' : 'victory');
       entered = false;

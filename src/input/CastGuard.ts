@@ -80,5 +80,6 @@ export function mountCastGuard(canvas: HTMLCanvasElement, spellMode: () => boole
   for (const layer of document.querySelectorAll('#dungeonRest,[role=dialog],#hubDrawer,.lore-plaque'))
     watch(layer, 'hidden');
   document.addEventListener('dismiss-inspector', protect, true);
+  document.addEventListener('cinder:cast-entry', protect);
   return { blocked };
 }

@@ -72,11 +72,14 @@ export class Wands extends WandFrames {
     this.shotPool.clear(this.moving);
     this.fx.count = 0;
   }
-  restock() {
-    this.programs.clear();
+  clearFlight() {
+    this.programs.clear(); this.roles.reset(); this.lastPrismRays = [];
     for(const wand of this.carry.keys())if(!this.slots.some(slot=>slot===wand))this.carry.delete(wand);
     this.shotPool.clear(this.moving);
     this.fx.count = 0;
+  }
+  restock() {
+    this.clearFlight();
     for (const a of this.slots) {
       if (a.rig) a.charge = RIG_CAPACITY;
       else a.mana = a.manaMax;

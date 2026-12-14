@@ -41,9 +41,9 @@
 <aside id="scienceLegend" aria-label="物理场图例" hidden>
  <div class="thermal-key">
   <strong>红外热成像 <small>温度 · °C</small></strong>
-  <span><i style="--ink:#affaff"></i>−120</span><span><i style="--ink:#230c4a"></i>−20</span><span><i style="--ink:#2558b9"></i>20</span>
-  <span><i style="--ink:#39c97e"></i>150</span><span><i style="--ink:#ffd248"></i>500</span>
-  <span><i style="--ink:#ff4b38"></i>850</span><span><i style="--ink:#ffc996"></i>1100</span><span><i style="--ink:#fff9ed"></i>2200+</span>
+  <span><i style="--ink:#091439"></i>−120</span><span><i style="--ink:#132363"></i>−20</span><span><i style="--ink:#26154b"></i>20</span>
+  <span><i style="--ink:#6d1d69"></i>150</span><span><i style="--ink:#d02e37"></i>500</span>
+  <span><i style="--ink:#ff6d1e"></i>850</span><span><i style="--ink:#ffb369"></i>1100</span><span><i style="--ink:#fff7e7"></i>2200+</span>
  </div>
  <div class="airflow-key">
   <strong>气压与风场 <small>相对压力</small></strong>
@@ -65,11 +65,17 @@
 <output id="cfNotice" aria-live="polite"></output>
 </div></details>
 <section id="modeHub" aria-label="主菜单">
-<details class="mix-control menu-mix" data-audio-controls="menu"><summary>曲库与混音</summary></details>
-<div class="hub-heading"><div class="archive-mark">✦ &nbsp; THE ALCHEMIST’S ARCHIVE &nbsp; / &nbsp; VOL. V</div><h2>熔序<span>Cinder Axiom</span></h2><p>地下炼金档案 <span id="releaseVersion"></span></p></div>
-<div class="hub-console"><div class="hub-caption"><span>选择入口</span><span>FIELD DIRECTORY &nbsp; / &nbsp; 04</span></div>
+<div class="hub-heading"><div class="archive-mark">✦ &nbsp; THE ALCHEMIST’S ARCHIVE &nbsp; / &nbsp; VOL. V</div><h2>熔序<span>CINDER AXIOM</span></h2><p>地下炼金档案 <span id="releaseVersion"></span></p></div>
+<div class="hub-entry">
+  <button id="hubContinue" class="hub-entry-primary" type="button" hidden>继续下潜</button>
+  <button id="hubStart" class="hub-entry-primary primary" type="button">开始下潜</button>
+  <output id="hubSaveStatus" role="status" aria-live="polite" hidden></output>
+</div>
+<button type="button" id="hubUtility" aria-label="实验室、自定义与设置" aria-haspopup="dialog">选项 <span aria-hidden="true">☷</span></button>
+<dialog id="hubUtilityPanel" aria-label="实验室、自定义与设置">
+<div class="hub-console"><div class="hub-caption"><span>实验室与自定义</span><button type="button" id="hubUtilityClose">返回</button></div>
 <div class="hub-cards" id="hubCards">
-  <button data-page="run" aria-pressed="true"><small>Ⅰ / DESCENT</small><strong>地下探险</strong></button>
+  <button data-page="run" aria-pressed="true"><small>Ⅰ / DESCENT</small><strong>自定义探险</strong></button>
   <button data-page="puzzle" aria-pressed="false"><small>Ⅱ / ATELIER</small><strong>炼金谜题</strong></button>
   <button data-page="sandbox" aria-pressed="false"><small>Ⅲ / LAB</small><strong>上帝沙盒</strong></button>
   <button data-page="counterfactual" aria-pressed="false" aria-controls="labMenu">
@@ -80,19 +86,18 @@
 <div id="hubAbyss" hidden><label>起始生态 <select id="hubBiome"></select></label><fieldset id="hubMutators"><legend>起始异变（留空随机）</legend></fieldset></div>
 <div class="hub-row hub-action" style="flex-wrap:wrap">
   <output id="hubRecords"></output>
-  <button id="hubContinue" type="button" hidden>继续探险</button>
-  <button class="primary" type="submit">开始下潜 →</button>
-  <output id="hubSaveStatus" role="status" aria-live="polite" hidden></output>
+  <button class="primary" type="submit">选择职业与装备</button>
 </div></form>
 <section id="labMenu" aria-label="因果对照实验预设" hidden>
 <div class="cf-menu-head"><strong>选择对照实验</strong><label>实验种子
 <input id="cfSeedInput" value="7B" maxlength="48" spellcheck="false" autocomplete="off"></label></div>
 <p>只改变一个因素，再用同种子从第 0 步重跑。</p><div id="cfMenuCases"></div></section>
-<details class="mix-control" id="visualPrefsMain"><summary>辅助显示</summary>
+<details class="mix-control" id="menuMix" data-audio-controls="menu"><summary>曲库与混音</summary></details>
+<details class="mix-control" id="visualPrefsMain"><summary>设置 · 辅助显示</summary>
 <label><input type="checkbox" data-motion-pref> 减少晃动与闪白</label>
 <label><input type="checkbox" data-pattern-pref> 启用辅助材质纹样</label></details>
 <div id="hubTelemetry"></div>
-<div id="hubTrials" hidden></div><div id="hubLabs" hidden></div><div id="hubRecommend"></div><button type="button" data-gpu-benchmark>一键运行 10 秒本机 GPU 认证</button></div></section>
+<div id="hubTrials" hidden></div><div id="hubLabs" hidden></div><div id="hubRecommend"></div><button type="button" data-gpu-benchmark>一键运行 10 秒本机 GPU 认证</button></div></dialog></section>
 <aside id="profilerHUD" aria-label="F1 帧性能：最近 120 个显示帧" hidden></aside>
 <button id="gpuBenchF1" type="button" data-gpu-benchmark>10 秒本机 GPU 认证</button>
 <figure id="tacticalMapDock" hidden>
@@ -120,7 +125,7 @@
 <div class="dungeon-rest" id="dungeonRest" hidden>
  <div class="dungeon-panel"><p class="dungeon-kicker">地下探险</p><h2 id="restTitle">圣山休整</h2><p id="restNote"></p>
  <div class="reward-grid" id="rewardGrid"></div><div id="restEquip"></div><div id="finalWands"></div>
- <div class="buttons"><button id="rerollReward" type="button">刷新奖励 · 4 金</button><button id="descendFloor" class="primary" type="button">继续下潜</button><button id="finishRun" class="primary" type="button" hidden>携核心凯旋通关</button><button id="enterAbyss" type="button" hidden>踏入无尽深渊</button><button id="replayRun" type="button" hidden>同种子重开</button></div>
+ <div class="buttons"><button id="rerollReward" type="button">刷新奖励 · 4 金</button><button id="descendFloor" class="primary" type="button">继续下潜</button><button id="finishRun" class="primary" type="button" hidden>结算胜利并归档</button><button id="enterAbyss" type="button" hidden>主动踏入无尽深渊（Depth 5+）</button><button id="replayRun" type="button" hidden>同种子重开</button></div>
  </div>
 </div>
 <div id="death" class="wizard-death" hidden><strong>探险结束</strong><span id="deathCause"></span><button type="button" id="respawn">重新下潜</button></div>

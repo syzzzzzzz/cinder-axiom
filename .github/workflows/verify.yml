@@ -12,7 +12,7 @@ jobs:
   verify:
     name: Linux software WebGL2 and deterministic TS
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,7 +45,18 @@ jobs:
       - run: node scripts/phase13-wasm-verify.cjs
       - run: node scripts/phase13-runtime-smoke.cjs
       - run: npm run verify:puzzles
-      - run: npm run build
+      - run: npm run build:release
+      - name: Exercise actual browser WASM and WebGL context recovery
+        run: |
+          node scripts/verify-release-wasm.mjs dist
+          node scripts/verify-context-recovery.mjs "$RUNNER_TEMP/context-recovery.json"
+          node scripts/verify-mainline-fields.mjs "$RUNNER_TEMP/mainline-fields.json"
+          node scripts/verify-u6-entry.mjs "$RUNNER_TEMP/u6-entry.json"
+      - name: Cold-restore real standard floors and check Depth 1 loot and chain deaths
+        run: |
+          node scripts/verify-standard-save.mjs "$RUNNER_TEMP/standard-save.json"
+          node scripts/verify-standard-depth1-gear.mjs
+          node scripts/verify-physical-chain-kill.mjs
       - name: Play the first-hour regression routes
         run: npm run verify:first-hour -- "$RUNNER_TEMP/first-hour-e2e.json"
       - name: Check first-hour desktop and mobile UI
@@ -85,6 +96,7 @@ jobs:
           path: |
             ${{ runner.temp }}/mobile-alchemy-ui.json
             ${{ runner.temp }}/onboarding.json
+            ${{ runner.temp }}/u6-entry.json
             ${{ runner.temp }}/living-resources.json
             ${{ runner.temp }}/world-lettering.log
             ${{ runner.temp }}/u3-audio.json

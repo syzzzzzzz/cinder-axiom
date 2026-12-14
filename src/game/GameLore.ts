@@ -1,3 +1,4 @@
+import { BossCrucible } from '../gameplay/BossCrucible';
 import type { BiomeId } from '../gameplay/Biomes';
 import { LoreArchive } from '../lore/LoreArchive';
 import { LoreDirector, type LoreCheckpoint } from '../lore/LoreDirector';
@@ -60,7 +61,7 @@ export class GameLore {
       const y=Math.max(0,Math.min(w.height-1,Math.floor(p.y+p.height/2)));
       this.director.sample(g.temperature[y],g.oxygen[y],g.pressure[y]);
     }
-    if(d.boss&&!d.boss.dead)this.director.bossPhase(d.boss.phase);
+    if(d.boss instanceof BossCrucible&&!d.boss.dead)this.director.bossPhase(d.boss.phase);
   }
   plaqueAvailable() { return Boolean(this.available()); }
   private available() {

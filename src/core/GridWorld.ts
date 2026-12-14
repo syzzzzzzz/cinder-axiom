@@ -17,6 +17,8 @@ export class GridWorld {
   traceSwap?: (a:number,b:number)=>void;
   traceConversion?: (i:number,from:number,to:number)=>void;
   traceProcess?: (i:number,mask:number,joules:number)=>void;
+  /** Counts field sources on committed set operations; packet swaps conserve total sources. */
+  materialPopulationChange?: (from: number, to: number) => void;
   crystalOptics = false;
   onStructureCut?: (x:number,y:number,previous:number,next:number)=>void;
   private shellX = 0;
@@ -72,6 +74,7 @@ export class GridWorld {
       lightMetaRGBA: new Uint32Array(n),
       bgColorRGBA: new Uint32Array(n),
     };
+    this.materialPopulationChange = undefined;
     Object.assign(this, next);
     this.width = width;
     this.height = height;
@@ -112,7 +115,10 @@ export class GridWorld {
     this.charge[i] = 0;
     this.colorRGBA[i] = color(m, x, y);
     this.lightMetaRGBA[i] = meta(m);
-    if (previous !== m) this.onStructureCut?.(x,y,previous,m);
+    if (previous !== m) {
+      this.materialPopulationChange?.(previous, m);
+      this.onStructureCut?.(x, y, previous, m);
+    }
   }
   /** Committed material transformation (not painting, carriage, deposition or a failed reaction). */
   reactAt(x:number,y:number,m:number,wake=false){

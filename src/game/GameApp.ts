@@ -1,4 +1,3 @@
-import { mountQaRecorder } from '../qa/QaRecorder';
 import { observeQaErrors } from '../qa/QaCapture';
 import { bindContinueMenu } from './ContinueMenu';
 import { createDungeonAutosave } from './DungeonAutosave';
@@ -104,8 +103,10 @@ export class GameApp {
     }, telemetry.benchmark, () => !session.benchmarkActive);
     router.toggleDebugBar(false);
     router.enterMenu();
-    if (readQaErrors) mountQaRecorder(session, actions.stopInput, readQaErrors);
+    if (readQaErrors) {
+      void import('../qa/QaRecorder').then(qa => qa.mountQaRecorder(session, actions.stopInput, readQaErrors));
+    }
     scheduler.start();
-    void boot.run().then(startThermalTrial);
+    startThermalTrial(); // Benchmark UI stays opt-in; thermal backend detection is non-modal.
   }
 }

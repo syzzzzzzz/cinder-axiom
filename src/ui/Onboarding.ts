@@ -70,7 +70,8 @@ export class Onboarding {
     this.stop();
     const d = this.session.dungeon;
     if (!replay && !this.store.firstRun || d.run.floor !== 1 || d.run.isSandboxed || !d.tower?.encounters) return;
-    const g = this.lesson = new FirstDescent(this.store);
+    const g = this.lesson = new FirstDescent(this.store,
+      d.wizard.wands.slots[0]?.rig?.FIELD_MOD === 'igniter' && d.wizard.wands.slots[0]?.rig?.COUPLER === 'direct');
     const { x, y } = d.layout.spawn;
     d.wizard.wands.onRigContact = (a, b, rig) => g.contact(a - x, b - y, rig, d.wizard.wands.casts);
   }
@@ -135,7 +136,7 @@ export class Onboarding {
       this.lastTouch = touch;
       this.lastKey = key ?? '';
       document.body.dataset.guide = cue;
-      const line = guideText(cue, touch || key === 'button').replace(' E ', ' ' + (key || 'E') + ' ');
+      const line = guideText(cue, touch || key === 'button', g.ignition).replace(' E ', ' ' + (key || 'E') + ' ');
       this.band.hidden = !!open;
       if (open && modal) {
         const head = modal.querySelector('h2')!;

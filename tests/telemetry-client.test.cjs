@@ -88,12 +88,13 @@ test('hidden and paused time excluded; causal kill classes and death receipt are
   const r=optedIn(true);r.c.start(1,'MINES');await flush();
   r.step(500);r.c.setVisible(false);r.step(700);r.c.setPlaying(false);r.c.setVisible(true);
   r.step(500);r.c.setPlaying(true);r.step(250);r.c.location(3,'CORROSIVE');
-  for(const k of ['direct','breach','environment','backdraft'])r.c.kill(k);
+  for(const k of ['direct','breach','environment','backdraft','physicalChain'])r.c.kill(k);
   r.c.pick('fireWard');r.c.pick('arbitrary user text');r.c.finish('death');r.c.finish('death');
   const [a,b,c,d]=r.sent;
   assert.deepEqual(r.sent.map(x=>x.type),['run_start','shrine_pick','player_death','run_end']);
   assert.equal(b.pick,'fireWard');assert.equal(c.activeMs,750);assert.equal(d.outcome,'death');
-  assert.deepEqual([c.depth,c.biome,c.kills,c.environmentKills,c.breachKills,c.backdraftKills],[3,'CORROSIVE',4,3,1,1]);
+  assert.deepEqual([c.depth,c.biome,c.kills,c.environmentKills,c.breachKills,c.backdraftKills,c.physicalChainKills],
+    [3,'CORROSIVE',5,4,1,1,1]);
   r.step(30000);r.c.start(1,'MINES');const restart=r.sent.at(-1);
   assert.equal(restart.restartedWithin30s,true);assert.equal(restart.previousDeathRunId,a.runId);
   r.c.finish('death');r.step(30001);r.c.start(1,'MINES');assert.equal(r.sent.at(-1).previousDeathRunId,undefined);

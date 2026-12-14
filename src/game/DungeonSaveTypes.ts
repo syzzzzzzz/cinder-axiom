@@ -47,8 +47,9 @@ export const dungeonSaveTypes: HostAdapter[] = [
     ...row('faraday-boss', PhysicalBoss),
     encode: v => (v as PhysicalBoss).save(),
     decode: (x, refs) => {
-      const b = new PhysicalBoss(refs.sim as SimulationEngine);
-      b.restore(x as ReturnType<PhysicalBoss['save']>);
+      const state = x as ReturnType<PhysicalBoss['save']>;
+      const b = new PhysicalBoss(refs.sim as SimulationEngine, state.mainline === true);
+      b.restore(state);
       return b;
     },
   },

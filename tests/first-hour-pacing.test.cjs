@@ -102,7 +102,8 @@ test('validated routes stock gated packs on every biome without changing terrain
     for (const [index, site] of layout.encounters.entries()) {
       const guards = layout.enemies.filter(q => q.encounter === index);
       assert.equal(guards.length, 3);
-      assert.ok(guards.every(e => e.y + enemyStats[e.kind][1] === site.y + 6));
+      assert.equal(guards.filter(e => e.elite).length, Number(index === 2));
+      assert.ok(guards.every(e => e.y + enemyStats[e.kind][1] + (e.elite ? 2 : 0) === site.y + 6));
     }
   }
 });

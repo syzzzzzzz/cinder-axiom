@@ -1,6 +1,9 @@
+import { solveBoundedMagnetic } from './BoundedMagneticSolve';
 import type { GridWorld } from '../core/GridWorld';
 import { properties } from '../core/materials';
 import { CoarsePoisson } from './CoarsePoisson';
+
+export type FieldBounds = { left: number; right: number; top: number; bottom: number };
 
 export interface ConductorOverlay {
   /** Optional moving solid on a grid cell vacated by extraction. */
@@ -44,11 +47,13 @@ export class MagneticFieldEddy {
   }
 
   /** A coarse stream-function node is never shared by disconnected sheets. */
-  materials(overlay?: ConductorOverlay) {
+  materials(overlay?: ConductorOverlay, box?: FieldBounds) {
     const w = this.w, nx = this.stream.nx;
     this.conductivity.fill(0);
     this.stream.status.fill(2);
-    for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) {
+    const left = box?.left ?? 0, top = box?.top ?? 0;
+    const right = box?.right ?? w.width, bottom = box?.bottom ?? w.height;
+    for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
       const i = y * w.width + x;
       const s = SIGMA[w.mat[i]] || overlay?.sigmaAt(x, y) || 0;
       this.fineSigma[i] = s;
@@ -56,7 +61,7 @@ export class MagneticFieldEddy {
       const tile = ((y >> 2) + 2) * nx + (x >> 2) + 2;
       this.conductivity[tile] += s / 16;
     }
-    for (let y = 0; y + 3 < w.height; y += 4) for (let x = 0; x + 3 < w.width; x += 4) {
+    for (let y = top; y + 3 < bottom; y += 4) for (let x = left; x + 3 < right; x += 4) {
       const tile = ((y >> 2) + 2) * nx + (x >> 2) + 2;
       if (!this.conductivity[tile]) continue;
       let full = true;
@@ -67,10 +72,10 @@ export class MagneticFieldEddy {
     }
   }
 
-  solve(bz: Float64Array, previous: Float64Array, overlay?: ConductorOverlay) {
+  solve(bz: Float64Array, previous: Float64Array, overlay?: ConductorOverlay, box?: FieldBounds) {
     const p = this.stream, nx = p.nx, ny = p.ny;
     this.zero();
-    this.materials(overlay);
+    this.materials(overlay, box);
     let changed = false;
     for (let y = 2; y < ny - 2; y++) for (let x = 2, i = 2 + y * nx; x < nx - 2; x++, i++) {
       if (p.status[i] !== 1) continue;
@@ -91,9 +96,9 @@ export class MagneticFieldEddy {
       p.ky[i - nx] = this.face(s, i - nx);
     }
     if (!changed) return;
-    p.solve(18, 1.35);
-    this.prolong();
-    this.computeHeat();
+    if (box) solveBoundedMagnetic(p, box, 18, 1.35); else p.solve(18, 1.35);
+    this.prolong(box);
+    this.computeHeat(box);
   }
 
   private face(s: number, j: number) {
@@ -110,9 +115,11 @@ export class MagneticFieldEddy {
     this.motional.fill(0);
   }
 
-  private prolong() {
+  private prolong(box?: FieldBounds) {
     const { width, height } = this.w, sigma = this.fineSigma, p = this.stream, nx = p.nx, v = p.potential;
-    for (let y = 1; y < height; y++) for (let x = 1, j = y * width + 1; x < width; x++, j++) {
+    const left = Math.max(1, (box?.left ?? 0) + 1), top = Math.max(1, (box?.top ?? 0) + 1);
+    const right = box?.right ?? width, bottom = box?.bottom ?? height;
+    for (let y = top; y < bottom; y++) for (let x = left, j = y * width + left; x < right; x++, j++) {
       if (!(sigma[j] && sigma[j - 1] && sigma[j - width] && sigma[j - width - 1])) continue;
       const ax = (x + 6) * .25, ay = (y + 6) * .25, xx = ax | 0, yy = ay | 0, i = yy * nx + xx;
       const dx = ax - xx, dy = ay - yy;
@@ -145,9 +152,11 @@ export class MagneticFieldEddy {
     return Math.min(MAX_DOSE, ENERGY_GAIN * .5 * (r * r + l * l + b * b + t * t) / s);
   }
 
-  private computeHeat() {
+  private computeHeat(box?: FieldBounds) {
     const nx = this.stream.nx;
-    for (let y = 0; y < this.w.height; y++) for (let x = 0; x < this.w.width; x++) {
+    const left = box?.left ?? 0, right = box?.right ?? this.w.width;
+    const top = box?.top ?? 0, bottom = box?.bottom ?? this.w.height;
+    for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
       if (!this.fineSigma[y * this.w.width + x]) continue;
       const heat = this.fineHeat[y * this.w.width + x] = this.dose(x, y);
       this.energy[((y >> 2) + 2) * nx + (x >> 2) + 2] += heat;

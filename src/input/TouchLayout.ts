@@ -77,12 +77,13 @@ export function geometry(id: KeyId, width: number, height: number, config: Touch
   const gap = 6, unit = 44 * k + gap;
   // Keep the action grid at the lower right, the controller and belt at the lower left.
   const right = width - 32 * k - 9, inner = right - 54 * k - 7;
-  const bottom = height - 28 * k - 6, rise = 58 * k + 6;
+  const portrait = height > width;
+  const bottom = height - 28 * k - 6, rise = portrait ? 54 * k + 7 : 58 * k + 6;
   const pitch = Math.min(unit, (inner - 33 * k - 9) / 5);
   const size = id.startsWith('wand') || id === 'flask' ? Math.min(40 * k, pitch - gap) : regular;
   const belt = (i: number): [number, number] => [8 + pitch * (i + .5), height - size / 2 - 5];
   const positions: Record<KeyId, [number, number]> = {
-    stick: [38 * k + 8, height - 83 * k - 19],
+    stick: [38 * k + 8, height - 83 * k - (portrait ? 11 : 19)],
     cast: [right, bottom-rise], jump: [right, bottom], dash: [right, bottom-rise*2],
     interact: [inner, bottom], kick: [inner, bottom-rise], dive: [inner, bottom-rise*2],
     sandbox: [width - unit * 3.5, size / 2 + 4],

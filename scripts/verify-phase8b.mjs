@@ -20,8 +20,8 @@ try{
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port);
   await page.waitForFunction(()=>!!window.__GAME_API__,null,{timeout:60000});
   await page.evaluate(()=>window.__GAME_API__.setLightingBackend('legacy'));
+  await page.locator('#hubUtility').click();
   await page.locator('#hubRun button[type=submit]').click({force:true,timeout:60000});
-  await page.locator('#runKitPicker summary').click();
   const picker=page.locator('#starterPayload');
   const ids=await picker.locator('option').evaluateAll(els=>els.map(el=>el.value).filter(Boolean));
   assert.equal(ids.length,6);

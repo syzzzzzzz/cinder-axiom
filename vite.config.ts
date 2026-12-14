@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 const isolatedHeaders = {
@@ -6,10 +7,20 @@ const isolatedHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+const qa = process.env.MININOITA_QA_RECORDER === '1';
+const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+
 export default defineConfig({
+  plugins: [{
+    name: 'cinder-build-flavor',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'cinder-build.json',
+        source: JSON.stringify({ schema: 1, name: 'cinder-axiom', version, flavor: qa ? 'qa' : 'release' }) + '\n' });
+    },
+  }],
   define: {
-    __FIELD_SOLVER__: JSON.stringify(process.env.MININOITA_FIELD_SOLVER ?? ''),
-    __QA_RECORDER__: process.env.MININOITA_QA_RECORDER === '1',
+    __QA_RECORDER__: qa,
   },
   // The PHS3 kernel graph uses constructor names as existing on-disk type tags.
   esbuild: { keepNames: true },

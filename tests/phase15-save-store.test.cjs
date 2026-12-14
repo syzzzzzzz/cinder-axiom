@@ -81,13 +81,13 @@ test('15.3 Continue cannot double-enter, restore after leaving menu, or erase a 
   const store = new DungeonSaveStore(() => db);
   const db = backend();
   await store.save(Uint8Array.of(3));
-  const button = new EventTarget(), hub = {}, note = {};
+  const button = new EventTarget(), hub = {}, note = { dataset: {} };
   const nodes = { '#hubContinue': button, '#modeHub': hub, '#hubSaveStatus': note };
   const original = global.document;
   global.document = { querySelector: key => nodes[key] };
   t.after(() => { if (original === undefined) delete global.document; else global.document = original; });
   let calls = 0, menu = true;
-  const detach = bindContinueMenu(() => { calls++; return false; }, () => menu, store);
+  const detach = bindContinueMenu(() => { calls++; return false; }, () => menu, store, async bytes => assert.deepEqual(bytes, Uint8Array.of(3)));
   const click = () => button.dispatchEvent(new Event('click'));
   const settle = () => new Promise(resolve => setImmediate(resolve));
   await settle();
