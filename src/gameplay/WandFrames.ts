@@ -43,6 +43,22 @@ export abstract class WandFrames {
     return true;
   }
 
+  /** Scripted diagnostic: launch via the same projectile, without replacing a paid-for rig. */
+  withDemoFireball(index: number, cast: () => void) {
+    if (!this.slots[index]) return false;
+    const saved = this.slots[index], prior = this.selected;
+    const demo = wand('泄洪演示火球', 'NONE', 'FIREBALL', 7, 22, 90, 33, 0, 5);
+    this.slots[index] = demo;
+    this.selected = index;
+    try { cast(); }
+    finally {
+      this.slots[index] = saved;
+      this.carry.delete(demo);
+      this.selected = prior;
+    }
+    return true;
+  }
+
   manaCost(i = this.selected) {
     const w = this.slots[i];
     return w && (!w.rig || readyRig(w.rig)) ? volleyCost(w, this.ascensions) : 0;

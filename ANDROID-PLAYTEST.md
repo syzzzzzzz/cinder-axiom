@@ -1,4 +1,4 @@
-# Cinder Axiom 安卓合并测试版 · 2.3.1-qa.6
+# Cinder Axiom 安卓合并测试版 · 2.3.1-qa.7
 
 本版把起始装备改为一把组装好的主武器和一个备用框架。循灯找据点，清场捡零件。
 沿用上一版的引路、升华、防误触、地形保护和本机 BUG 记录。
@@ -6,7 +6,7 @@
 破岩膛体需持续引导至少 200 毫秒。普通战斗膛体不挖空石质房体。
 本包为离线测试版，Android 8 及以上，需要支持 WebGL 2 的系统 WebView。
 
-- 应用 ID `com.mininoita.demo.playtest`，versionCode 20308。
+- 应用 ID `com.mininoita.demo.playtest`，versionCode 20309。
   与既有同签名的独立试玩包兼容；不会覆盖正式应用 ID 下的存档。
 - 屏幕边缘的 `BUG` 可拖动。点按暂停并记录问题，支持标签、备注、
   截图和可选 PHS3 快照。数据保存在本机，可从「查看已记列表」导出 ZIP。
@@ -25,7 +25,7 @@
 ```sh
 npm ci
 MININOITA_QA_RECORDER=1 npm run build
-python android/build_apk.py --playtest --qa --output cinder-axiom-2.3.1-qa.6.apk
+python android/build_apk.py --playtest --qa --output cinder-axiom-2.3.1-qa.7.apk
 ```
 
 未指定现有签名时，构建脚本使用本机调试签名；不保证可覆盖已安装 APK。

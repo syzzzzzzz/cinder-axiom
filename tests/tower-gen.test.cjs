@@ -28,7 +28,12 @@ test('deterministic rooms, traps and enemies; crude changes all natural water, i
 test('live frozen-vault spell, terrain, AI and loot integrate into a real breach kill',()=>{
  const {DungeonLab}=require('../.test-build/gameplay/DungeonLab'),{WizardLab}=require('../.test-build/gameplay/WizardLab');
  const s=new SimulationEngine(),w=new WizardLab(),d=new DungeonLab(s,w);
- d.start('MININOITA-5B',{large:true});d.jump(6,'FROZEN_VAULT',['PERPETUAL_DARKNESS']);w.wands.configure(0,'NONE','FIREBALL');w.fireTap=true;
+ d.start('MININOITA-5B',{large:true});d.jump(6,'FROZEN_VAULT',['PERPETUAL_DARKNESS']);
+ const owned=w.wands.slots[0];
+ assert.ok(owned.rig);
+ assert.equal(w.wands.configure(0,'NONE','FIREBALL'),false);
+ assert.ok(w.wands.withDemoFireball(0,()=>{w.fireTap=true;s.step();d.step();}));
+ assert.equal(w.wands.slots[0],owned);
  let reward=false;for(let tick=0;tick<480&&!reward;tick++){s.step();d.step();reward=d.enemies.notices.some(p=>p.text==='BREACH KILL! +3x GOLD');}
  assert.ok(reward);assert.ok(d.enemies.envKills>=1);assert.equal(w.wands.casts,1);assert.ok(w.player.hp>0);
 });

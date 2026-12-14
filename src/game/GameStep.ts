@@ -87,25 +87,20 @@ export function createGameStep(
     if (session.isDungeon()) {
       const pending = session.scriptedCast;
       session.scriptedCast = null;
-      if (pending) {
-        const p = session.wizard.wands.slots[pending.slot];
-        p.cooldown = 0;
-        p.mana = p.manaMax;
-        session.wizard.wands.select(pending.slot);
-        session.wizard.wands.configure(pending.slot, 'NONE', 'FIREBALL');
-        session.wizard.fireTap = true;
-      }
       const stateBefore = session.dungeon.run.state,
         castBefore = session.wizard.wands.casts;
-      session.dungeon.step();
+      if (pending) {
+        session.wizard.resetCast();
+        session.wizard.wands.withDemoFireball(pending.slot, () => {
+          session.wizard.fireTap = true;
+          session.dungeon.step();
+        });
+        hud.wizardHUD.sync();
+      } else session.dungeon.step();
       session.lore.step();
       audio.afterCombat(castBefore);
       if (stateBefore === 'playing' && (session.dungeon.run.state as string) === 'dead')
         audio.sound.stinger('death');
-      if (pending) {
-        session.wizard.wands.configure(pending.slot, pending.modifier, pending.projectile);
-        hud.wizardHUD.sync();
-      }
       if (session.dungeon.picked) {
         const p = session.wizard.player;
         audio.sound.pickup(session.dungeon.picked,p.x,p.y);
