@@ -66,12 +66,15 @@ try {
         const clashes=[...document.querySelectorAll('#tacticalMapDock,#dungeonBar,#touch-controls button')]
           .filter(e=>!e.hidden&&overlaps(r,box(e))).map(e=>e.id||e.dataset.touchId);
         const ids=['hpText','staminaText','manaText','energyLabel'];
-        const sizes=ids.map(id=>parseFloat(getComputedStyle(document.getElementById(id)).fontSize));
+        const text=ids.map(id=>{
+          const e=document.getElementById(id);
+          return {id,size:parseFloat(getComputedStyle(e).fontSize),excess:e.scrollWidth-e.clientWidth};
+        });
         const {ox,oy}=window.qaOilFixture;
         let oil=0;
         for(let y=oy;y<oy+4;y++) for(let x=ox;x<ox+5;x++) if(w.mat[y*w.width+x]===5)oil++;
         const meter=id=>document.getElementById(id);
-        return { clashes,sizes,oil,fill:wands.slots[0].aliquot,level:meter('payloadLevel').value,
+        return { clashes,text,oil,fill:wands.slots[0].aliquot,level:meter('payloadLevel').value,
           label:meter('energyLabel').textContent,hp:meter('hpText').textContent,heat:meter('rigHeat').value,
           wound:box(meter('recoverableWound')).width,activeWound:p.resources.wound,
           visible:[r.x,r.y,r.right,r.bottom],levelsInside:box(meter('payloadLevel')).bottom<=innerHeight };
@@ -81,7 +84,7 @@ try {
       assert.ok(result.fill>0&&result.level===result.fill);
       assert.ok(result.oil<20&&result.fill>=20-result.oil);
       assert.ok(result.heat>40&&result.label==='蓄能'&&result.hp.endsWith('/124'));
-      assert.ok(result.sizes.every(n=>n>=13),JSON.stringify(result));
+      assert.ok(result.text.every(n=>n.size>=13&&n.excess<=2),JSON.stringify(result));
       assert.deepEqual(result.clashes,[],JSON.stringify(result));
       assert.ok(result.visible[0]>=0&&result.visible[1]>=0&&result.visible[2]<=width&&result.visible[3]<=height);
       assert.ok(result.levelsInside);

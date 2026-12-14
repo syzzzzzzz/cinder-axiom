@@ -1,4 +1,4 @@
-body #wizardHUD[data-living=true] .stat {
+body #wizardHUD[data-living=true] .stat:has(#lifeTube, .livingPair) {
   grid-template-columns: 2.2em minmax(34px, 1fr) minmax(3.9em,max-content);
 }
 body #wizardHUD[data-living=true] .stat output { text-align: end; }

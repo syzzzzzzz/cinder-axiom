@@ -21,7 +21,7 @@ export class AscensionHUD {
     this.meter.max = ESSENCE_CAP;
     this.meter.setAttribute('aria-label', '炼金精粹');
     this.bar.append(node('span', '升华'), this.meter, this.count);
-    document.getElementById('playerHp')!.parentElement!.after(this.bar);
+    document.getElementById('playerHp')!.closest('.stat')!.after(this.bar);
     const dialog = this.dialog;
     dialog.id = 'ascension-choice';
     dialog.setAttribute('aria-label', '炼金升华 · 三选一');
