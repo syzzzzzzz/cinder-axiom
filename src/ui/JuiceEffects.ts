@@ -7,6 +7,9 @@ export type Notice =
   | 'BURNING!'
   | 'CORRODED!'
   | '炼金补给 +生命 / 法力'
+  | '炼金补给 +生命 / 蓄能'
+  | '电容蓄能中'
+  | `${'密库护壳' | '炼金晶核'} · +${number} 生命上限`
   | import('../gameplay/PhysicalCriticals').Critical
   | 'NO MANA'
   | `已收容【${string}】 · ${string}`;
@@ -17,6 +20,8 @@ const inks: Partial<Record<Notice, string>> = {
   'BURNING!': '#ff8947',
   'CORRODED!': '#a5e852',
   '炼金补给 +生命 / 法力': '#9ffed9',
+  '炼金补给 +生命 / 蓄能': '#9ffed9',
+  '电容蓄能中': '#b5b0be',
   '爆燃暴击': '#f99b51',
   '感电暴击': '#74e9ff',
   '碎裂暴击': '#c4efff',

@@ -66,9 +66,11 @@ export interface SpellTarget {
 }
 export interface WandSlot {
   rig?: import("./ModularWeapons").Rig;
+  charge?: number;
   heat?: number;
   overheated?: boolean;
   aliquot?: number;
+  aliquotMaterial?: number;
   program?: readonly import('./WandProgram').ProgramCard[];
   rarity?: 'common' | 'uncommon' | 'rare';
   affix?: import('./WandAffixes').WandAffix;

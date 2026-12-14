@@ -1,3 +1,4 @@
+import { RIG_CAPACITY, TANK_CAPACITY, cartridgeAccepts } from './RigEnergy';
 import { isRig, readyRig, rigWand } from './ModularWeapons';
 import { BELT_SIZE } from './WandBelt';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -50,7 +51,9 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
       check(isRig(w.rig) && !w.program && !w.affix && !w.infusion && w.projectile === rigWand(w.rig).projectile);
       check(w.modifier === 'NONE' && w.amplifier === 'BALANCED');
       check(typeof w.heat === 'number' && w.heat >= 0 && w.heat <= 100 && typeof w.overheated === 'boolean');
-      check(w.aliquot !== undefined && uint(w.aliquot) && w.aliquot <= 24);
+      check(w.aliquot !== undefined && uint(w.aliquot) && w.aliquot <= TANK_CAPACITY);
+      check(w.charge === undefined || typeof w.charge === 'number' && w.charge >= 0 && w.charge <= RIG_CAPACITY);
+      check(w.aliquotMaterial === undefined || w.aliquot > 0 && cartridgeAccepts(w.rig.PAYLOAD, w.aliquotMaterial));
       Object.freeze(w.rig);
     }
     if(w.program){check(previewProgram(w.program).ok);Object.freeze(w.program);}
@@ -65,8 +68,12 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
   const restored=data.moving.map(({pierced,spray,infusion,role,...shot})=>{
     check(Object.hasOwn(spells,shot.p)&&[shot.x,shot.y,shot.vx,shot.vy,shot.dist].every(Number.isFinite));
     if (shot.rig !== undefined) {
-      check(isRig(shot.rig) && readyRig(shot.rig) && shot.p === 'SPARK_BOLT');
-      check(shot.aliquot === undefined || uint(shot.aliquot) && shot.aliquot <= 24);
+      check(isRig(shot.rig) && readyRig(shot.rig) && shot.p === rigWand(shot.rig).projectile);
+      check(shot.aliquot === undefined || uint(shot.aliquot) && shot.aliquot <= TANK_CAPACITY);
+      check(shot.aliquotMaterial === undefined ||
+        (shot.aliquot ?? 0) > 0 && cartridgeAccepts(shot.rig.PAYLOAD, shot.aliquotMaterial));
+      check(shot.rigPower === undefined || typeof shot.rigPower === 'number' &&
+        shot.rigPower >= 1 && shot.rigPower <= 1.275);
       check(shot.venting === undefined || typeof shot.venting === 'boolean');
       Object.freeze(shot.rig);
     }

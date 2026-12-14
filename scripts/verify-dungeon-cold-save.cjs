@@ -39,6 +39,10 @@ function advance(f, until) {
 function arrange(f) {
   const d = f.d, p = d.wizard.player, w = d.wizard.wands;
   advance(f, 8);
+  assert.ok(p.growHealth(16));
+  assert.ok(p.hurt(12, '落石'));
+  p.reinforceShell();
+  p.resources.pressure = 38;
   assert.ok(w.installProgram(0, ['ON_TIMER', 'SPARK_BOLT', 'REVERSE', 'BRINE_ORB']));
   d.wizard.aimX = p.x + 45;
   d.wizard.aimY = p.y + 4;
@@ -62,10 +66,15 @@ async function main() {
   if (mode === 'resume') {
     assert.equal(f.sim.ticks, 10);
     assert.equal(f.d.wizard.wands.programs.active.length, 1);
+    const p = f.d.wizard.player;
+    assert.equal(p.maxHp, 116);
+    assert.ok(p.resources.wound > 0 && p.resources.wounds.length === 1);
+    assert.equal(p.resources.shell, 24);
+    assert.ok(p.resources.pressure >= 38 && p.resources.pressure < 42);
     assert.equal(pocketBottleState(f.d).held.length, 11);
     assert.ok(f.lore.seen.includes('START') && f.lore.queue.every(v => v.id !== 'START'));
     console.log(JSON.stringify({ mode, restoredTick: f.sim.ticks, preSteps: 0, inputHistory: 0,
-      activeProgram: true, bottle: 11, loreNotReplayed: true }));
+      activeProgram: true, bottle: 11, loreNotReplayed: true, aliveResources: p.resources }));
   }
   advance(f, 43);
   const host = await capture(f), kernel = await saveCheckpoint(f.sim, f.structures, {}, true);

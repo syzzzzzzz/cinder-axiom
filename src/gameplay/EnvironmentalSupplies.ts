@@ -1,8 +1,13 @@
+import { refreshWeapon } from './RigEnergy';
+import type { WandSlot } from './WandCatalog';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { enemyLineOfSight, hard } from './EnemyTerrain';
 
-type Receiver = { x: number; y: number; width: number; height: number; hp: number; dead?: boolean };
-type Mana = { mana: number; manaMax: number };
+type Receiver = {
+  x: number; y: number; width: number; height: number; hp: number;
+  maxHp?: number; heal?: (n: number) => number; dead?: boolean;
+};
+type Mana = Pick<WandSlot, 'rig' | 'charge' | 'mana' | 'manaMax'>;
 type Orb = { x: number; y: number; count: number };
 const CAPACITY = 64;
 
@@ -38,8 +43,9 @@ export class EnvironmentalSupplies {
       }
     }
     if (collected) {
-      p.hp = Math.min(100, p.hp + collected * 5);
-      wand.mana = Math.min(wand.manaMax, wand.mana + collected * 18);
+      if (p.heal) p.heal(collected * 5);
+      else p.hp = Math.min(p.maxHp ?? 100, p.hp + collected * 5);
+      refreshWeapon(wand, collected * 18);
     }
     return collected;
   }

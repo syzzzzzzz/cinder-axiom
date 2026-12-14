@@ -1,3 +1,4 @@
+import { refreshWeapon } from './RigEnergy';
 import { PORTABLE_WELDER } from './PartsInventory';
 import { recipeHash } from './AlchemyAnvil';
 import { onKill, powers } from './AscensionPowers';
@@ -46,12 +47,12 @@ export function takeAscension(d: DungeonLab, index: number) {
   const a = d.run.ascension, { player, wands } = d.wizard;
   const pick = a.offers[index];
   if (d.run.state !== 'ascend' || !pick || a.charge < ESSENCE_CAP) return false;
-  if (pick === 'heal') player.hp = 100;
+  if (pick === 'heal') player.heal(player.maxHp);
   else if (pick === 'reload') {
-    player.stamina = player.staminaMax;
+    player.recoverMomentum(100);
     for (const w of wands.slots) {
       w.cooldown = 0;
-      w.mana = w.manaMax;
+      refreshWeapon(w, Infinity);
       w.remaining = w.burst;
     }
   }

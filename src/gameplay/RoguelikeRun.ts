@@ -1,3 +1,4 @@
+import { forgeVitality, type ShrineVitality } from './DungeonResourceRewards';
 import { BASE_RIG, PARTS } from './ModularWeapons';
 import { isPart, newToolbox, addPart, type PartsInventory } from './PartsInventory';
 import { choosePart, readPartsArchive } from './PartsCodex';
@@ -7,7 +8,6 @@ import { AlchemyAnvil } from './AlchemyAnvil';
 import { ELEMENT_IDS } from './ElementSpellStats';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile, type Wands } from './Wands';
-
 import { MUTATOR_IDS } from './Mutators';
 import { BIOME_IDS as biomeIds } from './Biomes';
 type Biome = (typeof biomeIds)[number];
@@ -306,7 +306,7 @@ export class RoguelikeRun {
       [this.choices[i], this.choices[j]] = [this.choices[j], this.choices[i]];
     }
   }
-  reachExit(player: { hp: number }, modular = false) {
+  reachExit(player: ShrineVitality, modular = false) {
     if (this.state !== 'playing' || player.hp <= 0) return false;
     if (this.floor === 4) {
       this.state = this.large ? 'choice' : 'victory';
@@ -315,7 +315,7 @@ export class RoguelikeRun {
     }
     this.state = 'rest';
     this.anvil.visit();
-    player.hp = Math.min(100, player.hp + 50);
+    forgeVitality(player, modular);
     this.selected = -1;
     this.rerollCount = 0;
     if (modular) this.dealParts();

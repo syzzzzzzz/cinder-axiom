@@ -1,4 +1,5 @@
 import { wand, type WandSlot } from './WandCatalog';
+import { RIG_CAPACITY } from './RigEnergy';
 
 export const SLOTS = ['CHASSIS', 'PAYLOAD', 'FIELD_MOD', 'COUPLER'] as const;
 export type RigSlot = typeof SLOTS[number];
@@ -105,6 +106,6 @@ export function rigWand(source: Rig): WandSlot {
     rig.CHASSIS === 'prism' ? 'PRISM_BEAM' : 'SPARK_BOLT';
   return {
     ...wand(stats.name, 'NONE', carrier, stats.delay, 22, 90, 33, 0, 5),
-    rig, heat: 0, overheated: false, aliquot: 0,
+    rig, charge: RIG_CAPACITY, heat: 0, overheated: false, aliquot: 0,
   };
 }

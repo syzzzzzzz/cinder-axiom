@@ -70,6 +70,8 @@ jobs:
           if-no-files-found: warn
       - name: Check alchemy HUD, notice clearances and control opacity
         run: node scripts/verify-mobile-alchemy-ui.mjs "$RUNNER_TEMP/mobile-alchemy-ui.json"
+      - name: Check living-resource gauges and physical intake
+        run: node scripts/verify-living-resources.mjs "$RUNNER_TEMP/living-resources.json"
       - name: Play all four tutorial steps using desktop and touch input
         run: node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding.json"
       - name: Check crisp world text and native audio preferences
@@ -83,6 +85,7 @@ jobs:
           path: |
             ${{ runner.temp }}/mobile-alchemy-ui.json
             ${{ runner.temp }}/onboarding.json
+            ${{ runner.temp }}/living-resources.json
             ${{ runner.temp }}/world-lettering.log
             ${{ runner.temp }}/u3-audio.json
           if-no-files-found: warn

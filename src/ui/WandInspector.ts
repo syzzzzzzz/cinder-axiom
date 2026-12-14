@@ -1,3 +1,4 @@
+import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
 import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
@@ -77,7 +78,9 @@ export class WandInspector {
     if (!s) return;
     this.title.textContent='法杖检视 · '+s.name;
     const charge=s.amplifier==='BLOOD' ? Math.ceil(s.rechargeTime/2) : s.rechargeTime;
-    const stats='法力 '+Math.floor(s.mana)+'/'+s.manaMax+' · 回蓝 '+s.manaRegen+'/秒 · 间隔 '+
+    const energy = s.rig ? '电容 '+Math.floor(rigCharge(s))+'/'+RIG_CAPACITY+' · 热容 '+Math.round(s.heat ?? 0)+'%' :
+      '法力 '+Math.floor(s.mana)+'/'+s.manaMax+' · 回蓝 '+s.manaRegen+'/秒';
+    const stats=energy+' · 间隔 '+
       (castDelayTicks(s)/60).toFixed(2)+' 秒 · 充能 '+(charge/60).toFixed(2)+' 秒 · 散射 '+wandSpread(s)+'°';
     if (this.stats.textContent!==stats) this.stats.textContent=stats;
     const ids=[s.modifier,s.projectile,s.amplifier];
