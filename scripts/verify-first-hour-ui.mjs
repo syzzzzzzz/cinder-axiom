@@ -65,10 +65,9 @@ try {
       api.paintWorldLine('AIR', x - 24, y, x + 45, y, 4);
       const fixture = {
         lens: api.paintWorldLine('PRISM_CRYSTAL', x, y, x, y, 0),
-        carrier: w.configure(slot, 'NONE', 'PRISM_BEAM'),
-        focus: w.setAmplifier(slot, 'STABLE_FOCUS'),
+        carrier: w.setRig(slot, { ...w.slots[slot].rig, CHASSIS: 'prism' }),
       };
-      if (!fixture.lens || !fixture.carrier || !fixture.focus) throw new Error(JSON.stringify(fixture));
+      if (!fixture.lens || !fixture.carrier) throw new Error(JSON.stringify(fixture));
       w.clearProgram(slot);
       w.step(sim, x - 24, y + .5, x, y + .5, true);
       return w.lastPrismRays.filter(r => r.depth === 1).length;
