@@ -18,7 +18,7 @@ const windows=new WeakMap<SimulationEngine,SimulationEngine>();
 
 /** Temporary insulating patch; all quantities in solver units. Never enables scene-wide field ticking. */
 export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:number,angle:number,
-  polarity:number,targets:readonly SpellTarget[]=[]){
+  polarity:number,targets:readonly SpellTarget[]=[],retract=false){
   const w=s.world,x=Math.floor(px),y=Math.floor(py),ox=x-H,oy=y-H;
   const result={card,x,y,polarity,placed:0,current:0,fluxRate:0,heat:0,hydrogen:0,dissolved:0,impulse:0};
   if(!Number.isFinite(px+py+angle)||w.isBedrock(x,y))return result;
@@ -29,10 +29,15 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
     if(solder&&dose>0)for(const t of targets)t.onFieldHeat?.(a,b,dose,kind);
   }
   const vertical=Math.abs(Math.sin(angle))>Math.abs(Math.cos(angle));
+  const contacts: [number, number][] = [];
   const put=(t:number,d:number,m:number)=>{
     const a=x+(vertical?t:d),b=y+(vertical?d:t);
     if(w.isBedrock(a,b)||w.mat[b*w.width+a]!==M.AIR||!clear(w,px,py,a+.5,b+.5))return false;
-    w.set(a,b,m);s.dirty.touch(a,b);s.changed=true;result.placed++;
+    // A rig's contacts are retractable. They close the solver circuit but must not fill the
+    // room or embed the caster in solid metal. Original launchable program cards stay physical.
+    if (retract) contacts.push([(b-oy)*N+(a-ox),m]);
+    else { w.set(a,b,m);s.dirty.touch(a,b);s.changed=true; }
+    result.placed++;
     return true;
   };
   const back=(vertical?Math.sin(angle):Math.cos(angle))>=0?-1:1;
@@ -67,6 +72,7 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
     patch.mat[i]=m===M.FIRE||m===M.SPARK?M.AIR:m;
     patch.acidStrength[i]=m===M.ACID?w.acidStrength[j]:0;
   }
+  for (const [i,m] of contacts) patch.mat[i]=m;
   const field=new MagneticField(patch),electric=new ElectricField(patch);
   const powered=card==='ELECTRODE_PAIR',passive=card==='GALVANIC_DUST';
   if(powered||passive){

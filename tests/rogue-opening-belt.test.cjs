@@ -8,21 +8,22 @@ const { RoguelikeRun } = require('../.test-build/gameplay/RoguelikeRun');
 const { placeFirstLesson, canReselectStarter } = require('../.test-build/gameplay/DungeonLesson');
 const { ARCHETYPE_IDS, equipArchetype } = require('../.test-build/progression/Archetypes');
 const { BELT_SIZE, equipLoot, wandLabel, wandColor } = require('../.test-build/gameplay/WandBelt');
+const { BASE_RIG, readyRig } = require('../.test-build/gameplay/ModularWeapons');
 const M = require('../.test-build/core/materials');
 
-test('all full dungeon starts retain the same two actions, two real vacancies, one class bottle', () => {
+test('all fresh dungeons start with one assembled rig, an empty frame and one class bottle', () => {
   const r = new RoguelikeRun(), w = new Wands();
   r.start('BELT', {large:true});
   for (const kit of ['oil','storm', ...ARCHETYPE_IDS, 'RANDOM']) {
     assert.ok(kit === 'oil' || kit === 'storm' ? r.chooseKit(w, kit) : equipArchetype(r, w, kit, 30, true));
     assert.equal(Object.values(r.anvil.bottles).reduce((a,b) => a + b, 0), 1);
-    assert.deepEqual(w.slots.map(s => s.projectile), ['SPARK_BOLT','MINING_LASER']);
-    assert.deepEqual(w.slots.map(wandLabel), ['火矢 · 点油打怪','光束 · 长按破岩']);
+    assert.deepEqual(w.slots.map(s => s.rig), [BASE_RIG,{}]);
+    assert.deepEqual(w.slots.map(wandLabel), ['喷流 · 点火','空备用框架']);
     assert.equal(BELT_SIZE - w.slots.length, 2);
     assert.notEqual(wandColor(w.slots[0]), wandColor(w.slots[1]));
-    assert.deepEqual(w.slots.map(s => spells[s.projectile].slice(5)), [[255,152,51], [61,231,255]]);
+    assert.deepEqual(w.slots.map(s => readyRig(s.rig)), [true,false]);
     assert.equal(w.ascensions, r.ascension.owned);
-    w.select(2); w.select(3);
+    w.select(1); w.select(2); w.select(3);
     assert.equal(w.selected, 0);
     if (kit === 'oil') assert.ok(r.amplifiers.includes('OVERHEAT') && r.anvil.bottles.OIL);
     if (kit === 'storm') assert.ok(r.projectiles.includes('WATER_FLASK') && r.anvil.bottles.CRYO_GEL);
@@ -31,7 +32,7 @@ test('all full dungeon starts retain the same two actions, two real vacancies, o
 
 test('found gear fills 3 then 4, survives a save, fires and only swaps the selected slot once full', () => {
   const sim = new SimulationEngine(110,90), r = new RoguelikeRun(), w = new Wands();
-  r.start('BELT', {large:true}); r.chooseKit(w, 'oil');
+  r.start('BELT', {large:true}); w.startAbyssKit();
   const d = {run:r, wizard:{wands:w, player:{x:18,y:20}}, layout:{spawn:{x:18,y:20}}};
   assert.ok(canReselectStarter(d));
   const electric = wand('一', 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 7, 22, 90, 33, 0, 5);

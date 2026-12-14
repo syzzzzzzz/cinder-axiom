@@ -132,7 +132,7 @@ export class WizardHUD {
     const lab = this.lab,
       w = lab.wands,
       slot = w.slots[w.selected];
-    this.program.show(this.run?.state === 'rest');
+    this.program.show(this.run?.state === 'rest' && !slot.rig);
     this.ampLabel.hidden = this.amp.hidden = !this.run;
     const triggerLabel = this.modifiers.labels?.[0], carrierLabel = this.projectiles.labels?.[0];
     if (triggerLabel) say(triggerLabel, this.run ? '① 触发' : '修饰符');
@@ -153,7 +153,7 @@ export class WizardHUD {
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i],
         a = w.slots[i];
-      b.hidden = !a && !this.run;
+      b.hidden = !a && (!this.run || !!slot.rig);
       if (!a) {
         b.title = '拾取新法杖后装入这里';
         b.setAttribute('aria-pressed', 'false');
@@ -204,10 +204,10 @@ export class WizardHUD {
   update() {
     const { player, target, wands } = this.lab,
       slot = wands.slots[wands.selected];
-    this.inspector.update(this.run?.state === 'rest');
+    this.inspector.update(this.run?.state === 'rest' && !slot.rig);
     this.buttons.forEach((b,i) => {
       const wand = wands.slots[i];
-      const hidden = !wand && !this.run;
+      const hidden = !wand && (!this.run || !!slot.rig);
       if (b.hidden !== hidden) b.hidden = hidden;
       const selected = String(i === wands.selected);
       if (b.getAttribute('aria-pressed') !== selected) b.setAttribute('aria-pressed', selected);

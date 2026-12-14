@@ -88,7 +88,7 @@ export class GameSession {
   overlayDirty = true;
   requestedIgnition = false;
   readonly demo = { active: false, cursor: 0, steps: [] as SolutionStep[] };
-  scriptedCast: { slot: number; modifier: string; projectile: string } | null = null;
+  scriptedCast: { slot: number } | null = null;
   private cameraRate: TimeScale = 1;
   onTimeStateChange?: () => void;
   get timeScale() { return this.cameraRate; }

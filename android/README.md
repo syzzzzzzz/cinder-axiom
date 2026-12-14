@@ -5,7 +5,7 @@ Requires Android 8+ and an updated Android System WebView supporting WebGL2.
 Includes exactly the contents of the production dist/ under assets/public/.
 Uses a local synthetic HTTPS origin for ES modules, Web Workers and local saves.
 Do not enable WebView debugging or file:// access to work around rendering issues.
-The shell requests sensor landscape; large screens may override rotation.
+The default shell requests sensor landscape. The playtest shell follows the user’s rotation preference.
 Android back targets the game's pause/menu handler, not WebView navigation.
 
 ## Rebuild
@@ -19,9 +19,9 @@ In the repository root run, in order:
     npm run build
     python android/build_apk.py
 
-For the separate QA.5 flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
+For the separate QA.6 flavor, use [the playtest recipe](../ANDROID-PLAYTEST.md).
 The `--playtest` flag selects a separate manifest with a different Android application ID;
-it does not replace the default app. Cover-installing QA.4 also requires the same signing certificate.
+it does not replace the default app. Cover-installing QA.5 also requires the same signing certificate.
 
 On Windows set ANDROID_HOME with PowerShell and use py -3 instead of python.
 The script checks dist assets byte for byte, verifies the signature and alignment.

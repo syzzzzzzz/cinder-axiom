@@ -203,9 +203,8 @@ export function installDebugBridge(
       ui.get('jumpStatus').textContent = '离测试台太远，请先重新空降。';
       return false;
     }
-    const slot = session.wizard.wands.selected,
-      wand = session.wizard.wands.slots[slot];
-    session.scriptedCast = { slot, modifier: wand.modifier, projectile: wand.projectile };
+    session.scriptedCast = { slot: session.wizard.wands.selected };
+    session.dungeon.run.debugAssisted = true;
     session.wizard.aimX = spot.aimX;
     session.wizard.aimY = spot.aimY;
     ui.get('jumpStatus').textContent = '已向薄弱楼板发射火球。';

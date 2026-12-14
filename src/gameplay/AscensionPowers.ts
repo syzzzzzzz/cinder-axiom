@@ -8,7 +8,10 @@ import { strikeCrack } from './WandChains';
 import { put } from './EnemyTerrain';
 import { clear } from './PocketBottlePhysics';
 
+import { PORTABLE_WELDER } from './PartsInventory';
+
 export const powers: readonly { id: string; title: string; description: string }[] = [
+  { id: PORTABLE_WELDER, title: '便携炼金焊台', description: '本局无需回安全点，可在野外改装结构和恢复配方。' },
   { id: 'double', title: '双重齐射', description: '每发火矢、火球变成两发，不多耗蓝。' },
   { id: 'pyre', title: '余烬葬礼', description: '敌人倒下时爆燃，附近的敌人也会受伤。' },
   { id: 'circuit', title: '引雷回路', description: '火矢、火球打中水或金属，沿路电击潮湿敌人。' },

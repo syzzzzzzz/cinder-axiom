@@ -41,14 +41,17 @@ try {
     return {
       x, y, hp, state, gold, kills, envKills, activeTicks, coins: d.enemies.coinCount,
       casts: wizard.wands.casts, shots: wizard.wands.shots, selected: wizard.wands.selected,
-      slots: wizard.wands.slots.map(w => w.projectile),
+      slots: wizard.wands.slots.map(w => w.rig),
+      parts: { ...d.run.parts?.counts },
+      payload: wizard.wands.slots[wizard.wands.selected]?.rig?.PAYLOAD,
+      reload: d.run.parts?.reload ?? null,
       charge: ascension?.charge, owned: ascension?.owned,
       orbs: ascension?.orbs.map(q => ({ x: q.x, y: q.y, value: q.value })) || [],
       enemies: d.enemies.audioTargets.map(e => ({
         x: e.x + e.width / 2, y: e.y + e.height / 2, hp: e.hp, encounter: e.encounter, kind: e.kind,
       })),
       groups: d.tower?.encounters ?? [],
-      loot: d.gear.items.filter(q => q.beacon).map(q => ({ x: q.x, y: q.y, shot: q.wand?.projectile })),
+      loot: d.gear.items.filter(q => q.beacon).map(q => ({ x: q.x, y: q.y, part: q.part })),
     };
   });
   const aim = p => page.evaluate(({ x, y }) => {
@@ -74,7 +77,8 @@ try {
   const opening = await snap();
   console.log('OPENING', JSON.stringify({ pose: [opening.x, opening.y], slots: opening.slots, groups: opening.groups }));
   assert.equal(opening.slots.length, 2);
-  assert.equal(opening.slots[1], 'MINING_LASER');
+  assert.deepEqual(opening.slots[1], {});
+  assert.equal(opening.slots[0].CHASSIS, 'jet');
   assert.ok(opening.groups.length >= 3 && opening.groups.length <= 4, JSON.stringify(opening.groups));
   assert.ok(opening.groups.every((_, i) => {
     const n = opening.enemies.filter(e => e.encounter === i).length;
@@ -99,8 +103,9 @@ async function playOpening(page, controls) {
     label: n.textContent.trim(), disabled: n.disabled,
   })));
   assert.equal(hud.length, 4);
-  assert.match(hud[0].label, /火矢/);
-  assert.match(hud[1].label, /光束/);
+  assert.match(hud[0].label, /喷流/);
+  assert.match(hud[1].label, /空备用框架/);
+  assert.ok(hud[1].disabled);
   assert.ok(hud.slice(2).every(n => n.disabled && n.label.includes('空')));
   const bar = page.locator('#essence-bar');
   assert.equal(await bar.isVisible(), true);
@@ -148,14 +153,23 @@ async function playOpening(page, controls) {
   if (firstClear.state === 'ascend') await choose();
 
   const beforePickup = await snap();
-  assert.ok(!beforePickup.loot.some(q => !q.shot), 'The opening camp guarantees a real wand.');
+  assert.ok(beforePickup.loot.some(q => q.part === 'brine'), 'First camp beacon guarantees a brine cartridge.');
   await collectFirstBeacon(page, controls, choose);
   const equipped = await snap();
-  console.log('GEAR-PICKUP', JSON.stringify({ slot: equipped.selected, projectile: equipped.slots[equipped.selected] }));
-  assert.equal(equipped.slots.length, 3);
-  assert.equal(equipped.selected, 2);
-  assert.ok(beforePickup.loot.some(l => l.shot === equipped.slots[2]));
-  assert.equal(await page.locator('#wandSlots button:nth-child(3)').isEnabled(), true);
+  console.log('PART-PICKUP', JSON.stringify({ slots: equipped.slots, parts: equipped.parts }));
+  assert.equal(equipped.slots.length, 2);
+  assert.equal(equipped.selected, 0);
+  assert.equal(equipped.parts.brine, 1);
+  for (let attempt = 0; attempt < 4 && (await snap()).payload !== 'brine'; attempt++) {
+    if ((await snap()).state === 'ascend') await choose();
+    await step(16);
+    await page.keyboard.press('r');
+    for (let i=0;i<6;i++) {
+      await step(6);
+      if ((await snap()).state === 'ascend') await choose();
+    }
+  }
+  assert.equal((await snap()).payload, 'brine');
   await step(15);
   const beforeCast = await snap();
   await fireAt({ x: beforeCast.x + 40, y: beforeCast.y + 2 }, 3);
@@ -181,7 +195,7 @@ async function playOpening(page, controls) {
     await choose();
   }
   const ready = await snap();
-  assert.ok(ready.activeTicks <= 90 * 60, 'First run receives an actual wand and ascends by 90s');
+  assert.ok(ready.activeTicks <= 90 * 60, 'First run receives a real part and ascends by 90s');
   await page.keyboard.press('Digit1');
   await step(40);
   const beforeDouble = await snap();
@@ -258,12 +272,12 @@ async function collectFirstBeacon(page, { snap, step, setMove }, choose) {
       const loot = s.loot[0];
       if (!loot) break;
       const card = page.locator('#gearComparison[data-beacon]:not([hidden])');
-      if (await card.isVisible() && /\[E\]/.test(await card.textContent())) {
+      if (await card.isVisible() && /交互拾取/.test(await card.textContent())) {
         await setMove(held, undefined);
         held = undefined;
         await page.keyboard.press('e');
         await step(3);
-        if ((await snap()).slots.length > s.slots.length) return;
+        if ((await snap()).parts.brine > (s.parts.brine ?? 0)) return;
       }
       held = await setMove(held, loot.x > s.x + 3 ? 'd' : 'a');
       if (i % 28 === 20) await page.keyboard.down('w');
@@ -295,8 +309,9 @@ async function checkHandset(browser, url, seed, biome) {
       api.setPaused(false);
     }, { seed, biome });
     const belt = page.locator('#touch-controls [data-touch-id=wand2]');
-    await belt.tap();
-    await page.waitForFunction(() => window.__MININOITA__.wizard.wands.selected === 1);
+    assert.ok(await belt.isDisabled());
+    await page.locator('#riggingDock [data-rig=reload]').tap();
+    await page.waitForFunction(() => window.__MININOITA__.wizard.wands.slots[0].rig.PAYLOAD === 'oil');
     const state = await page.evaluate(() => {
       const { wizard } = window.__MININOITA__;
       const hp = document.querySelector('#wizardHUD').getBoundingClientRect();
@@ -308,7 +323,7 @@ async function checkHandset(browser, url, seed, biome) {
         barOverTouch: inside(bar, belt) };
     });
     assert.equal(state.slots, 2);
-    assert.equal(state.selected, 1);
+    assert.equal(state.selected, 0);
     assert.ok(state.barSize.every(x => x > 0) && state.hpInside && !state.barOverTouch, JSON.stringify(state));
     assert.deepEqual(issues, []);
     return { ...state, viewport: [844, 390], method: 'Playwright touch emulation; not a handset' };

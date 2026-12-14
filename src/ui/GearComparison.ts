@@ -4,7 +4,8 @@ import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
 import { castDelayTicks, spells, wandSpread, type WandSlot } from '../gameplay/WandCatalog';
-import type { GroundGear } from '../gameplay/GroundGear';
+import { partTint, type GroundGear } from '../gameplay/GroundGear';
+import { PARTS } from '../gameplay/ModularWeapons';
 import { node } from './WandInspector';
 
 const metrics = (w: WandSlot) => [
@@ -30,6 +31,20 @@ export class GearComparison {
   }
   update(q: GroundGear | undefined, w: WandSlot, gold: number, slots: number, camera: DungeonLab['camera']) {
     this.box.hidden=!q;
+    if (q?.part) {
+      const part = PARTS[q.part], key = 'part:' + q.part;
+      const x = 100 * (q.x - camera.x) / camera.width, y = 100 * (q.y - camera.y) / camera.height;
+      this.box.style.left = 'clamp(93px, ' + x + '%, 100% - 93px)';
+      this.box.style.bottom = 'clamp(8px, ' + (104 - y) + '%, 100% - 84px)';
+      if (key !== this.key) {
+        this.box.dataset.beacon = 'part';
+        this.box.style.setProperty('--grade', partTint[part.slot]);
+        const rule = part.slot === 'PAYLOAD' ? '野外可快换 · 交互拾取' : '工坊可装配 · 交互拾取';
+        this.box.replaceChildren(node('strong', part.name), node('p', part.hint), node('small', rule));
+        this.key = key;
+      }
+      return;
+    }
     if (q?.beacon && q.wand) {
       const x = 100 * (q.x - camera.x) / camera.width, y = 100 * (q.y - camera.y) / camera.height;
       this.box.style.left = 'clamp(93px, ' + x + '%, 100% - 93px)';

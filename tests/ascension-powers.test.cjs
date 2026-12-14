@@ -21,7 +21,7 @@ function room(...ids) {
 }
 
 test('升华：双重齐射 adds an actual projectile; both hit, but share one mana payment and infusion', () => {
-  assert.equal(new Set(powers.map(p => p.id)).size, 9);
+  assert.equal(new Set(powers.map(p => p.id)).size, 10);
   for (const enabled of [false, true]) {
     const { w, targets, cast } = room(...enabled ? ['double'] : []);
     const mob = new Enemy('GAS_STALKER', 34, 36);

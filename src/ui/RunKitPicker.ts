@@ -23,7 +23,7 @@ export class RunKitPicker {
     const title = node('h2', '带什么下潜？');
     title.id = 'starterTitle';
     const belt = node('div', '', 'starter-belt');
-    belt.append(node('b', '1  火矢 · 点油打怪'), node('b', '2  光束 · 长按破岩'));
+    belt.append(node('b', '1 · 喷流管 / 可换弹仓'), node('b', '2 · 空备用框架'));
     const choices = node('div', '', 'starter-choices');
     function card(id: StarterKitId, name: string, note: string) {
       const button = node('button');
@@ -39,7 +39,7 @@ export class RunKitPicker {
     storm.onclick = () => select('storm');
     choices.append(oil, storm);
 
-    this.more.append(node('summary', '更多职业与圣山配方'));
+    this.more.append(node('summary', '更多职业与随身样品'));
     const extra = node('div', '', 'starter-choices');
     for (const id of ARCHETYPE_IDS) {
       const def = ARCHETYPES[id], button = card(id, def.name, '');
@@ -56,7 +56,7 @@ export class RunKitPicker {
     const roll = card('RANDOM', '随机职业', '按种子抽瓶和配方');
     roll.onclick = () => select('RANDOM');
     extra.append(roll);
-    const label = node('label', '圣山备用法术（不换起始双杖）', 'starter-alternative');
+    const label = node('label', '旧版配方记录（不改起始框架）', 'starter-alternative');
     this.recipe.id = 'starterPayload';
     this.recipe.add(new Option('不带额外配方', ''));
     for (const id of ELEMENT_IDS) this.recipe.add(new Option(PROJECTILE_NAMES[id], id));

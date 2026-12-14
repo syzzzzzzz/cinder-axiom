@@ -1,3 +1,4 @@
+import { nearbyStation } from '../gameplay/DungeonRigging';
 import { mountCastGuard } from '../input/CastGuard';
 import { GamepadControls } from '../input/GamepadControls';
 import { mountKeyBindings } from '../input/KeyBindings';
@@ -256,7 +257,7 @@ export function createInputController(
   bindTimeControls(session, stepOnce, actions.toggle);
   ui.step.onclick = stepOnce;
   window.addEventListener('keydown', (e) => {
-    if (session.qaOpen || session.benchmarkActive) return;
+    if (session.qaOpen || session.benchmarkActive || hud.riggingBench.visible) return;
     const editing =
       e.target instanceof HTMLElement &&
       (e.target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName));
@@ -335,6 +336,9 @@ export function createInputController(
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || editing) return;
+    if (playing && session.isDungeon() && !session.paused && e.code === 'KeyR') {
+      return e.preventDefault(), !e.repeat ? void hud.rigging.cycle() : undefined;
+    }
     if (session.isPuzzle()) {
       if (e.repeat) return;
       if (e.code === 'KeyR') {
@@ -366,13 +370,10 @@ export function createInputController(
         }
         return;
       }
-      if (
-        session.isDungeon() &&
-        (code === 'KeyE' || code === 'KeyS' || code === 'ArrowDown')
-      ) {
-        if (session.dungeon.overExit || session.dungeon.chestNearby >= 0 || session.dungeon.nearContract ||
-            (code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
-              supportsBossInteraction(session.dungeon)))) {
+      if (session.isDungeon() && ['KeyE', 'KeyS', 'ArrowDown'].includes(code)) {
+        const d = session.dungeon;
+        if (d.overExit || d.chestNearby >= 0 || d.nearContract || (code === 'KeyE' &&
+            (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d)))) {
           e.preventDefault();
           if (!e.repeat) actions.enterPortal();
         }

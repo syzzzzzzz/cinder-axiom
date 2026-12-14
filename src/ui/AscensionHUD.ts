@@ -5,7 +5,7 @@ import './ascension.css';
 
 const marks: Record<string, string> = {
   double: '⇈', pyre: '✺', slick: '≋', circuit: 'ϟ', hammer: '❯', rapid: '»',
-  pierce: '↠', tar: '≋', siphon: '✧', mint: '⊙', reload: '↻', heal: '+',
+  pierce: '↠', tar: '≋', siphon: '✧', mint: '⊙', reload: '↻', heal: '+', 'portable-welder': '⚒',
 };
 export class AscensionHUD {
   private readonly bar = node('div', '', 'stat');
@@ -80,7 +80,8 @@ export class AscensionHUD {
       button.dataset.power = id;
       const glyph = node('b', marks[id]);
       glyph.setAttribute('aria-hidden', 'true');
-      button.append(node('small', '0' + (i + 1)), glyph, node('strong', item.title), node('span', item.description));
+      const tier = id === 'portable-welder' ? '传说' : '0' + (i + 1);
+      button.append(node('small', tier), glyph, node('strong', item.title), node('span', item.description));
       button.onclick = () => this.pick(i);
       this.row.append(button);
     });

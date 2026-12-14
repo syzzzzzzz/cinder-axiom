@@ -1,3 +1,4 @@
+import { drawRiggingStations, settleParts, stepRigging } from './DungeonRigging';
 import { bindAscension, stepAscension } from './Ascension';
 import { onDash } from './AscensionPowers';
 import { drawLandmarkPlaque } from '../lore/LandmarkPlaque';
@@ -83,7 +84,7 @@ export class DungeonLab {
     this.large = !!options;
     this.wizard.reset();
     this.run.start(seed.trim().slice(0, 48) || DEFAULT_DUNGEON_SEED, options);
-    if (this.large) this.wizard.wands.startAbyssKit();
+    if (this.large) this.wizard.wands.startRigKit();
     else this.run.chooseKit(this.wizard.wands, 'oil');
     this.load(false);
   }
@@ -92,7 +93,7 @@ export class DungeonLab {
       this.large = true;
       this.wizard.reset();
       this.run.start(this.run.seed || DEFAULT_DUNGEON_SEED, { large: true });
-      this.wizard.wands.startAbyssKit();
+      this.wizard.wands.startRigKit();
     }
   }
   jump(depth: number, biomeId?: string, mutatorIds?: readonly string[], fixture?: LandmarkId) {
@@ -118,9 +119,7 @@ export class DungeonLab {
     this.effects = applyMutators(this.sim, t, this.run.mutatorIds, this.run.seed + ':' + this.run.floor);
     return true;
   }
-  finishStandard() {
-    return this.run.finishStandard();
-  }
+  finishStandard() { return this.run.finishStandard(); }
   enterAbyss() {
     if (!this.run.enterAbyss()) return false;
     if (this.boss?.dead && this.run.floor === 5) emitDiscovery(this.sim.world,'D10');
@@ -268,6 +267,7 @@ export class DungeonLab {
     const p = this.wizard.player;
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
+    stepRigging(this);
     this.wizard.step(this.sim, this.boss ? [...targets,...this.boss.targets] : targets);
     VaultScene.step(this);
     this.boss?.step(p,this.enemies,this.camera);
@@ -375,7 +375,8 @@ export class DungeonLab {
     }
     this.wizard.stop();
     const which = this.bossPortal;
-    if (!this.run.reachExit(this.wizard.player)) return false;
+    if (!this.run.reachExit(this.wizard.player, this.wizard.wands.slots[0]?.rig !== undefined)) return false;
+    settleParts(this);
     if (this.boss instanceof PhysicalBoss) return true;
     return which === 'victory' ? this.finishStandard() : which === 'abyss' ? this.enterAbyss() : true;
   }
@@ -431,7 +432,7 @@ export class DungeonLab {
     this.enemies.draw(c, t); drawEliteTraits(c,this.enemies.audioTargets);
     this.contraptions?.draw(c);
     this.biomeContraptions?.draw(c);
-    this.gear.draw(c); DungeonCombat.draw(this,c);
+    drawRiggingStations(this, c); this.gear.draw(c); DungeonCombat.draw(this,c);
     if(this.tower?.plaque)drawLandmarkPlaque(c,this.tower.plaque);
     this.cursed?.draw(c); this.challenge?.draw(c);
     drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);

@@ -1,0 +1,144 @@
+import { ACID, AIR, BRINE, MERCURY, OIL } from '../core/materials';
+import type { DungeonLab } from './DungeonLab';
+import { enemyLineOfSight } from './EnemyTerrain';
+import { BASE_RIG, PARTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
+import { addPart, editParts, FIELD_LOCK, mayAssemble, newToolbox, ownedParts,
+  PORTABLE_WELDER, RELOAD_TICKS } from './PartsInventory';
+import { bankParts, readPartsArchive, saveRigRecipe } from './PartsCodex';
+
+export const isModular = (d: DungeonLab) => !!d.wizard.wands.slots[0]?.rig;
+const playerAt = (d: DungeonLab) => ({ x: d.wizard.player.x + 3, y: d.wizard.player.y + 6 });
+export function stations(d: DungeonLab) {
+  if (!isModular(d) || !d.layout || d.boss) return [];
+  const { x, y } = d.layout.spawn;
+  const opening = { x: x + 15, y: y + 7, name: '装配终端', camp: -1 };
+  const before = d.tower?.riggingStation;
+  if (before) return [opening, { ...before, name: '安全炼金工坊', camp: d.tower?.encounters ? 0 : -1 }];
+  const c = d.tower?.encounters?.[1];
+  return c ? [opening, { x: c.x, y: c.y, name: '安全炼金工坊', camp: 1 }] : [opening];
+}
+export function nearbyStation(d: DungeonLab) {
+  if (d.run.state !== 'playing' || d.wizard.player.dead) return;
+  const p = playerAt(d);
+  return stations(d).find(q => (q.camp < 0 || d.tower?.encounters?.[q.camp]?.cleared) &&
+    Math.hypot(q.x - p.x, q.y - p.y) <= 26 && enemyLineOfSight(d.sim, p.x, p.y, q.x, q.y));
+}
+export function canBuild(d: DungeonLab) {
+  return isModular(d) && (d.run.state === 'rest' || d.run.state === 'playing' &&
+    !d.wizard.player.dead && (!!nearbyStation(d) || d.run.ascension.owned.includes(PORTABLE_WELDER)));
+}
+export function toolbox(d: DungeonLab) { return d.run.parts ??= newToolbox(BASE_RIG); }
+const frames = (d: DungeonLab) => d.wizard.wands.slots.map(w => w.rig ?? {});
+export function obtainPart(d: DungeonLab, id: PartId, x: number, y: number) {
+  if (!addPart(toolbox(d), id)) return false;
+  const part = PARTS[id];
+  const suffix = part.slot === 'PAYLOAD' ? '可在野外快换' : '抵达工坊可装配';
+  d.juice.notify(`已收容【${part.name}】 · ${suffix}`, x, y);
+  d.onAudioCue?.('chest', x, y);
+  return true;
+}
+
+function change(d: DungeonLab, index: number, slot: RigSlot, id: PartId | null, permitted: boolean) {
+  const wands = d.wizard.wands, item = wands.slots[index];
+  if (!item?.rig || (item.aliquot && slot === 'PAYLOAD' && id !== item.rig.PAYLOAD)) return false;
+  const next = editParts(toolbox(d), frames(d), index, slot, id, permitted);
+  if (!next || !wands.setRig(index, next)) return false;
+  d.wizard.resetCast();
+  return true;
+}
+
+export function changeAtBench(d: DungeonLab, index: number, slot: RigSlot, id: PartId | null) {
+  return canBuild(d) && change(d, index, slot, id, true);
+}
+export function listCartridges(d: DungeonLab) {
+  const box = toolbox(d), index = d.wizard.wands.selected, array = frames(d);
+  return [...new Set(ownedParts(box))].filter(id =>
+    PARTS[id].slot === 'PAYLOAD' && editParts(box, array, index, 'PAYLOAD', id, false));
+}
+
+export function beginReload(d: DungeonLab, id?: PartId) {
+  if (d.run.state !== 'playing' || d.wizard.player.dead || !isModular(d)) return false;
+  const box = toolbox(d), wands = d.wizard.wands, index = wands.selected, item = wands.slots[index];
+  if (box.reload || !item.rig || !readyRig(item.rig) || item.aliquot) return false;
+  const choices = listCartridges(d), old = item.rig.PAYLOAD;
+  id ??= choices[(choices.findIndex(p => p === old) + 1) % choices.length];
+  if (!id || id === old || !choices.includes(id)) return false;
+  box.reload = { index, target: id, remaining: RELOAD_TICKS };
+  d.wizard.resetCast();
+  d.onAudioCue?.('reloadRig', ...position(d));
+  return true;
+}
+function position(d: DungeonLab): [number, number] {
+  const p = d.wizard.player;
+  return [p.x, p.y];
+}
+
+export function stepRigging(d: DungeonLab) {
+  const box = d.run.parts, q = box?.reload;
+  if (!box || !q) return;
+  d.wizard.resetCast();
+  if (d.wizard.wands.selected !== q.index || d.wizard.player.dead) {
+    delete box.reload;
+    return;
+  }
+  if (--q.remaining > 0) return;
+  delete box.reload;
+  if (change(d, q.index, 'PAYLOAD', q.target, false)) d.onAudioCue?.('reloadRig', ...position(d));
+}
+
+const liquids: Partial<Record<PartId, number>> = { oil: OIL, brine: BRINE, acid: ACID, mercury: MERCURY };
+export function fillCartridge(d: DungeonLab) {
+  const p = playerAt(d), w = d.sim.world, xi = Math.floor(p.x), yi = Math.floor(p.y);
+  const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
+  if (!id || !liquids[id] || d.run.state !== 'playing' || toolbox(d).reload || d.wizard.player.dead) return 0;
+  const mat = liquids[id], limit = 24 - (slot.aliquot ?? 0);
+  let count = 0;
+  for (let r = 2; r <= 22 && count < limit; r += 2) {
+    for (let y = Math.max(1, yi-r); y <= Math.min(w.height-2, yi+r) && count < limit; y++) {
+      for (let x = Math.max(1, xi-r); x <= Math.min(w.width-2, xi+r) && count < limit; x++) {
+        if (Math.max(Math.abs(x-xi), Math.abs(y-yi)) < r-1 || w.mat[y*w.width+x] !== mat ||
+            !enemyLineOfSight(d.sim, xi, yi, x, y)) continue;
+        w.set(x, y, AIR, true); d.sim.dirty.curr.rect(x, y, x, y); count++;
+      }
+    }
+  }
+  if (count) {
+    d.sim.changed = true;
+    slot.aliquot = (slot.aliquot ?? 0) + count;
+    d.wizard.resetCast();
+    d.onAudioCue?.('reloadRig', ...position(d));
+  }
+  return count;
+}
+
+const canSave = (d: DungeonLab) => canBuild(d) && !d.run.parts?.reload;
+export function saveMountedRig(d: DungeonLab, index: number, name: string) {
+  const rig = d.wizard.wands.slots[index]?.rig;
+  return canSave(d) && !!rig && saveRigRecipe(name, rig);
+}
+export function restoreRigRecipe(d: DungeonLab, index: number, name: string) {
+  if (!canSave(d)) return false;
+  const slot = d.wizard.wands.slots[index];
+  const recipe = readPartsArchive().recipes.find(q => q.name === name);
+  if (!slot?.rig || !recipe || (slot.aliquot && slot.rig.PAYLOAD !== recipe.rig.PAYLOAD) ||
+      !mayAssemble(toolbox(d), frames(d), index, recipe.rig)) return false;
+  d.wizard.resetCast();
+  return d.wizard.wands.setRig(index, recipe.rig);
+}
+export function settleParts(d: DungeonLab) {
+  if (isModular(d) && !d.run.debugAssisted && !d.run.isSandboxed && bankParts(toolbox(d).recovered))
+    toolbox(d).recovered.length = 0;
+}
+export function drawRiggingStations(d: DungeonLab, c: CanvasRenderingContext2D) {
+  for (const q of stations(d)) {
+    c.save();
+    c.fillStyle = '#252235';
+    c.fillRect(q.x-9, q.y-10, 18, 17);
+    c.fillStyle = '#6d6258';
+    c.fillRect(q.x-7, q.y-8, 14, 4);
+    c.fillStyle = q.camp < 0 || d.tower?.encounters?.[q.camp]?.cleared ? '#8ae8cd' : '#d39455';
+    c.fillRect(q.x-6, q.y-7, 12, 2);
+    c.fillRect(q.x-1, q.y-2, 2, 5);
+    c.restore();
+  }
+}

@@ -102,6 +102,7 @@ try {
   // Ordinary fireballs used to erase the impact centre through the shared explosion path.
   await page.evaluate(() => {
     const wands = window.__MININOITA__.wizard.wands;
+    wands.startAbyssKit(); // Also retain the existing legacy fireball regression.
     wands.configure(0, 'NONE', 'FIREBALL');
     wands.slots[0].mana = wands.slots[0].manaMax;
     wands.slots[0].cooldown = 0;

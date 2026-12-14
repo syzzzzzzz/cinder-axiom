@@ -5,6 +5,7 @@ import { createMacroLayout } from './MacroLayout';
 import { stampMacroTower } from './MacroStamp';
 import { stampGrammarTower,attachGrammarRewards } from './GrammarTower';
 import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlacement';
+import { placeDeepWorkshop } from './EncounterPlacement';
 import { stockFirstDepth } from './FirstDepthPacing';
 import { validateDungeonMap } from './MapValidator';
 import { chooseLandmarkPlaque } from '../lore/LandmarkPlaque';
@@ -40,6 +41,7 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
         failed = 'inaccessible encounter patrol';
         continue;
       }
+      if (!landmarkId) placeDeepWorkshop(sim.world, draft, walk);
       const plaque=chooseLandmarkPlaque(sim.world,draft,poses);
       return { ...draft, plaque, validation, attempts: i + 1 };
     }

@@ -1,3 +1,4 @@
+import { PARTS } from '../gameplay/ModularWeapons';
 import { BOTTLES, ELEMENT_NAMES, type Socket } from '../gameplay/AlchemyAnvil';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { PROJECTILE_NAMES } from '../gameplay/Wands';
@@ -62,7 +63,7 @@ export class ShrineForge {
       const shelf = node('div', '', 'wi-stock');
       const offers = gear.market.filter(q => gear.isAvailable(q));
       for (const q of offers) {
-        const item = q.wand ? q.wand.name + ' · 法力 ' + q.wand.manaMax
+        const item = q.part ? PARTS[q.part].name : q.wand ? q.wand.name + ' · 法力 ' + q.wand.manaMax
           : q.bottle ? ELEMENT_NAMES[q.bottle] + ' · 灌注瓶'
           : q.spell ? '卷轴 · ' + PROJECTILE_NAMES[q.spell] : '补给';
         const b = control(item + ' · ' + q.price + ' 金', () => {

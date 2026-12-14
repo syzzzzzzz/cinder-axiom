@@ -1,10 +1,11 @@
+import { stations } from './DungeonRigging';
 import type { DungeonLab } from './DungeonLab';
 import type { Enemy } from './EnemyBody';
 import { reducedMotion } from '../ui/MotionPreference';
 
 export type Encounter = { x: number; y: number; cleared?: boolean;
   flare?: { x: number; y: number; vx: number; vy: number; tick: number } };
-export type Objective = { x: number; y: number; kind: 'camp' | 'exit' | 'loot' | 'boss' };
+export type Objective = { x: number; y: number; kind: 'camp' | 'exit' | 'loot' | 'boss' | 'workshop' };
 
 /** Aim at an actual surviving enemy, not an empty patrol centre. The exit remains available
  * even when the player deliberately bypasses a group. */
@@ -28,6 +29,10 @@ export function wayfinderTarget(d: DungeonLab, reward = true): Objective {
   for (const e of d.enemies.audioTargets) {
     if (e.dead || (d.tower?.encounters && e.encounter === undefined)) continue;
     consider('camp', e.x + e.width/2, e.y + e.height/2);
+  }
+  const workshop = stations(d)[1];
+  if (workshop && (workshop.camp < 0 || d.tower?.encounters?.[workshop.camp]?.cleared) && !d.run.workshopVisited) {
+    consider('workshop', workshop.x, workshop.y);
   }
   // Once the player has left a drop behind it should not keep pulling them back indefinitely.
   if (reward) for (const q of d.gear.items) {
