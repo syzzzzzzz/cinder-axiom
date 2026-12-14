@@ -38,6 +38,28 @@ export class ElectricField {
   }
 
   get hasDrive() { return this.emf.size > 0; }
+  get hasVoltageOverrides() { return this.overrides.size > 0; }
+  get dirtyCircuit() { return this.changed; }
+
+  restoreIndexedCache(ports: readonly number[], dirty: boolean, powered: boolean) {
+    this.changed = dirty;
+    this.powered = powered;
+    this.roots.length = 0;
+    for (const port of ports) this.roots.push(port);
+  }
+
+  /** A conductor can only change an anchored network by touching its current component. */
+  terrainChanged(i: number, from: number, to: number) {
+    if (this.changed) return;
+    if (isPort[from] || isPort[to]) { this.changed = true; return; }
+    if (sigma[from] === sigma[to] && !(this.overlay.size && (from === AIR || to === AIR))) return;
+    const { width, index } = this, x = i % width;
+    if (index[i] || x && index[i - 1] || x < width - 1 && index[i + 1] || index[i - width] || index[i + width])
+      this.changed = true;
+    // A submerged pair of EMF electrodes can become live outside the former component.
+    if (!this.changed && this.emf.size && (this.emf.has(i * 2) || this.emf.has(i * 2 + 1) ||
+        x && this.emf.has((i - 1) * 2) || this.emf.has((i - width) * 2 + 1))) this.changed = true;
+  }
   get isPowered() { return this.powered; }
   get backend() { return this.stencil?.coarse.backend ?? 'ts'; }
   get sweeps() { return this.performed; }
@@ -154,6 +176,7 @@ export class ElectricField {
     valid(w.width === width && w.height === this.height);
     this.performed = 0;
     const mat = w.mat;
+    if (sourceIndices && !this.changed) return;
     roots.length = 0;
     if (sourceIndices) {
       for (let i = 0; i < sourceIndices.length; i++) {
@@ -214,8 +237,10 @@ export class ElectricField {
       s.ix.fill(0); s.iy.fill(0); s.heat.fill(0);
       s.residual = 0;
     }
-    this.previous ??= new Uint8Array(mat.length);
-    this.previous.set(mat);
+    if (!sourceIndices) {
+      this.previous ??= new Uint8Array(mat.length);
+      this.previous.set(mat);
+    }
     this.changed = false;
   }
 

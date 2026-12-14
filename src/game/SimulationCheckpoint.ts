@@ -28,7 +28,8 @@ export interface RestoredSimulation {
 const omitted: Record<string, readonly string[]> = {
   SimulationEngine: ['phaseMs'],
   GridWorld: ['placementWitness', 'tracePacket', 'traceSwap', 'traceConversion', 'traceProcess',
-    'onStructureCut', 'materialPopulationChange', 'settleClimate', 'resetClimateAge', 'climateRepaint'],
+    'onStructureCut', 'materialPopulationChange', 'materialPopulationMask',
+    'settleClimate', 'resetClimateAge', 'climateRepaint'],
   GameStructures: ['player', 'onSound'],
   StructureContactIndex: ['enemies'],
   StructuralIntegrity: ['onWarning'],

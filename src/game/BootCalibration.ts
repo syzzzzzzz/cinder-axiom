@@ -153,6 +153,13 @@ export function createBootCalibration(session: GameSession, view: SceneView, per
     return stressPending;
   }
   apply();
+  view.whenRendererReady(ready => {
+    if (!ready || profile || !view.lightingState().supported) return;
+    profile = getCachedProfile(hardware);
+    manual = resolveManualQuality(readManualQuality(storage),
+      profile?.manualLocked ? profile.manualTier ?? profile.tier : null, performance.snapshot().mode);
+    apply();
+  });
   return { run, runStress, getHardwareProfile };
 }
 export type BootCalibration = ReturnType<typeof createBootCalibration>;

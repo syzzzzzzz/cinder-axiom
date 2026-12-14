@@ -50,6 +50,7 @@ jobs:
         run: |
           node scripts/verify-release-wasm.mjs dist
           node scripts/verify-context-recovery.mjs "$RUNNER_TEMP/context-recovery.json"
+          node scripts/verify-boot-shaders.mjs "$RUNNER_TEMP/boot-shaders.json"
           node scripts/verify-mainline-fields.mjs "$RUNNER_TEMP/mainline-fields.json"
           node scripts/verify-u6-entry.mjs "$RUNNER_TEMP/u6-entry.json"
           SPRINT_EXPECT_QA=0 node scripts/verify-sprint1-hud.mjs "$RUNNER_TEMP/sprint1-hud"

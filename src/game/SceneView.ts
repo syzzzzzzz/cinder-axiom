@@ -45,7 +45,7 @@ export function createSceneView(session: GameSession) {
     fallback: CanvasRenderer | null = null,
     fallbackLight: LightFallback | null = null;
   try {
-    renderer = new WebGLRenderer(ui.canvas, field, ui.notice);
+    renderer = new WebGLRenderer(ui.canvas, field, ui.notice, true);
   } catch (e) {
     const context = ui.replaceCanvas().getContext('2d');
     if (context) {
@@ -94,11 +94,10 @@ export function createSceneView(session: GameSession) {
     settleEnd = 0;
   }
   const ls = ui.get('lightStatus');
-  ls.textContent = renderer
-    ? 'WebGL2 · ' + renderer.format
-    : fallbackLight
-      ? '兼容光影'
-      : '不支持光影';
+  ls.textContent = renderer ? 'WebGL2 · 准备光影' : fallbackLight ? '兼容光影' : '不支持光影';
+  renderer?.deferred?.onReady(ready => {
+    if (ready) { ls.textContent = 'WebGL2 · ' + renderer!.format; displayDirty = fieldDirty = true; }
+  });
   if (!renderer) {
     heat.disabled = true;
     heat.checked = false;
@@ -413,6 +412,7 @@ export function createSceneView(session: GameSession) {
     ...lighting,
     windBench,
     probes,
+    whenRendererReady: (f: (ready: boolean) => void) => renderer?.deferred ? renderer.deferred.onReady(f) : f(false),
     bindLabSync: (sync: () => void) => { syncLab = sync; },
     clearProbes: () => probes.clear(),
     sampleProbes: () => { if (session.mode === 'SANDBOX') probes.sample(session.sim, session.structures.bodies); },

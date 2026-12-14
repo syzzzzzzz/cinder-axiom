@@ -4,6 +4,8 @@ import seedSource from './shaders/jfa_seed.frag?raw';
 import floodSource from './shaders/jfa_flood.frag?raw';
 import distanceSource from './shaders/jfa_distance.frag?raw';
 
+export const distanceShaderSources = [seedSource, floodSource, distanceSource] as const;
+
 /** Full-precision, top-origin distances in simulation pixels, never normalized/display-encoded. */
 export class JumpFloodSDF extends GLPasses {
   private seed!: Program;

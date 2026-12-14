@@ -1,3 +1,4 @@
+import { takeWarmProgram } from './ShaderWarmup';
 const CLEAR = new Float32Array(4);
 export type GL = WebGL2RenderingContext;
 export type Program = { handle: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
@@ -28,15 +29,18 @@ export class GLPasses {
     samplers: readonly string[],
     uniforms: readonly string[],
   ): Program {
-    const g = this.gl,
-      frag = this.shader(g.FRAGMENT_SHADER, fragment, label);
+    const g = this.gl;
+    const warm = takeWarmProgram(g, fragment);
+    const frag = warm ? null : this.shader(g.FRAGMENT_SHADER, fragment, label);
     try {
-      const handle = g.createProgram();
+      const handle = warm ?? g.createProgram();
       if (!handle) throw new Error('无法建立着色程序：' + label);
       this.programHandles.push(handle);
-      g.attachShader(handle, vertex);
-      g.attachShader(handle, frag);
-      g.linkProgram(handle);
+      if (frag) {
+        g.attachShader(handle, vertex);
+        g.attachShader(handle, frag);
+        g.linkProgram(handle);
+      }
       if (!g.getProgramParameter(handle, g.LINK_STATUS))
         throw new Error(label + ' 链接失败：' + g.getProgramInfoLog(handle));
       g.useProgram(handle);
@@ -46,7 +50,7 @@ export class GLPasses {
       for (const name of uniforms) u[name] = g.getUniformLocation(handle, name);
       return { handle, u };
     } finally {
-      g.deleteShader(frag);
+      if (frag) g.deleteShader(frag);
     }
   }
 

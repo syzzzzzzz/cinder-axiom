@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import type { GpuProfiler } from './GpuProfiler';
 import { GLPasses, type GL, type Program, type Target } from './GLPasses';
-import { JumpFloodSDF } from './JumpFloodSDF';
+import { distanceShaderSources, JumpFloodSDF } from './JumpFloodSDF';
 import { createRadianceLayout } from './RadianceLayout';
 import { bindLocalAmbient, type LocalAmbient } from './LightField';
 import fullscreen from './shaders/fullscreen.vert?raw';
@@ -12,6 +12,9 @@ import traceSrc from './shaders/rc_trace.frag?raw';
 import mergeSrc from './shaders/rc_merge.frag?raw';
 import averageSrc from './shaders/rc_average.frag?raw';
 import resolveSrc from './shaders/rc_resolve.frag?raw';
+
+export const cascadeShaderSources = [normalSrc, mergeSrc, averageSrc, resolveSrc, ...distanceShaderSources,
+  traceSrc] as const;
 
 type Lamps = { pointCount: number; pointPositions: Float32Array; pointColors: Float32Array } & Partial<LocalAmbient>;
 

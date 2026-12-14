@@ -115,6 +115,10 @@ export class SimulationEngine {
     this.windRight = Math.min(w.width - 1, Math.ceil(right + 56));
     this.windBottom = Math.min(w.height - 1, Math.ceil(bottom + 56));
   }
+  /** Half-open effect bounds against the same camera halo used by the CA solver. */
+  intersectsActiveWindow(left: number, top: number, right: number, bottom: number) {
+    return right > this.left && bottom > this.top && left <= this.right && top <= this.bottom;
+  }
   ticks = 0;
   dispersion = 5;
   changed = true;
