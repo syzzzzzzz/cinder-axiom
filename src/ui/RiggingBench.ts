@@ -121,13 +121,13 @@ export class RiggingBench {
   }
 
   get visible() { return this.dialog.open; }
-  open(frame = 0, codex = false) {
+  open(frame = 0, codex = false, relics = false) {
     if (!codex && !this.ctl.canBuild()) return;
     this.frame = frame === 1 ? frame : 0;
     this.filter = undefined;
     this.code.value = '';
     if (!this.visible) this.dialog.showModal();
-    this.show(codex ? 'codex' : 'shop');
+    this.show(codex ? 'codex' : relics ? 'relics' : 'shop');
   }
   close() {
     if (!this.visible) return;

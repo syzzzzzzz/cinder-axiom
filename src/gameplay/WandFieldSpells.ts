@@ -9,7 +9,7 @@ import type { SpellTarget } from './WandCatalog';
 
 export const FIELD_LABELS={
   MAGNET_PIN:'永磁锚钉',FLUX_PULSE:'交变磁通',ELECTRODE_PAIR:'双电极',RAIL_IMPULSE:'洛伦兹冲量',
-  MERCURY_ORB:'水银珠',BRINE_ORB:'盐水珠',GALVANIC_DUST:'原电散粉',
+  EMBER_SEED:'落火种',MERCURY_ORB:'水银珠',BRINE_ORB:'盐水珠',GALVANIC_DUST:'原电散粉',
 };
 export type FieldCard=keyof typeof FIELD_LABELS;
 export type FieldResult=ReturnType<typeof castFieldSpell>;
@@ -32,7 +32,9 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
   const contacts: [number, number][] = [];
   const put=(t:number,d:number,m:number)=>{
     const a=x+(vertical?t:d),b=y+(vertical?d:t);
-    if(w.isBedrock(a,b)||w.mat[b*w.width+a]!==M.AIR||!clear(w,px,py,a+.5,b+.5))return false;
+    if (w.isBedrock(a, b) || !clear(w, px, py, a + .5, b + .5)) return false;
+    const cell = w.mat[b * w.width + a];
+    if (cell !== M.AIR && !(retract && card === 'ELECTRODE_PAIR' && M.conductiveLiquid(cell))) return false;
     // A rig's contacts are retractable. They close the solver circuit but must not fill the
     // room or embed the caster in solid metal. Original launchable program cards stay physical.
     if (retract) contacts.push([(b-oy)*N+(a-ox),m]);
@@ -41,6 +43,11 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
     return true;
   };
   const back=(vertical?Math.sin(angle):Math.cos(angle))>=0?-1:1;
+  if (card === 'EMBER_SEED') {
+    // Plant real fire in exposed air only. Combustion, liquids and damage stay in the simulation.
+    for (let d = 0; d < 3; d++) for (let t = -1; t <= 1; t++) put(t, d * back, M.FIRE);
+    return result;
+  }
   if(card==='MERCURY_ORB'||card==='BRINE_ORB'){
     const m=card==='BRINE_ORB'?M.BRINE:M.MERCURY;
     // Saturated impacts spread along the near face, never replace previously paid parcels.

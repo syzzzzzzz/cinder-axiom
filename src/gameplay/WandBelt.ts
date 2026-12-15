@@ -4,6 +4,7 @@ import type { Projectile, WandSlot } from './WandCatalog';
 
 // Keep the inventory packed. Empty positions are capacity, not dummy wands with a hidden attack.
 export const BELT_SIZE = 4;
+export const APPRENTICE_WAND = '学徒符杖';
 const labels: Record<Projectile, string> = {
   SPARK_BOLT: '火矢 · 点油打怪',
   MINING_LASER: '光束 · 长按破岩',
@@ -22,6 +23,7 @@ const labels: Record<Projectile, string> = {
 export function wandLabel(w: WandSlot) {
   if (w.rig) return rigStats(w.rig).name;
   if (w.program) return w.program[0] === 'ON_TIMER' ? '符阵 · 定时触发' : '符阵 · 命中触发';
+  if (w.name === APPRENTICE_WAND) return APPRENTICE_WAND;
   if (w.projectile === 'SPARK_BOLT') {
     if (w.modifier === 'TRIGGER_LIGHTNING') return '电矢 · 命中放电';
     if (w.modifier === 'POWDER_PACK') return '火矢 · 附带爆破';

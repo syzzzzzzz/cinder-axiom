@@ -17,7 +17,7 @@ type Trigger={mode:Mode;slot:number};
 type Action={card:FieldCard;slot:number;childSeq:number;polarity:number;depth:number};
 type Plan={actions:Action[];carrier:Carrier;triggers:Trigger[];cost:number};
 const cost:Record<FieldCard,number>={MAGNET_PIN:6,FLUX_PULSE:11,ELECTRODE_PAIR:12,RAIL_IMPULSE:9,
-  BRINE_ORB:4,MERCURY_ORB:7,GALVANIC_DUST:6};
+  EMBER_SEED:6,BRINE_ORB:4,MERCURY_ORB:7,GALVANIC_DUST:6};
 
 function compile(cards:readonly string[]):Plan|string{
   if(cards.length<4||cards.length>6)return '需要 4–6 格';
@@ -53,6 +53,11 @@ export function previewProgram(cards:readonly string[]){
   return typeof p==='string'?{ok:false,cost:0,actions:0,reason:p}
     :{ok:true,cost:p.cost,actions:p.actions.length+p.triggers.length,reason:''};
 }
+export const QUICK_PROGRAMS = {
+  arc: ['ON_HIT', 'SPARK_BOLT', 'BRINE_ORB', 'ELECTRODE_PAIR'],
+  ember: ['ON_TIMER', 'FIREBALL', 'MULTI', 'EMBER_SEED'],
+} as const satisfies Record<string, readonly ProgramCard[]>;
+
 export interface ProgramFlight{
   cards:readonly ProgramCard[];castSeq:number;depth:number;x:number;y:number;
   vx:number;vy:number;age:number;dist:number;held:boolean;
@@ -123,9 +128,14 @@ export class WandPrograms{
     if(!this.due.length)return;
     const audience=group(targets);
     this.due.sort(order);
+    let salineCast = -1, salineSlot = -1;
     for(const a of this.due){
       const angle=Math.atan2(a.vy,a.vx)+(a.childSeq%3===0?0:a.childSeq%3===1?-.4:.4);
-      const result=castFieldSpell(s,a.card,a.x,a.y,angle,a.polarity,audience);
+      const salinePair = a.card === 'ELECTRODE_PAIR' && salineCast === a.castSeq && salineSlot === a.slot - 1;
+      const result = castFieldSpell(s, a.card, a.x, a.y, angle, a.polarity, audience, salinePair);
+      if (a.card === 'BRINE_ORB' && result.placed) {
+        salineCast = a.castSeq; salineSlot = a.slot;
+      }
       this.lastField=result;
       this.onAction?.(a,result);
     }

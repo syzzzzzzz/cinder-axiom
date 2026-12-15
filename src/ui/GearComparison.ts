@@ -1,4 +1,5 @@
-import { BELT_SIZE, wandLabel } from '../gameplay/WandBelt';
+import { t, term } from '../i18n/messages';
+import { APPRENTICE_WAND, BELT_SIZE, wandLabel } from '../gameplay/WandBelt';
 import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
@@ -27,7 +28,9 @@ export class GearComparison {
     row.append(stat('回蓝', item.manaRegen - w.manaRegen),
       stat('射速', castDelayTicks(w) - castDelayTicks(item)), stat('法力', item.manaMax - w.manaMax));
     const action = slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : w.rig ? '换上遗物 · 保留当前框架' : '替换手中法杖';
-    const name = item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    const apprentice = item.name === APPRENTICE_WAND;
+    const name = apprentice ? term(APPRENTICE_WAND) : item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    if (apprentice) row.replaceChildren(node('span', t('去安全工坊装入法术序列')));
     this.box.replaceChildren(node('strong', name), row, node('div', '[E] ' + action, 'wi-tip'));
   }
   update(q: GroundGear | undefined, w: WandSlot, gold: number, slots: number) {
