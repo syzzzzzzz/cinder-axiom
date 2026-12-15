@@ -52,8 +52,8 @@
     font: 600 13px/1.35 var(--alch-font, system-ui);
   }
   #touch-controls[data-mode=play][data-compact=true] [data-touch-id=stick] {
-    width: 72px; height: 72px; opacity: min(.25, var(--touch-opacity, .25));
-    --tx: 52px !important; --ty: calc(100% - 52px) !important;
+    width: var(--stick-size); height: var(--stick-size); opacity: min(.25, var(--touch-opacity, .25));
+    left: var(--stick-x); top: var(--stick-y);
   }
   #touch-controls[data-mode=play][data-compact=true] [data-touch-id=pause] {
     --tx: calc(100% - 32px) !important; --ty: 23px !important;

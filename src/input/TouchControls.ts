@@ -8,7 +8,8 @@ import { updateWandWarning } from '../ui/WandWarning';
 import type { GameHud } from '../game/GameHud';
 import type { GameSession } from '../game/GameSession';
 import type { RuntimeActions } from '../game/RuntimeActions';
-import { KEY_NAMES, touchLayout, type KeyId } from './TouchLayout';
+import { inMoveZone, KEY_NAMES, landscapeStick, touchLayout, type KeyId } from './TouchLayout';
+import { t } from '../i18n/messages';
 import { mountTouchLayout } from '../ui/TouchLayoutEditor';
 import { mountCanvasGestures } from './TouchCanvas';
 import { guidedAngle, nearInteraction, touchFlask } from './TouchActions';
@@ -45,7 +46,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     markTouchGlyph(b, id);
     root.append(b); keys[id] = b;
   }
-  keys.cast.setAttribute('aria-label', '拖动瞄准施法，或长按连发');
+  const aimHint = t('轻点射击，拖动瞄准，长按连发');
+  keys.cast.setAttribute('aria-label', aimHint);
   keys.jump.setAttribute('aria-label', '轻按跳跃，长按悬浮');
   keys.drawer.setAttribute('aria-controls', 'touch-tool-drawer');
   const thumb = document.createElement('span'), ray = document.createElement('i');
@@ -129,7 +131,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     wasJump = jumping; wasCast = casting;
     if (state.fingers.has('cast')) {
       w.aimX = p.x + p.width / 2 + Math.cos(state.angle) * 100;
-      w.aimY = p.y + p.height / 2 + Math.sin(state.angle) * 100;
+      w.aimY = p.y + 5 + Math.sin(state.angle) * 100;
     }
     for (const role of heldKeys) {
       const key = keys[role], held = String(state.fingers.has(role));
@@ -142,7 +144,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (!ray.hidden) {
       const r = canvas.getBoundingClientRect(), v = s.viewport, dx = r.width/v.width, dy = r.height/v.height;
       ray.style.left = (r.left + (p.x + p.width/2 - v.x) * dx) + 'px';
-      ray.style.top = (r.top + (p.y + p.height/2 - v.y) * dy) + 'px';
+      ray.style.top = (r.top + (p.y + 5 - v.y) * dy) + 'px';
       ray.style.width = Math.min(140, r.width*.3) + 'px';
       ray.style.transform = 'rotate(' + Math.atan2(Math.sin(state.angle)*dy, Math.cos(state.angle)*dx) + 'rad)';
     }
@@ -158,6 +160,9 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
   }
   function reset() {
     clearTimeout(castTimer); liveCast = false;
+    for (const [role, f] of state.fingers) {
+      if (keys[role].hasPointerCapture(f.id)) keys[role].releasePointerCapture(f.id);
+    }
     if (wasCast) s.wizard.fireTap = false;
     s.wizard.input.thrustTap = false;
     combat.clear(); state.clear(); clearCanvas(); sync();
@@ -240,6 +245,15 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (slot >= 0) hud.wizardHUD.select(slot);
     }
   }
+  function beginShot(hold: boolean, touch: boolean) {
+    const w = s.wizard.wands;
+    if (s.qaOpen || mode() !== 'play' || isMiningWand(w.slots[w.selected])) return;
+    state.angle = guidedAngle(s, touch && touchLayout.get().assist);
+    // Buffer exactly one ordinary shot, including a hold released between two simulation frames.
+    s.wizard.fireTap = true;
+    liveCast = hold;
+    sync();
+  }
   function down(e: PointerEvent) {
     const m = mode();
     if (s.qaOpen || m === 'off' || e.button !== 0) return;
@@ -247,7 +261,8 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     const config = touchLayout.get();
     const background = e.target instanceof Element &&
       !e.target.closest('button, input, select, textarea, a, summary, [role="dialog"], [role="slider"]');
-    const inStickZone = compact() ? e.clientX < innerWidth * .25 && e.clientY > innerHeight * .725
+    const rel = root.getBoundingClientRect();
+    const inStickZone = compact() ? inMoveZone(e.clientX - rel.left, e.clientY - rel.top, rel.width, rel.height)
       : e.clientX < innerWidth / 2;
     const floating = !btn && m === 'play' && background && e.pointerType === 'touch' &&
       config.floating && inStickZone;
@@ -265,25 +280,23 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       }
       return;
     }
-    const r = keys[id].getBoundingClientRect(), rel = root.getBoundingClientRect();
+    const r = keys[id].getBoundingClientRect();
     const x = id === 'stick' && !config.floating ? r.left + r.width/2 : e.clientX;
     const y = id === 'stick' && !config.floating ? r.top + r.height/2 : e.clientY;
     if (!state.start(role, e.pointerId, x, y)) return;
-    (btn ?? canvas).setPointerCapture(e.pointerId);
+    keys[id].setPointerCapture(e.pointerId);
     if (id === 'stick' && config.floating) {
-      const sx = compact() ? Math.max(40, Math.min(innerWidth * .25 - 40, x-rel.left)) : x-rel.left;
-      const sy = compact() ? Math.max(innerHeight * .725 + 39, Math.min(rel.height - 40, y-rel.top)) : y-rel.top;
-      keys.stick.style.left = sx + 'px'; keys.stick.style.top = sy + 'px';
+      const press = { x: x - rel.left, y: y - rel.top };
+      const pad = compact() ? landscapeStick(rel.width, rel.height, config, press) : press;
+      keys.stick.style.left = pad.x + 'px'; keys.stick.style.top = pad.y + 'px';
     }
     if (id === 'cast') {
-      state.angle = guidedAngle(s, config.assist);
+      state.angle = guidedAngle(s, false);
       // Mining starts its own hold at contact: a drag may aim but cannot skip or double the warm-up.
       const w = s.wizard.wands;
       liveCast = isMiningWand(w.slots[w.selected]);
       if (!liveCast) castTimer = window.setTimeout(() => {
-        if (state.fingers.get('cast')?.id === e.pointerId && mode() === 'play') {
-          liveCast = true; sync();
-        }
+        if (state.fingers.get('cast')?.id === e.pointerId) beginShot(true, e.pointerType === 'touch');
       }, s.isDungeon() ? DUNGEON_CAST_HOLD_MS : 125);
     }
     if (id !== 'flask' && s.paused) actions.toggle();
@@ -321,7 +334,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (role === 'cast') {
       clearTimeout(castTimer);
       if (e.type !== 'pointerup') s.wizard.fireTap = false;
-      if (e.type === 'pointerup' && !liveCast && mode() === 'play' && !s.isDungeon()) s.wizard.fireTap = true;
+      if (e.type === 'pointerup' && !liveCast && !state.aimed) beginShot(false, e.pointerType === 'touch');
       liveCast = false;
     }
     state.end(e.pointerId);
@@ -397,7 +410,7 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     const mining = String(isMiningWand(slots[selected]));
     if (root.dataset.mining !== mining) {
       data('mining', mining);
-      keys.cast.setAttribute('aria-label', mining === 'true' ? '按住 0.2 秒开掘，拖动瞄准' : '拖动瞄准施法，或长按连发');
+      keys.cast.setAttribute('aria-label', mining === 'true' ? '按住 0.2 秒开掘，拖动瞄准' : aimHint);
     }
     const energy = Math.round(100 * w.player.stamina / Math.max(1, w.player.staminaMax));
     if (energy !== lastEnergy) { lastEnergy = energy; keys.jump.style.setProperty('--energy', String(energy/100)); }

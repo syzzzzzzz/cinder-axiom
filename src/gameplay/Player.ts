@@ -9,7 +9,7 @@ import type { LightField } from '../render/LightField';
 import { IncidentTrail, loadedFailingGate, nearbyIgnition, type DangerCue, type FloodGate } from './IncidentTrail';
 import { StainComponent } from './Stains';
 import { lastTouchedPixel, pixelAABBBlocked, recoverPlayerPose, stepUpHeight } from './PlayerCollision';
-import { clearBuriedSand, scatterFooting } from './PlayerFooting';
+import { clearBuriedGrains, scatterFooting } from './PlayerFooting';
 export { pixelAABBBlocked, registerOneWayPlatforms } from './PlayerCollision';
 
 export interface PlayerInput {
@@ -248,6 +248,8 @@ export class Player {
       }
       return false;
     }
+    clearBuriedGrains(s, this.x, this.y, this.width, this.height, this.facing);
+    if (!this.blocked(s, this.x, this.y)) return false;
     const pose = recoverPlayerPose(s, this, this.safeX, this.safeY);
     if ((pose.x - this.x) * this.vx < 0) this.vx = 0;
     if ((pose.y - this.y) * this.vy < 0) this.vy = 0;
@@ -272,7 +274,6 @@ export class Player {
     this.dropping = !this.plunge && Boolean(input.dive);
     const dir = this.stunTicks ? 0 : (Number(input.right) - Number(input.left)) || input.touchAxis || 0;
     if (dir) this.facing = Math.sign(dir);
-    clearBuriedSand(s, this.x, this.y, this.width, this.height, this.facing);
     this.recoverFromTerrain(s);
     this.grounded = this.blocked(s, this.x, this.y + 0.16);
     const launchedFromSupport = this.grounded;
@@ -348,11 +349,13 @@ export class Player {
     for (let k = 0; k < n; k++) {
       const nx = this.x + (this.vx ? dx / n : 0);
       if (this.vx) {
-        const footing = !jumping && !this.jetting && !this.plunge && !this.dropping && !this.stunTicks && this.vy >= 0;
-        if (footing && dir) scatterFooting(s, this.x, this.y, nx, this.width, this.height, this.vx);
+        // Diagonal stick-down drops through authored boards, not through the solid floor under loose debris.
+        const footing = !jumping && !this.jetting && !this.plunge && !this.stunTicks && this.vy >= 0;
+        const bottom = this.dropping ? Infinity : this.y + this.height;
+        if (footing && dir) scatterFooting(s, this.x, this.y, nx, this.width, this.height, this.vx, bottom);
         if (!this.blocked(s, nx, this.y)) this.x = nx;
         else {
-          const rise = footing ? stepUpHeight(s, this.x, this.y, nx, this.width, this.height) : 0;
+          const rise = footing ? stepUpHeight(s, this.x, this.y, nx, this.width, this.height, bottom) : 0;
           if (rise) { this.x = nx; this.y -= rise; }
           else this.vx = 0;
         }

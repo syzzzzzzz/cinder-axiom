@@ -42,10 +42,6 @@ body:not(.touch-enabled) #touch-controls, #touch-controls[data-mode=off],
 }
 #touch-controls [data-touch-id]:active { opacity: 1; border-color: #ffd38f; }
 #touch-controls [data-touch-id=cast] { border: 2px solid #c3a8ef; color: #f0d8ff; }
-body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
-  content: '拖动 / 长按'; display: block; margin-top: 2px;
-  font-size: 8px; color: #e2cef4; pointer-events: none;
-}
 #touch-controls [data-touch-id=jump]::after {
   content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#9de2e7 calc(var(--energy, 1) * 1turn), transparent 0);
@@ -57,7 +53,7 @@ body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
   transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
 }
 #touch-controls :is([data-touch-id=pause],[data-touch-id=codex],[data-touch-id=inspect]) { border-radius: 10px; }
-#touch-controls :is([data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]) {
+#touch-controls :is([data-touch-id^=wand],[data-touch-id=flask]) {
   border-radius: 10px; border-color: #b99b68;
 }
 :is(#touch-controls,.touch-designer-field)[data-mode=play] :is([data-touch-id=drawer],[data-touch-id=erase]),
@@ -76,9 +72,8 @@ body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
   left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
   bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 42dvh; width: auto;
 }
-#touch-settings {
-  border: 1px solid #516076; padding: 8px; border-radius: 6px; background: #1b283b;
-}
+#touch-settings { border: 1px solid #cca4606b; padding: 8px; border-radius: 6px; background: #0b0d12b8; }
+#touch-settings small { font: 500 13px/1.4 var(--alch-font, system-ui); color: #f2e8d5; }
 #touch-settings summary { cursor: pointer; color: #e4c997; }
 #touch-settings > div { display: grid; gap: 6px; }
 #touch-settings label { display: flex; align-items: center; flex-wrap: wrap; }
@@ -95,6 +90,15 @@ body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
 }
 .touch-designer-field { pointer-events: auto; }
 .touch-designer-field [data-touch-id] { opacity: 1; }
+.touch-designer-field[data-mode=stick] [data-touch-id]:not([data-touch-id=stick]) { display: none; }
+.touch-designer-field[data-mode=stick] [data-touch-id=stick] {
+  left: var(--stick-x); top: var(--stick-y); width: var(--stick-size); height: var(--stick-size);
+  color: #f2e8d5; border: 1px solid #deb773; background: #362916b8; font-size: 14px;
+}
+.touch-designer-field[data-mode=stick]::before {
+  content: ''; position: absolute; inset: 40% 75% 0 0; border: 1px dashed #cca46082;
+  border-radius: 10px; background: #cca4600d; pointer-events: none;
+}
 body:has(.touch-designer[open]) { overflow: hidden; }
 @media (orientation: landscape) {
   body.touch-enabled:not([data-mode=MENU]):not(.debug-open) {

@@ -4,7 +4,8 @@ import { pixelAABBBlocked as blocked } from './Player';
 import type { Enemy } from './EnemyBody';
 export const hard = (s: SimulationEngine, x: number, y: number) => blocked(s, x, y, 1, 1);
 /** Inclusive integer Bresenham; glass, liquid, and airborne particles transmit sight. */
-export function enemyLineOfSight(s: SimulationEngine, x: number, y: number, a: number, b: number) {
+export function enemyLineOfSight(s: SimulationEngine, x: number, y: number, a: number, b: number,
+  requireClearShot = false) {
   x = Math.floor(x);
   y = Math.floor(y);
   a = Math.floor(a);
@@ -19,9 +20,7 @@ export function enemyLineOfSight(s: SimulationEngine, x: number, y: number, a: n
     const m = s.world.mat[y * s.world.width + x];
     if (
       m !== AIR &&
-      m !== GLASS &&
-      m !== ICE &&
-      m !== CRYSTAL && m !== PRISM_CRYSTAL &&
+      (requireClearShot || (m !== GLASS && m !== ICE && m !== CRYSTAL && m !== PRISM_CRYSTAL)) &&
       (phase[m] === SOLID || phase[m] === POWDER)
     )
       return false;

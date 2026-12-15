@@ -1,6 +1,7 @@
 import { dismissOnBackdrop } from './MobileDismiss';
+import { term } from '../i18n/messages';
 import { mountToolDrawer } from './TouchToolDrawer';
-import { geometry, KEY_NAMES, touchLayout, type KeyId, type TouchLayout } from '../input/TouchLayout';
+import { geometry, landscapeStick, KEY_NAMES, touchLayout, type KeyId, type TouchLayout } from '../input/TouchLayout';
 import './touch-controls.css';
 import './mobile-interaction.css';
 export { touchLayout };
@@ -8,7 +9,7 @@ export { touchLayout };
 const keys = Object.keys(KEY_NAMES) as KeyId[];
 const node = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
   const e = document.createElement(tag);
-  e.textContent = text;
+  e.textContent = term(text);
   return e;
 };
 const idFor = (e: HTMLElement) => e.dataset.touchId as KeyId;
@@ -23,6 +24,12 @@ function applyGeometry(root: HTMLElement, width: number, height: number, config:
     e.style.setProperty('--tx', g.x + 'px');
     e.style.setProperty('--ty', g.y + 'px');
     e.style.setProperty('--ts', g.size + 'px');
+    if (id === 'stick') {
+      const stick = landscapeStick(width, height, config);
+      e.style.setProperty('--stick-x', stick.x + 'px');
+      e.style.setProperty('--stick-y', stick.y + 'px');
+      e.style.setProperty('--stick-size', stick.size + 'px');
+    }
   }
 }
 
@@ -34,13 +41,28 @@ function openDesigner() {
   field.className = 'touch-designer-field';
   const bar = node('header'), choose = node('select'), close = node('button', '完成');
   choose.setAttribute('aria-label', '编辑布局类型');
-  choose.add(new Option('战斗键位', 'play'));
-  choose.add(new Option('实验工具', 'tools'));
-  bar.append(node('span', '拖动按键调整位置'), choose, close);
+  if (matchMedia('(orientation: landscape)').matches) choose.add(new Option(term('横屏摇杆'), 'stick'));
+  choose.add(new Option(term('战斗键位'), 'play'));
+  choose.add(new Option(term('实验工具'), 'tools'));
+  bar.append(node('span', '拖动调整位置，松手保存'), choose, close);
   panel.append(field, bar);
   document.body.append(panel);
   panel.showModal();
-  let active: { id: KeyId; finger: number; dx: number; dy: number } | undefined;
+  let active: { id: KeyId; finger: number; dx: number; dy: number; moved: boolean } | undefined;
+  const anchor = (id: KeyId, point?: {x:number;y:number}) => {
+    const w = field.clientWidth, h = field.clientHeight, config = touchLayout.get();
+    if (id === 'stick' && choose.value === 'stick') return landscapeStick(w, h, config, point);
+    const g = geometry(id, w, h, config);
+    if (!point) return g;
+    g.x = Math.max(g.size / 2, Math.min(w - g.size / 2, point.x));
+    g.y = Math.max(g.size / 2, Math.min(h - g.size / 2, point.y));
+    return g;
+  };
+  function save(id: KeyId, left: number, top: number) {
+    const x = 100 * left / field.clientWidth, y = 100 * top / field.clientHeight;
+    touchLayout.update({ positions: { ...touchLayout.get().positions, [id]: { x, y } } });
+    sync();
+  }
   for (const id of keys) {
     const b = node('button', KEY_NAMES[id]);
     b.dataset.touchId = id;
@@ -50,33 +72,33 @@ function openDesigner() {
       const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
       if (!dx && !dy) return;
       e.preventDefault(); e.stopPropagation();
-      const g = geometry(id, field.clientWidth, field.clientHeight, touchLayout.get()), step = e.shiftKey ? 5 : 1;
-      const x = 100 * g.x / field.clientWidth + dx * step, y = 100 * g.y / field.clientHeight + dy * step;
-      touchLayout.update({ positions: { ...touchLayout.get().positions, [id]: { x, y } } });
-      sync();
+      const g = anchor(id), step = e.shiftKey ? .05 : .01;
+      save(id, g.x + dx * field.clientWidth * step, g.y + dy * field.clientHeight * step);
     };
     b.onpointerdown = e => {
       if (active) return;
       const r = b.getBoundingClientRect();
-      active = { id, finger: e.pointerId, dx: e.clientX - r.x - r.width / 2, dy: e.clientY - r.y - r.height / 2 };
+      active = { id, finger: e.pointerId, moved: false,
+        dx: e.clientX - r.x - r.width / 2, dy: e.clientY - r.y - r.height / 2 };
       b.setPointerCapture(e.pointerId);
     };
     b.onpointermove = e => {
       if (active?.id !== id || active.finger !== e.pointerId) return;
-      const r = field.getBoundingClientRect(), g = geometry(id, r.width, r.height, touchLayout.get());
-      const x = Math.max(g.size / 2, Math.min(r.width - g.size / 2, e.clientX - active.dx - r.left));
-      const y = Math.max(g.size / 2, Math.min(r.height - g.size / 2, e.clientY - active.dy - r.top));
-      b.style.setProperty('--tx', x + 'px');
-      b.style.setProperty('--ty', y + 'px');
+      active.moved = true;
+      const r = field.getBoundingClientRect();
+      const g = anchor(id, { x: e.clientX - active.dx - r.left, y: e.clientY - active.dy - r.top });
+      b.style.left = g.x + 'px';
+      b.style.top = g.y + 'px';
     };
     b.onpointerup = e => {
       if (active?.id !== id || active.finger !== e.pointerId) return;
-      const x = 100 * parseFloat(b.style.getPropertyValue('--tx')) / field.clientWidth;
-      const y = 100 * parseFloat(b.style.getPropertyValue('--ty')) / field.clientHeight;
-      active = undefined;
-      touchLayout.update({ positions: { ...touchLayout.get().positions, [id]: { x, y } } });
+      if (active.moved) save(id, parseFloat(b.style.left), parseFloat(b.style.top));
     };
-    b.onlostpointercapture = () => { active = undefined; sync(); };
+    b.onlostpointercapture = e => {
+      if (active?.finger !== e.pointerId) return;
+      active = undefined;
+      b.style.removeProperty('left'); b.style.removeProperty('top'); sync();
+    };
     field.append(b);
   }
   const sync = () => {
@@ -96,20 +118,20 @@ function openDesigner() {
 function settings() {
   const box = node('details'), body = node('div');
   box.id = 'touch-settings';
-  const summary = node('summary', '触控操作');
+  const summary = node('summary', '触控 · 摇杆位置与点射');
   box.append(summary, body);
   const syncers: (() => void)[] = [];
   function select<K extends 'mode' | 'assist' | 'floating'>(key: K, name: string, choices: [string, string][]) {
     const row = node('label', name), input = node('select');
-    for (const [v, label] of choices) input.add(new Option(label, v));
+    for (const [v, label] of choices) input.add(new Option(term(label), v));
     input.onchange = () => touchLayout.update({ [key]: key === 'mode' ? input.value : input.value === 'true' });
     row.append(input);
     body.append(row);
     syncers.push(() => { input.value = String(touchLayout.get()[key]); });
   }
   select('mode', '触控层', [['auto', '自动识别'], ['on', '强制开启'], ['off', '强制关闭']]);
-  select('floating', '移动摇杆', [['true', '浮动'], ['false', '固定']]);
-  select('assist', '轻点辅助瞄准', [['true', '开启'], ['false', '关闭']]);
+  select('floating', '移动摇杆', [['true', '浮动 · 左下任意起推'], ['false', '固定在设定位置']]);
+  select('assist', '点射自动索敌', [['true', '开启'], ['false', '关闭']]);
   function slider(key: 'scale' | 'opacity' | 'radius' | 'deadzone', label: string, min: number, max: number) {
     const row = node('label', label), input = node('input'), output = node('output');
     input.type = 'range';
@@ -127,13 +149,14 @@ function settings() {
   slider('opacity', '触控键透明度', .20, .80);
   slider('radius', '摇杆半径', 30, 64);
   slider('deadzone', '摇杆死区', .05, .4);
-  const edit = node('button', '拖动编辑键位'), reset = node('button', '恢复默认布局');
+  const edit = node('button', '调整摇杆与键位'), reset = node('button', '恢复默认布局');
   let designer: HTMLDialogElement | undefined;
   edit.onclick = () => { designer = openDesigner(); };
   reset.onclick = () => touchLayout.reset();
-  body.append(edit, reset);
+  body.prepend(edit, node('small', '拖出摇杆圈也能移动。轻点射击，拖动瞄准，长按连发。'));
+  body.append(reset);
   const host = document.querySelector('#hubPauseLayer > div');
-  host?.insertBefore(box, host.querySelector('#hubHome'));
+  host?.querySelector('#hubResume')?.after(box);
   const sync = () => syncers.forEach(fn => fn());
   touchLayout.subscribe(sync);
   sync();
