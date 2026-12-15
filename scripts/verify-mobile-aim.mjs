@@ -108,7 +108,16 @@ async function check(browser, width, height) {
     const saved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).positions.stick,layoutKey);
     const stored = await saved();
     assert.deepEqual(await at(stick),anchor);
-    await tap('.touch-designer header button');
+    // Let the drag finish before a distinct, normally timed thumb tap on Done.
+    await advance(2);
+    await page.waitForTimeout(100);
+    const done = await at('.touch-designer header button');
+    assert.ok(await page.evaluate(({x,y}) =>
+      !!document.elementFromPoint(x,y)?.closest('.touch-designer header button'),done));
+    await touch('touchStart',done);
+    await advance(3);
+    await page.waitForTimeout(50);
+    await touch('touchEnd');
     await advance(2);
     await page.locator('.touch-designer').waitFor({state:'detached',timeout:3000});
     await tap('#hubResume');
@@ -161,8 +170,16 @@ async function check(browser, width, height) {
     const drag = await snap();
     assert.ok(drag.holding && Math.abs(drag.angle-3*Math.PI/4)<.02,JSON.stringify(drag));
     await touch('touchCancel');
+    // A CDP acknowledgement can precede the page receiving the native pointercancel.
+    await page.waitForFunction(() => {
+      const w = window.__MININOITA__.wizard;
+      return !w.casting && !w.fireTap;
+    }, null, { polling: 20, timeout: 3000 });
+    const afterCancel = await snap();
+    // A real drag can land one shot before cancellation; cancellation must prevent every later shot.
+    assert.ok(afterCancel.casts >= 2 && afterCancel.casts <= 3,JSON.stringify({drag,afterCancel}));
     await advance(14);
-    assert.equal((await snap()).casts,2);
+    assert.equal((await snap()).casts,afterCancel.casts);
     await touch('touchStart',anchor,second);
     await touch('touchMove',{...anchor,x:anchor.x+98},second);
     assert.equal((await snap()).axis,1);
@@ -170,7 +187,7 @@ async function check(browser, width, height) {
     await touch('touchEnd');
     await page.clock.fastForward(220);
     const cleared = await snap();
-    assert.ok(!cleared.holding && !cleared.queued && !cleared.axis && cleared.casts===hit.casts);
+    assert.ok(!cleared.holding && !cleared.queued && !cleared.axis && cleared.casts===afterCancel.casts);
     if (meta.flavor === 'qa') {
       await tap(button('pause'));
       await advance(2);
@@ -184,12 +201,14 @@ async function check(browser, width, height) {
   } finally { await context.close(); }
 }
 
-let browser;
 try {
-  browser = await chromium.launch({ executablePath:tools.audioBrowser(chromium),
-    args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
-  for (const [width,height] of [[844,390],[915,412],[1280,720]]) await check(browser,width,height);
+  // Each emulated device gets its own touch recognizer, not just a fresh storage context.
+  for (const [width,height] of [[844,390],[915,412],[1280,720]]) {
+    const browser = await chromium.launch({ executablePath:tools.audioBrowser(chromium),
+      args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+    try { await check(browser,width,height); }
+    finally { await browser.close(); }
+  }
 } finally {
-  await browser?.close();
   await new Promise(done => server.httpServer.close(done));
 }
