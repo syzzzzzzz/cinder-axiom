@@ -200,6 +200,8 @@ try {
         if (compact) {
           const pause = await page.locator('#touch-controls [data-touch-id=pause]').boundingBox();
           await page.touchscreen.tap(pause.x+pause.width/2,pause.y+pause.height/2);
+          // The pause layer opens synchronously, but the touch root only hides on the next game frame.
+          await page.waitForFunction(()=>document.querySelector('#touch-controls')?.dataset.mode==='off');
           await slider.waitFor({state:'visible'});
           await slider.focus();
           await page.keyboard.press('Home');
