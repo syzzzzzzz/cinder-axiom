@@ -1,3 +1,4 @@
+import { markProgram } from './meta/CombatWitness';
 import { AIR, GAS, phase } from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { group, targetAt, type Targets } from './SpellContact';
@@ -62,7 +63,7 @@ export const QUICK_PROGRAMS = {
 } as const satisfies Record<string, readonly ProgramCard[]>;
 
 export interface ProgramFlight{
-  affix?:WandAffix;cards:readonly ProgramCard[];castSeq:number;depth:number;x:number;y:number;
+  lootProgram?:boolean;affix?:WandAffix;cards:readonly ProgramCard[];castSeq:number;depth:number;x:number;y:number;
   vx:number;vy:number;age:number;dist:number;held:boolean;
 }
 type Flight=ProgramFlight & {plan:Plan};
@@ -74,6 +75,8 @@ export class WandPrograms{
   tick=0;
   sequence=0;
   lastField?:FieldResult;
+  damage = 1;
+  bonus = false;
   onAction?:(event:Readonly<Scheduled>,result:FieldResult)=>void;
   get active():readonly ProgramFlight[]{return this.flights;}
   get pending(){
@@ -85,12 +88,15 @@ export class WandPrograms{
     return n+this.due.length;
   }
   clear(){this.flights.length=this.due.length=this.tick=this.sequence=0;this.lastField=undefined;}
-  launch(cards:readonly ProgramCard[],x:number,y:number,angle:number,affix?:WandAffix){
+  launch(cards:readonly ProgramCard[],x:number,y:number,angle:number,affix?:WandAffix,lootProgram=false){
     const plan=compile(cards);
     if(typeof plan==='string'||this.pending+plan.triggers.length+plan.actions.length>MAX_PENDING)return false;
     if(!Number.isFinite(x+y+angle))return false;
+    if (this.bonus && this.pending + 2 * (plan.triggers.length + plan.actions.length) > MAX_PENDING) return false;
     const speed=spells[plan.carrier][2];
-    this.flights.push({affix,cards:cards.slice(),plan,castSeq:++this.sequence,depth:1,x,y,
+    if (this.bonus) this.flights.push({affix,lootProgram,cards:cards.slice(),plan,castSeq:++this.sequence,depth:1,x,y,
+      vx:Math.cos(angle+.06)*speed,vy:Math.sin(angle+.06)*speed,age:0,dist:0,held:false});
+    this.flights.push({affix,lootProgram,cards:cards.slice(),plan,castSeq:++this.sequence,depth:1,x,y,
       vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,age:0,dist:0,held:false});
     return true;
   }
@@ -106,9 +112,10 @@ export class WandPrograms{
         creditInteraction(w, x, y);
         // Resolve the carrier's affix once on contact, not per child or every held timer tick.
         if (hit) {
-          const damage = v[1] * .64 * affixDamage(f.affix, hit), carrier = f.plan.carrier;
+          const damage = this.damage * v[1] * .64 * affixDamage(f.affix, hit), carrier = f.plan.carrier;
           if (hit.hitAt) hit.hitAt(x, y, damage, carrier, carrier);
           else hit.hurt(damage, carrier, carrier);
+          if (f.lootProgram && hit.dead) markProgram(hit);
           if (hit.dead && f.affix === 'FLUX_WAKE') releaseCombatFlux(s, x, y, group(targets), hit);
         }
         affixImpact(s, f.affix, hit, x, y, Math.floor(f.x), Math.floor(f.y));
@@ -166,6 +173,7 @@ export class WandPrograms{
         !valid(f.depth)||!f.depth||f.depth>plan.triggers.length||!valid(f.age)||f.age>=120||
         ![f.x,f.y,f.vx,f.vy,f.dist].every(Number.isFinite)||f.dist<0||Math.hypot(f.vx,f.vy)>12||
         f.affix !== undefined && (typeof f.affix !== 'string' || !Object.hasOwn(AFFIX_NAMES, f.affix)) ||
+        (f.lootProgram!==undefined&&typeof f.lootProgram!=='boolean') ||
         typeof f.held!=='boolean')throw Error('program flight');
       prev=f.castSeq;
       pending+=plan.triggers.length-f.depth+1+plan.actions.filter(a=>a.depth>=f.depth).length;

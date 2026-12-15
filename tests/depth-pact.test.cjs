@@ -286,11 +286,20 @@ test('D6: two distinct seeded mutations, toggles and FIFO replacement survive th
   assert.deepEqual(resumed.d.run.mutatorIds, []);
   assert.equal(resumed.sim.explosions.radiusScale, 1);
   assert.ok(resumed.d.ambient > .04);
+  const forecast = resumed.d.run.nextPlan().mutatorIds;
+  assert.equal(new Set(forecast).size,2);
   descend(resumed, undefined);
-  assert.equal(resumed.d.tower.title, '法拉第熔核');
-  assert.deepEqual(resumed.d.run.mutatorIds.sort(), ['PERPETUAL_DARKNESS', 'VOLATILE_PRESSURE']);
-  assert.equal(resumed.d.ambient, .04);
-  assert.equal(resumed.sim.explosions.radiusScale, 1.25);
+  assert.equal(resumed.d.run.floor,8);
+  assert.ok(resumed.d.tower.grammar);
+  const gate = resumed.d.layout.exit;
+  resumed.d.wizard.player.reset(gate.x,gate.y);
+  assert.ok(resumed.d.enter());
+  assert.equal(resumed.d.tower.title,'炉心大圣堂');
+  assert.equal(resumed.d.boss.variantId,'crucible_fission_corona');
+  assert.deepEqual(resumed.d.run.mutatorIds,forecast);
+  assert.equal(resumed.d.ambient === .04,forecast.includes('PERPETUAL_DARKNESS'));
+  assert.equal(resumed.sim.explosions.radiusScale,forecast.includes('VOLATILE_PRESSURE') ? 1.25 : 1);
+  assert.equal(resumed.sim.chemistry.ambientTemperature,20,'arena is protected from auto-freezing');
 });
 
 test('Old D6 graph without a pinned forecast keeps its single seeded effect until exit', () => {

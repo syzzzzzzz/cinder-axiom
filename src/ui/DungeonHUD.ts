@@ -1,4 +1,9 @@
+import { physicalBossDepth, crucibleDepth } from '../gameplay/PactProgression';
+import { local } from '../lore/ClueChainRegistry';
 import { t, term } from '../i18n/messages';
+import { line } from '../i18n/Expedition';
+import { mountainAction } from '../gameplay/HolyMountain';
+import { nearestEvent, eventPrompt } from '../gameplay/events/RandomEventSolvers';
 import { MobileFieldHUD } from './MobileFieldHUD';
 import { isModular, nearbyStation } from '../gameplay/DungeonRigging';
 import type { RiggingDock } from './RiggingDock';
@@ -14,7 +19,7 @@ import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
 import { AMPS } from '../gameplay/WandChains';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { DepthPactOffer } from './DepthPactOffer';
-import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
+import { BASE_MUTATOR_IDS as MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
 import { Wayfinder } from './Wayfinder';
 import { TacticalMap } from './TacticalMap';
 import { get } from './HUD';
@@ -75,6 +80,7 @@ export class DungeonHUD {
   private readonly tools = node('details');
   private readonly loading = node('dialog');
   private readonly footer = node('span');
+  private readonly mountain: HTMLButtonElement;
   private shrineRig?: HTMLButtonElement;
   bind(lab: DungeonLab) { this.mobile.hide(); this.lab = lab; this.forge.bind(lab); this.lastState = ''; }
   constructor(
@@ -91,6 +97,7 @@ export class DungeonHUD {
     private readonly pickedReward: (id: string) => void = () => {},
     private readonly rigging?: RiggingDock,
     openRigging: () => void = () => {},
+    enterMountain: () => void = () => {},
 
   ) {
     this.gradient.id = 'depthGradientHUD';
@@ -110,7 +117,12 @@ export class DungeonHUD {
     this.grid.after(this.pacts.root);
     this.shrineRig = control(t('圣山工坊 · 改装 / 图鉴 / 配方'), openRigging);
     this.shrineRig.id = 'shrineRigging';
-    this.tools.before(this.shrineRig);
+    this.mountain = control(line('进入圣山 · 商店 / 圣泉', 'Explore shrine'), () => {
+      if (this.lab.visitMountain()) enterMountain();
+    });
+    this.mountain.hidden = true;
+    this.mountain.id = 'visitMountain';
+    this.tools.before(this.shrineRig, this.mountain);
     this.shrineRig.hidden = true;
     this.loading.id = 'shrineLoading';
     this.loading.setAttribute('aria-label', t('正在下潜'));
@@ -282,7 +294,9 @@ export class DungeonHUD {
     const local = this.lab.nearContract;
     const tracking = contract?.state === 'active' || contract?.state === 'ready';
     const vault = VaultScene.nearby(this.lab), station = nearbyStation(this.lab);
-    this.portal.hidden = !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 &&
+    const offer = mountainAction(this.lab);
+    const site = nearestEvent(this.lab);
+    this.portal.hidden = !offer && !site && !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 &&
       !local && !tracking && !vault && !station;
     say(
       this.portal,
@@ -290,7 +304,9 @@ export class DungeonHUD {
       this.lab.overExit
         ? r.floor === 4
           ? t('拾取炼金核心 · E / ↓')
-          : r.floor === 3 && this.lab.large ? t('进入法拉第牢笼 · E / ↓') : t('进入圣山 · E / ↓')
+          : physicalBossDepth(r.floor) && this.lab.large ? t('进入法拉第牢笼 · E / ↓')
+          : crucibleDepth(r.floor) && this.lab.large ? t('进入裂变圣堂 · E / ↓') : t('进入圣山 · E / ↓')
+        : site ? eventPrompt(this.lab, site) + ' · E'
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
           : this.lab.chestNearby >= 0 ? t('打开宝箱 · E / ↓')
@@ -324,6 +340,7 @@ export class DungeonHUD {
     }
     this.tools.hidden = this.footer.hidden = !rest;
     const modular = isModular(this.lab);
+    this.mountain.hidden = !rest || !modular || r.expedition.mountain?.depth === r.floor;
     if (this.shrineRig) this.shrineRig.hidden = !rest || !modular;
     this.forge.show(rest && !modular);
     if (modular) this.tools.hidden = true;
@@ -377,8 +394,12 @@ export class DungeonHUD {
       }
       this.updateActions();
     } else if (choice) {
-      say(this.title, t('炉心已熄灭 · 选择去向'));
-      say(this.note, t('可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。'));
+      const deep = r.floor >= 8;
+      say(this.title, deep ? local('深渊已征服', 'Abyss conquered') : t('炉心已熄灭 · 选择去向'));
+      say(this.finish, deep ? local('铭刻深渊并结算', 'Archive the abyss') :
+        local('提取火种并升井结算', 'Ascend with the ember'));
+      say(this.abyss, local('继续深入深渊', 'Continue deeper') + ' · Depth ' + (r.floor + 1));
+      say(this.note, local('归档战绩，或保留本局装备继续深入。', 'Archive this run or descend with your build.'));
     } else if (!closed) {
       const v = r.summary(),
         m = Math.floor(v.seconds / 60),

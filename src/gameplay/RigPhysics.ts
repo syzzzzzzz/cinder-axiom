@@ -26,7 +26,7 @@ export function discharge(w: WandSlot, dx: number, dy: number, owner?: WandOwner
 }
 
 const payloads: Partial<Record<PartId, number>> = {
-  oil: M.OIL, iron: M.IRON, brine: M.BRINE, mercury: M.MERCURY, acid: M.ACID,
+  oil: M.OIL, iron: M.IRON, brine: M.BRINE, mercury: M.MERCURY, acid: M.ACID, thermite:M.THERMITE,
 };
 type Face = { x: number; y: number; dx: number; dy: number };
 function face(s: Shot, x: number, y: number, px: number, py: number): Face {
@@ -61,10 +61,11 @@ function scatter(sim: SimulationEngine, f: Face, m: number, n: number, hardware:
   // The last droplet lies on the exposed edge rather than the submerged contact point.
   // Combustion still checks the actual air face, wet state and oxygen.
   if (lightOil && last >= 0 && m === M.OIL) sim.chemistry.ignite(last);
+  if (last >= 0 && m === M.THERMITE) sim.thermal.depositEnergy(last % w.width, Math.floor(last / w.width), 1800);
   return volume;
 }
 
-function shock(sim: SimulationEngine, f: Face, targets: readonly SpellTarget[], steam: boolean) {
+function shock(sim: SimulationEngine, f: Face, targets: readonly SpellTarget[], steam: boolean, pulse: boolean) {
   const { x, y, dx, dy } = f;
   sim.airflow.impulse(x, y, steam ? 14 : 9, steam ? 2.4 : 1.5);
   if (steam) {
@@ -76,6 +77,7 @@ function shock(sim: SimulationEngine, f: Face, targets: readonly SpellTarget[], 
     const a = t.x + t.width * .5, b = t.y + t.height * .5;
     const strength = 1 - Math.hypot(x - a, y - b) / 19;
     if (strength <= 0 || !clear(sim.world, x+.5, y+.5, a, b)) continue;
+    if (pulse) t.onShock?.();
     if (t.vx !== undefined) t.vx += dx * 4.5 * strength;
     if (t.vy !== undefined) t.vy += (dy * 4 - 1.8) * strength;
     if (steam) t.hurt(14 * strength, '环境蒸汽');
@@ -121,7 +123,8 @@ export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number,
     scatter(sim, f, material, count + (loaded === material ? extra : 0), mod, velocity, lightOil);
     if (extra && loaded !== material) scatter(sim, f, loaded, extra, mod, velocity);
   }
-  if (s.venting || rig.CHASSIS === 'pulse' || rig.CHASSIS === 'mortar') shock(sim, f, targets, !!s.venting);
+  if (s.venting || rig.CHASSIS === 'pulse' || rig.CHASSIS === 'mortar')
+    shock(sim, f, targets, !!s.venting, rig.CHASSIS === 'pulse');
   const a = px - f.dx, b = py - f.dy;
   let result: FieldResult | undefined;
   if (mod === 'electrode' || mod === 'galvanic' || mod === 'magnet') {
@@ -135,7 +138,7 @@ export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number,
     if (sim.world.mat[i] === M.WATER || sim.world.mat[i] === M.BRINE) sim.dirty.touch(x, y);
     scatter(sim, f, M.CRYO_GEL, 4, mod, 0);
   } else if (mod === 'igniter' && rig.COUPLER !== 'delay') spark(sim, x, y, px, py);
-  if (rig.CHASSIS === 'rail') {
+  if (rig.CHASSIS === 'rail' || rig.CHASSIS === 'superrail') {
     const rail = castFieldSpell(sim, 'RAIL_IMPULSE', px, py, Math.atan2(s.vy, s.vx), polarity, targets);
     if (result) result.impulse += rail.impulse;
     else result = rail;

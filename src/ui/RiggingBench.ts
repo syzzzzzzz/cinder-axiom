@@ -1,6 +1,8 @@
+import { PARTS as CORE_PARTS } from '../gameplay/ModularWeapons';
 import { rigLabel } from '../i18n/rig';
 import { t, term } from '../i18n/messages';
-import { PARTS, SLOTS, readyRig, rigStats, type PartId, type Rig, type RigSlot } from '../gameplay/ModularWeapons';
+import { ALL_PARTS as PARTS, SLOTS, readyRig, rigStats, type PartId,
+  type Rig, type RigSlot } from '../gameplay/ModularWeapons';
 import { control, node } from './WandInspector';
 import { dismissOnBackdrop } from './MobileDismiss';
 import { RigPreview } from './RigPreview';
@@ -26,9 +28,11 @@ type Page = 'shop' | 'relics' | 'recipes' | 'codex';
 const labels = { CHASSIS: t('膛体'), PAYLOAD: t('弹仓'), FIELD_MOD: t('场域'), COUPLER: t('触发阀') };
 const tabs = { shop: t('改装'), relics: t('遗物法杖'), recipes: t('配方'), codex: t('图鉴') };
 const short = (v: number) => Number(v.toFixed(2)).toString();
-const caution = (id: PartId) => id === 'drill' || id === 'acid' ? '⚠ ' : '';
+const caution = (id: PartId) => id === 'drill' || id === 'acid' || id === 'thermite' ? '⚠ ' : '';
 const symbols: Record<PartId, string> = {
   jet: 'M2 8h11l5-3v14l-5-3H2ZM21 7v10M6 8v8',
+  superrail:'M2 6h20M2 18h20M6 3v18M18 3v18m-5-12-3 4h4l-2 3',
+  thermite:'M5 5h14v14H5zM3 2h18M12 7l-4 9h8z',
   rail: 'M3 5h18v4H3zM3 15h18v4H3zM6 5v14M17 5v14',
   prism: 'M12 3l10 17H2zM1 11h10l11 3m-11-3 11-3',
   mortar: 'M3 14 15 2l6 6-12 12zM5 22h14M15 14l3 7',
@@ -306,7 +310,7 @@ export class RiggingBench {
   }
 
   private codex() {
-    const grid = node('div', '', 'rig-codex'), parts = Object.values(PARTS);
+    const grid = node('div', '', 'rig-codex'), parts = Object.values(CORE_PARTS);
     let known = 0;
     for (const part of parts) {
       const found = this.ctl.known(part.id);

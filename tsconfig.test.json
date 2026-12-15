@@ -52,6 +52,7 @@
     "src/ui/SteadyStress.ts",
     "src/game/SandboxTools.ts",
     "src/game/FrameClock.ts",
+    "src/game/RunTelemetry.ts",
     "src/game/TimeScale.ts",
     "src/game/DungeonCheckpoint.ts",
     "src/game/SensoryDirector.ts",

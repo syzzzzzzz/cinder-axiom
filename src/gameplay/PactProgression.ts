@@ -1,3 +1,4 @@
+import { abyssBossAt } from './bosses/AbyssBossVariants';
 import type { BiomeId } from './Biomes';
 import { DEPTH_PACTS, DEPTH_PACT_DEPTH, type MutatorId } from './Mutators';
 
@@ -7,11 +8,13 @@ export interface FloorPlan {
   mutatorIds: MutatorId[];
 }
 
-export const physicalBossDepth = (depth: number) => depth === 3 || depth >= 8 && depth % 4 === 0;
+export const physicalBossDepth = (depth: number) => depth === 3 || abyssBossAt(depth) === 'faraday_superconducting';
+export const crucibleDepth = (depth: number) => depth === 4 || abyssBossAt(depth) === 'crucible_fission_corona';
 export const pactLimit = (depth: number) => depth < 6 ? 1 : 2;
 // A scripted hall has no drip vents or natural reservoirs, and its circuitry must not auto-solve.
 const hallPacts: readonly MutatorId[] = ['VOLATILE_PRESSURE', 'PERPETUAL_DARKNESS'];
-const hall = (depth: number) => depth === 4 || physicalBossDepth(depth);
+// D7+ starts in the biome. Restrict mutations only upon entering the separate arena.
+const hall = (depth: number) => depth === 3 || depth === 4;
 
 export function hallEffects(ids: readonly MutatorId[]) {
   return ids.filter(id => hallPacts.includes(id));
@@ -19,7 +22,7 @@ export function hallEffects(ids: readonly MutatorId[]) {
 
 export function seededPacts(depth: number, order: readonly MutatorId[]) {
   if (depth < 5) return [];
-  return (hall(depth) ? hallEffects(order) : order).slice(0, pactLimit(depth));
+  return order.slice(0, pactLimit(depth));
 }
 
 /** Keep the seed's forecast on screen after edits, with one extra option at an ordinary abyss shrine. */

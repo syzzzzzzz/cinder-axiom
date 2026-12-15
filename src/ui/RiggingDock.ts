@@ -1,7 +1,7 @@
 import { t, term } from '../i18n/messages';
 import { beginReload, canBuild, fillCartridge, isModular, nearbyStation, toolbox } from '../gameplay/DungeonRigging';
 import { FIELD_LOCK, RELOAD_TICKS } from '../gameplay/PartsInventory';
-import { PARTS } from '../gameplay/ModularWeapons';
+import { ALL_PARTS as PARTS } from '../gameplay/ModularWeapons';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { control, node } from './WandInspector';
 import './rigging-dock.css';

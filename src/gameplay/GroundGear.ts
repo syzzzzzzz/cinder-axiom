@@ -1,7 +1,9 @@
-import { PARTS, type PartId } from './ModularWeapons';
+import { lootFactor } from './Expedition';
+import { ALL_PARTS as PARTS, type PartId } from './ModularWeapons';
 import { isModular, obtainPart, toolbox } from './DungeonRigging';
 import { ownedParts, TOOLBOX_CAPACITY } from './PartsInventory';
-import { choosePart, readPartsArchive } from './PartsCodex';
+import { choosePart } from './PartsCodex';
+import { standardPool } from './meta/MetaProgression';
 import type { VaultKind } from './PhysicalVault';
 import { APPRENTICE_WAND, equipLoot } from './WandBelt';
 import { routeWand } from './WandRoute';
@@ -107,7 +109,7 @@ export class GroundGearPool {
   private part(hash: number, x: number, y: number, price = 0, special?: VaultKind | 'elite', first = false)
     : GroundGear {
     const owned = ownedParts(toolbox(this.lab));
-    const part = choosePart(hash, readPartsArchive().known, special, first, owned);
+    const part = choosePart(hash, standardPool(!!this.lab.run.campaign?.daily), special, first, owned);
     return { kind: 'part', part, x, y, price, beacon: true };
   }
   cursedWand(x: number, y: number) {
@@ -163,6 +165,11 @@ export class GroundGearPool {
         x: Math.round(camp?.x ?? x) - offset,
         y: Math.round(camp?.y ?? y) - 3,
       });
+      return;
+    }
+    const factor = lootFactor(this.lab);
+    if (factor > 1 && h % 8 >= 2 && h % 8 < 2 * factor && this.items.length < 96) {
+      this.items.push(this.part(h + 9, Math.round(x), Math.round(y), 0));
       return;
     }
     if (h % 4 !== 0 || this.items.length >= 96) return;

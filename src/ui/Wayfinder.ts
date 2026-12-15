@@ -59,6 +59,11 @@ export class Wayfinder {
     }
     if (onscreen || this.width < 120 || this.height < 60) return;
     const q = edge(this.width, this.height, { x, y });
+    // Keep the route marker on the side rail, above the right thumb and below the minimap.
+    if (document.querySelector('#touch-controls[data-compact=true][data-mode=play]')) {
+      if (q.x < 150 || q.x > this.width - 170) q.y = clamp(q.y, 145, this.height - 186);
+      else q.y = clamp(q.y, 60, this.height - 67);
+    }
     el.style.left = q.x + 'px';
     el.style.top = q.y + 'px';
     this.arrow.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';

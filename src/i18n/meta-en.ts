@@ -1,0 +1,20 @@
+import type { metaText as zh } from './meta-zh';
+export const metaText: typeof zh = {
+  archive:'Archive', close:'Close', unlock:'Unlocks', statistics:'Career', achievements:'Badges', clues:'Clues',
+  parts:'Part codex', depth:'Deepest floor', daily:'Daily descent', today:'Start official daily', practice:'Practice',
+  lockedDaily:'Clear Depth 4 for daily and heat runs', heat:'Start with a pact', dayHistory:'Daily results',
+  lastReward:'Parts registered', newMilestones:'Milestones', next:'Next', skin:'Weapon finish', badge:'Achievement',
+  end:'Ending', score:'Score', rig:'Rig', none:'No record', locked:'Locked', unlocked:'Unlocked', runs:'Runs logged',
+  finishA:'Return with the spark', finishB:'Abyss victor', finishC:'The Cinder Axiom', death:'Fallen',
+  abandoned:'Abandoned', playing:'Unfinished', fastest:'Fastest standard clear', kills:'Total kills',
+  physical:'Physical kills', detail:'Kill distribution', chassis:'Chamber', load:'Cartridge', favorite:'Most used',
+  best:'Best win rate', lockedKit:'Discover more core parts',
+  pendingClues:'Investigations are not connected in this build', finalUnlock:'All milestones complete',
+  levels:['6 parts · two kits / four designs', '12 parts · all kits / half-price supply',
+    '18 parts · eight designs / two finishes', '23 parts · singularity / first refresh free',
+    'Depth 2 · flux and galvanic', 'Depth 3 Faraday · twin and vent', 'Depth 4 clear · heat and daily',
+    'Depth 8 · superconducting rail', 'Depth 12 · thermite cartridge / badge'],
+  skins:['Original','Brass obsidian','Arc trail','Axiom singularity'],
+  causes:['Collapse','High voltage','Combustion','Corrosion','Brittle fracture','Direct'],
+  categories:['Physics master','Extreme combat','Artificer','Abyss walker'],
+};

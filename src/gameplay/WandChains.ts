@@ -14,7 +14,10 @@ export const AMPS = {
   FOCUS: '聚光聚焦 · 增程穿透，双倍耗魔且怕烟',
 };
 export type Amp = keyof typeof AMPS;
-export interface WandOwner { vx: number; vy: number; activateThrustOverheat?: () => void }
+export interface WandOwner {
+  vx: number; vy: number; activateThrustOverheat?: () => void;
+  hurt?(amount: number, source: string): unknown;
+}
 
 export function castCost(sim: SimulationEngine, amp: Amp, x: number, y: number, dx: number, dy: number,
   owner?: WandOwner) {

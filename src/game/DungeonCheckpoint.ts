@@ -1,3 +1,6 @@
+import { abyssBossAt } from '../gameplay/bosses/AbyssBossVariants';
+import { activeMarket } from '../gameplay/HolyMarket';
+import { expeditionState } from '../gameplay/Expedition';
 import { hallEffects } from '../gameplay/PactProgression';
 import { livingResources, validLivingResources } from '../gameplay/LivingResources';
 import { isModular, toolbox } from '../gameplay/DungeonRigging';
@@ -9,6 +12,7 @@ import { reinforceVaultFrame } from '../gameplay/PhysicalVaultFixtures';
 import { DungeonLab } from '../gameplay/DungeonLab';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { EnvironmentalSupplies } from '../gameplay/EnvironmentalSupplies';
+import { validCampaign } from '../gameplay/meta/Campaign';
 import { lessonFor, restoreLesson, type Lesson } from '../gameplay/DungeonLesson';
 import { pocketBottleState } from '../gameplay/PocketBottle';
 import { applyMutators, type MutatorState } from '../gameplay/Mutators';
@@ -53,7 +57,9 @@ function insist(v: unknown, reason: string): asserts v {
   if (!v) throw new RangeError('Dungeon save: ' + reason);
 }
 function targets(d: DungeonLab): readonly SpellTarget[] {
-  return [...d.enemies.audioTargets, ...d.contraptions?.targets ?? [], ...d.boss?.targets ?? []];
+  const guard = activeMarket(d)?.guardian;
+  return [...d.enemies.audioTargets, ...d.contraptions?.targets ?? [], ...d.boss?.targets ?? [],
+    ...(guard ? [guard] : [])];
 }
 const position = (n: number) => Number.isFinite(n);
 
@@ -98,10 +104,14 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   insist(d instanceof DungeonLab && d.sim === sim && typeof d.run.seed === 'string' &&
     d.run.seed.length <= 48 && d.run.state === 'playing' && Number.isSafeInteger(d.run.floor) &&
     d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
+  insist(d.run.campaign===undefined || validCampaign(d.run.campaign,d.run.seed),'invalid campaign');
   d.enemies.deaths ??= deathJournal();
   const p = d.wizard.player;
   if (p.resources === undefined) p.resources = livingResources();
-  insist(p.resources && validLivingResources(p.resources), 'invalid living resources');
+  d.run.savedMiners ??= [];
+  const legacy = !d.run.expedition;
+  d.run.expedition ??= expeditionState();
+  insist(p.resources && validLivingResources(p.resources, d.run.expedition.glass), 'invalid living resources');
   insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
     p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= p.maxHp &&
     p.hp + p.resources.wound <= p.maxHp + 1e-9, 'invalid player');
@@ -126,6 +136,7 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   d.cathedralFactory = generateBossCathedral;
   d.contraptions?.bindTargets();
   d.biomeContraptions?.bindOptics();
+  if (d.boss?.variantId) insist(d.boss.variantId === abyssBossAt(d.run.floor), 'invalid boss depth');
   if (d.boss instanceof BossCrucible) d.boss.bindTargets();
   bindDungeonBoss(d);
   wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);
@@ -138,8 +149,10 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   const annex = isPhysicalBossHall(d.tower?.title);
   insist(host.pactVersion === undefined || host.pactVersion === 1, 'unknown pact version');
   if (host.pactVersion === undefined) d.run.restoreLegacyPacts(annex);
+  else if (legacy) d.run.freezeLegacyFloor();
+  const mutators = activeMarket(d) ? [] : d.tower?.cathedral ? hallEffects(d.run.mutatorIds) : d.run.mutatorIds;
   d.effects = d.tower && host.mutators ?
-    applyMutators(sim, d.tower, annex ? hallEffects(d.run.mutatorIds) : d.run.mutatorIds,
+    applyMutators(sim, d.tower, mutators,
       d.run.seed + ':' + d.run.floor, host.mutators) : null;
   if (d.tower?.oneWayPlatforms) registerOneWayPlatforms(w, d.tower.oneWayPlatforms);
   Object.assign(pocketBottleState(d), host.pocket);

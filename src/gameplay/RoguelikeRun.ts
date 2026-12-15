@@ -1,7 +1,10 @@
+import { investigation, newInvestigation } from '../lore/Investigation';
+import { expeditionState } from './Expedition';
+import { perks, perkCards, starterMods, starterShots, shots, gear, hash } from './RewardDealer';
 import { forgeVitality, type ShrineVitality } from './DungeonResourceRewards';
-import { BASE_RIG, PARTS } from './ModularWeapons';
+import { BASE_RIG, ALL_PARTS as PARTS } from './ModularWeapons';
 import { isPart, newToolbox, addPart, type PartsInventory } from './PartsInventory';
-import { choosePart, readPartsArchive } from './PartsCodex';
+import { choosePart } from './PartsCodex'; import { standardPool } from './meta/MetaProgression';
 import { newAscension } from './Ascension';
 import { grantOpeningRecipe, type OpeningRecipe } from './OpeningRecipe';
 import { AlchemyAnvil } from './AlchemyAnvil';
@@ -9,8 +12,9 @@ import { ELEMENT_IDS } from './ElementSpellStats';
 import { isStarterKit } from './StarterKits';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile, type Wands } from './Wands';
-import { MUTATOR_IDS, type MutatorId as Mutation } from './Mutators';
-import { pactOptions, seededPacts, selectPact, type FloorPlan } from './PactProgression';
+import { floorPlan, pactOrder } from './ExpeditionPlan';
+import { available, type MutatorId as Mutation } from './Mutators';
+import { pactOptions, selectPact, type FloorPlan } from './PactProgression';
 import { record } from './RunRecords';
 import { BIOME_IDS as biomeIds } from './Biomes';
 type Biome = (typeof biomeIds)[number];
@@ -28,26 +32,6 @@ export interface RewardCard {
   description: string;
   kind: Kind;
 }
-const perks = () => ({ fireWard: false, insulated: false, jetTank: false, lifesteal: false });
-const perkCards: Record<keyof ReturnType<typeof perks>, [string, string]> = {
-  fireWard: ['火焰护符', '减轻火焰伤害'],
-  insulated: ['绝缘斗篷', '抵御电击'],
-  jetTank: ['轻盈羽翼', '提升飞行续航'],
-  lifesteal: ['生命汲取', '通过环境击败敌人时恢复生命'],
-};
-const starterMods = (): Modifier[] => ['NONE', 'TRIPLE_CAST', 'TRIGGER_LIGHTNING', 'FLAME_TRAIL'];
-const starterShots = (): Projectile[] => ['FIREBALL', 'SPARK_BOLT', 'OIL_FLASK'];
-const shots: Projectile[] = ['ACID_FLASK', 'MINING_LASER', 'CHAIN_LIGHTNING'];
-const gear = [
-  ['reservoir', '扩容杖芯', '提高当前法杖的魔力上限和恢复速度'],
-  ['quick', '速咏杖芯', '缩短当前法杖的施法和充能间隔'],
-  ['focus', '聚焦杖芯', '减少当前法杖的散射，增强魔力恢复'],
-] as const;
-function hash(s: string) {
-  let a = 2166136261;
-  for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 16777619);
-  return a >>> 0;
-}
 export class RoguelikeRun {
   readonly anvil = new AlchemyAnvil();
   learnSpell(id: Projectile) {
@@ -57,7 +41,7 @@ export class RoguelikeRun {
   isSandboxed = false;
   debugAssisted = false;
   toggleCurrentMutator(id: string) {
-    if (this.state !== 'playing' || !MUTATOR_IDS.includes(id as Mutation)) return false;
+    if (this.state !== 'playing' || !available(this.floor).includes(id as Mutation)) return false;
     const p = this.plan(this.floor),
       v = id as Mutation;
     p.mutatorIds = p.mutatorIds.includes(v) ? p.mutatorIds.filter((m) => m !== v) : [...p.mutatorIds, v];
@@ -67,6 +51,8 @@ export class RoguelikeRun {
   }
   seed = '';
   floor = 1;
+  savedMiners: Biome[] = [];
+  expedition = expeditionState();
   ascension = newAscension();
   parts?: PartsInventory;
   workshopVisited = false;
@@ -100,35 +86,19 @@ export class RoguelikeRun {
   get rerollCost() {
     return 15 + 10 * this.rerollCount;
   }
-  get rerolled() {
-    return this.rerollCount > 0;
-  }
+  get rerolled() { return this.rerollCount > 0; }
   large = false;
   private initialBiome?: Biome;
   private overrides = new Map<number, FloorPlan>();
-  private shuffled<T>(items: readonly T[], key: string): T[] {
-    const list = [...items];
-    let h = hash(this.seed + ':' + key);
-    for (let i = list.length - 1; i > 0; i--) {
-      h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
-      const j = Math.floor((h / 4294967296) * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    return list;
-  }
   private plan(depth: number): FloorPlan {
     const override = this.overrides.get(depth);
     if (override) return { ...override, mutatorIds: [...override.mutatorIds] };
-    const roster = this.shuffled(biomeIds, 'biomes:' + Math.floor((depth - 1) / 6));
-    if (depth <= 6 && this.initialBiome) {
-      const j = roster.indexOf(this.initialBiome);
-      [roster[0], roster[j]] = [roster[j], roster[0]];
+    return floorPlan(this.seed, depth, this.initialBiome);
+  }
+  freezeLegacyFloor() {
+    if (this.floor >= 7 && !this.overrides.has(this.floor)) {
+      this.overrides.set(this.floor, floorPlan(this.seed, this.floor, undefined, true));
     }
-    return {
-      depth,
-      biomeId: roster[(depth - 1) % 6],
-      mutatorIds: depth < 5 ? [] : seededPacts(depth, this.pactOrder(depth)),
-    };
   }
   get biomeId() {
     return this.plan(this.floor).biomeId;
@@ -140,15 +110,26 @@ export class RoguelikeRun {
     return this.plan(this.floor + 1);
   }
   private pactOrder(depth: number) {
-    return this.shuffled(MUTATOR_IDS, 'mutations:' + depth);
+    return pactOrder(this.seed, depth);
   }
   get pactOffers(): readonly Mutation[] {
-    if (!this.large || (this.state !== 'rest' && this.state !== 'choice')) return [];
+    if (!this.large || (this.state !== 'rest' && this.state !== 'choice' &&
+        !this.expedition.mountain?.active)) return [];
     return pactOptions(this.floor + 1, this.pactOrder(this.floor + 1));
   }
   /** Legacy one-slot readout; multi-select hosts should inspect nextPlan() / mutatorIds. */
   get pact(): Mutation | null {
     return (this.pactOffers.length ? this.nextPlan().mutatorIds : this.mutatorIds)[0] ?? null;
+  }
+  signStone() {
+    if (!this.expedition.mountain?.active) return false;
+    const p = this.nextPlan();
+    if (!p.mutatorIds.length && this.pactOffers.length) p.mutatorIds.push(this.pactOffers[0]);
+    if (!p.mutatorIds.length) return false;
+    this.overrides.set(p.depth, p);
+    this.expedition.bonusDepth = p.depth;
+    if (this.campaign) this.campaign.pactFloor = p.depth;
+    return true;
   }
   choosePact(id: Mutation | null) {
     const offers = this.pactOffers;
@@ -156,14 +137,17 @@ export class RoguelikeRun {
     const p = this.nextPlan();
     p.mutatorIds = selectPact(p.depth, p.mutatorIds, id);
     this.overrides.set(p.depth, p);
+    this.expedition.bonusDepth = p.mutatorIds.length ? p.depth : 0;
+    if (this.campaign) this.campaign.pactFloor = p.mutatorIds.length ? p.depth : 0;
     return true;
   }
   /** Pre-dual saves derived the active abyss floor implicitly. Keep that floor's original rules. */
   restoreLegacyPacts(annex: boolean) {
     if (this.floor < 6 && !annex) return;
-    const p = this.plan(this.floor);
+    const p = this.overrides.has(this.floor) || this.floor < 7
+      ? this.plan(this.floor) : floorPlan(this.seed, this.floor, undefined, true);
     if (this.floor >= 6 && !this.overrides.has(this.floor)) {
-      p.mutatorIds = this.pactOrder(this.floor).slice(0, this.floor < 10 ? 1 : 2);
+      p.mutatorIds = pactOrder(this.seed, this.floor, true).slice(0, this.floor < 10 ? 1 : 2);
     }
     // Old Faraday halls ignored every solver mutation; only the renderer honored blackout.
     if (annex && !this.isSandboxed) p.mutatorIds = p.mutatorIds.filter(id => id === 'PERPETUAL_DARKNESS');
@@ -174,8 +158,9 @@ export class RoguelikeRun {
       throw new RangeError('Invalid depth');
     if (biomeId !== undefined && !biomeIds.includes(biomeId as Biome))
       throw new RangeError('Unknown biome: ' + biomeId);
-    if (mutatorIds?.some((id) => !MUTATOR_IDS.includes(id as Mutation)))
+    if (mutatorIds?.some((id) => !available(depth).includes(id as Mutation)))
       throw new RangeError('Unknown environmental mutation');
+    this.expedition.mountain = undefined;
     this.overrides.delete(depth);
     const p = this.plan(depth);
     if (biomeId) p.biomeId = biomeId as Biome;
@@ -192,11 +177,13 @@ export class RoguelikeRun {
     return p;
   }
   start(seed: string, opts: RunOptions = {}) {
-    this.anvil.reset();
+    this.anvil.reset(); this.campaign=undefined;
     this.debugAssisted = false;
     this.isSandboxed = false;
     this.seed = seed;
-    this.ascension = newAscension();
+    this.savedMiners = [];
+    this.expedition = expeditionState();
+    this.ascension = newAscension(); this.investigation = newInvestigation();
     this.workshopVisited = false;
     this.parts = opts.large ? newToolbox(BASE_RIG) : undefined;
     this.floor = 1;
@@ -305,9 +292,9 @@ export class RoguelikeRun {
       [this.choices[i], this.choices[j]] = [this.choices[j], this.choices[i]];
     }
   }
-  reachExit(player: ShrineVitality, modular = false) {
+  reachExit(player: ShrineVitality, modular = false, variant = false) {
     if (this.state !== 'playing' || player.hp <= 0) return false;
-    if (this.floor === 4) {
+    if (this.floor === 4 || (this.floor >= 8 && variant)) {
       this.state = this.large ? 'choice' : 'victory';
       if (!this.large && !this.isSandboxed && !this.debugAssisted) record(4, true);
       return true;
@@ -330,8 +317,9 @@ export class RoguelikeRun {
   }
   enterAbyss() {
     if (this.state !== 'choice') return false;
-    this.floor = 5;
-    if (!this.debugAssisted) record(5);
+    if (this.floor === 4) investigation(this).abyss = true;
+    this.floor++;
+    if (!this.debugAssisted) record(this.floor);
     this.state = 'playing';
     this.choices = [];
     this.selected = -1;
@@ -340,7 +328,7 @@ export class RoguelikeRun {
   private dealParts() {
     const box = this.parts ??= newToolbox(BASE_RIG);
     const used = Object.keys(box.counts).filter(isPart);
-    const known = readPartsArchive().known;
+    const known = standardPool(!!this.campaign?.daily);
     const key = hash(this.seed + ':' + this.floor + ':shrine');
     const a = choosePart(key, known, undefined, false, used);
     const b = choosePart(key >>> 3, known, 'elite', false, [...used, a]);

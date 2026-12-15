@@ -3,6 +3,7 @@ import { english } from './locale';
 import { term } from './messages';
 
 const short = {
+  superrail:'Superconductor', thermite:'Thermite',
   jet: 'Jet', rail: 'Rail', mortar: 'Lob', pulse: 'Pulse', prism: 'Prism', drill: 'Drill',
   empty: '', oil: 'Oil', iron: 'Iron', brine: 'Brine', acid: 'Acid', mercury: 'Hg',
   igniter: 'Fire', electrode: 'Arc', flux: 'Flux', magnet: 'Pull', coolant: 'Cold', galvanic: 'Cell',

@@ -59,6 +59,10 @@ export interface SpellTarget {
   vx?: number;
   vy?: number;
   dead?: boolean;
+  onRigImpact?(rig: import('./ModularWeapons').Rig): void;
+  onShock?(): void;
+  onFlux?(x: number, y: number, rate: number): void;
+  onMagnet?(): void;
   onFieldHeat?(x:number,y:number,dose:number,kind:'eddy'|'joule'):void;
   containsPoint?(x: number, y: number): boolean;
   hitAt?(x: number, y: number, amount: number, source: string, projectile?: string): void;

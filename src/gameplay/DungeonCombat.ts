@@ -1,3 +1,5 @@
+import { carryGood } from './HolyMarket';
+import { contactEvent } from './events/RandomEventSolvers';
 import { drawAscension } from './Ascension';
 import { onDash } from './AscensionPowers';
 import { drawEncounterTrail } from './EncounterTrail';
@@ -22,6 +24,7 @@ function bind(d: DungeonLab, loot: EnvironmentalSupplies) {
     loot.drop(x, y); markEnvironmentalKill(d.sim, x, y, multiplier);
   };
   d.wizard.player.onSlam = (x, y, r, strength) => {
+    contactEvent(d, x, y, {}, 0, r);
     slamTargets(d.sim, x, y, r, d.enemies.targets, undefined, strength);
     d.juice.impact('blast', x, y, 19 * strength);
     d.onAudioCue?.('heavy', x, y);
@@ -80,7 +83,7 @@ function handle(d: DungeonLab, code: string) {
       kickPocketBottle(d);
       return true;
     }
-    case 'KeyG': fillPocketBottle(d); return true;
+    case 'KeyG': if (!carryGood(d)) fillPocketBottle(d); return true;
     case 'KeyT': throwPocketBottle(d); return true;
     case 'KeyV': pourPocketBottle(d); return true;
     default: return false;

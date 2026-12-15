@@ -1,4 +1,7 @@
-import { t } from '../i18n/messages';
+import { interactiveKinds, speciesBook } from '../gameplay/enemies/BiomeInteractiveEnemies';
+import { t, term } from '../i18n/messages';
+import { renderChains } from './CompendiumChainView';
+import { local } from '../lore/ClueChainRegistry';
 import { CATEGORIES, COMPENDIUM, type Category, type Compendium, type Discovery } from '../progression/Compendium';
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
 import type { LoreArchive } from '../lore/LoreArchive';
@@ -22,7 +25,7 @@ export class CompendiumModal {
   private tabs=el('div','','al-tabs');
   private rows=el('ol','','al-entries');
   private toast=el('aside','','al-toast');
-  private active:Category|'plaques'='T';
+  private active:Category|'enemies'|'plaques'|'chains'='T';
   private plaqueTab=button('',()=>{this.active='plaques';this.render();});
   private notices = new DiscoveryNotices();
   private timeout = 0;
@@ -42,9 +45,16 @@ export class CompendiumModal {
       const b=button(glyphs[cat]+' '+CATEGORIES[cat],()=>{this.active=cat;this.render();});
       b.dataset.category=cat;this.tabs.append(b);
     }
+    const field=button(t('生态敌志'),()=>{this.active='enemies';this.render();});
+    field.dataset.category='enemies';
+    this.tabs.append(field);
     this.plaqueTab.dataset.category='plaques';
     this.tabs.append(this.plaqueTab);
+    const investigation = button(local('调查线索', 'Clues'), () => { this.active = 'chains'; this.render(); });
+    investigation.dataset.category = 'chains';
+    this.tabs.append(investigation);
     this.dialog.append(top,track,this.tabs,this.rows);
+    this.dialog.addEventListener('close', () => document.dispatchEvent(new Event('cinder:cast-entry')));
     archive?.subscribe(()=>{if(this.dialog.open)this.render();});
     document.body.append(this.dialog);
     (document.getElementById('stage') ?? document.body).append(this.toast);
@@ -137,6 +147,23 @@ export class CompendiumModal {
     for(const b of this.tabs.querySelectorAll('button'))
       b.setAttribute('aria-pressed',String(b.dataset.category===this.active));
     this.rows.replaceChildren();
+    this.dialog.toggleAttribute('data-investigating', this.active === 'chains');
+    this.dialog.querySelector('.clue-sheet')?.remove();
+    if (this.active === 'chains') {
+      const fragment = el('div');
+      renderChains(fragment);
+      this.dialog.append(...fragment.children);
+      return;
+    }
+    if(this.active==='enemies'){
+      for(const id of interactiveKinds){
+        const species=speciesBook[id],row=el('li');
+        row.dataset.species=id;
+        row.append(el('h3',term(species.name)),el('p',term(species.weakness)));
+        this.rows.append(row);
+      }
+      return;
+    }
     if(this.active==='plaques'){
       for(const biome of BIOME_IDS){
         const found=this.archive?.has(biome)??false, row=el('li');

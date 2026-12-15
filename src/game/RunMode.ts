@@ -1,6 +1,15 @@
+import { playEnding, bindAbyssShortcut } from './EndingFlow';
+import { completedChains } from '../lore/ClueChainBonuses';
+import { renderChains } from '../ui/CompendiumChainView';
+import { mountArchive } from '../ui/CareerArchive';
+import { mountAchievementToast } from '../ui/AchievementToast';
+import { writeDebrief } from '../ui/MetaUnlockModal';
+import { dailyPlan } from '../gameplay/DailyRun';
+import { metaBonuses } from '../gameplay/meta/MetaProgression';
+import { beginCampaign, bindCampaign, conclude, isDaily, readyStarter, signal } from '../gameplay/meta/Campaign';
 import { t } from '../i18n/messages';
 import { prepareFloor } from './PrepareFloor';
-import { nearbyStation } from '../gameplay/DungeonRigging';
+import { nearbyStation, settleParts } from '../gameplay/DungeonRigging';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -35,6 +44,30 @@ export function createRunMode(
   telemetry: RunTelemetry,
 ) {
   let reselect=false;
+  const unlocked=()=>metaBonuses(session.runOptions.unlockAllForLab===true);
+  const dailyNotice=document.createElement('strong');
+  dailyNotice.id='dailyAttempt';
+  dailyNotice.hidden=true;
+  ui.get('hubPauseTitle').after(dailyNotice);
+  const debrief=document.createElement('div');
+  debrief.id='deathMeta';
+  ui.get('hubDeathStats').after(debrief);
+  const toast=mountAchievementToast(()=>audio.sound.discoveryPluck());
+  mountArchive({ stop:actions.stopInput, clues:renderChains,
+    daily:()=>{void startRoguelike('',{daily:true});},
+    heat:heat=>{void startRoguelike('',{heat});},
+  });
+  document.addEventListener('cinder:clue', () =>
+    signal(session.dungeon, { kind: 'clues', value: completedChains() }));
+  document.addEventListener('cinder:ending',e=>{
+    if (!(e instanceof CustomEvent)) return;
+    const endings={ ending_ascend:'A',ending_abyss_conqueror:'B',ending_true_axiom:'C' } as const;
+    const id=(Object.keys(endings) as (keyof typeof endings)[]).find(id=>id===e.detail);
+    if (id) {
+      conclude(session.dungeon,endings[id]);
+      writeDebrief(session.dungeon,document.getElementById('endingRewards'));
+    }
+  });
   const picker = new RunKitPicker(chooseStarter,()=>{
     if (!reselect) { actions.enterMenu(); return; }
     closeStarter(); if (session.paused) actions.toggle();
@@ -50,9 +83,10 @@ export function createRunMode(
   };
   ui.get('dungeonBar').append(hall,bottle);
   hall.onclick=()=>{
-    if (!session.isDungeon() || session.pendingStarter || !canReselectStarter(session.dungeon)) return;
+    if (!session.isDungeon() || session.pendingStarter || isDaily(session.dungeon.run) ||
+        !canReselectStarter(session.dungeon)) return;
     if (!session.paused) actions.toggle(); reselect=true; session.pendingStarter=true;
-    picker.show(session.compendium.count,session.compendium.bossDefeated);
+    picker.show(session.compendium.count,session.compendium.bossDefeated,unlocked().kits);
   };
   function closeStarter() {
     picker.hide(); reselect=false;
@@ -61,6 +95,7 @@ export function createRunMode(
   function applyKit(kit: StarterKitId, payload?: string) {
     const { run, wizard } = session.dungeon;
     const wands = wizard.wands;
+    if (isStarterKit(kit) && !isDaily(run) && !unlocked().kits.includes(kit)) return false;
     const recipe = ELEMENT_IDS.find(id => id === payload);
     if (payload !== undefined && !recipe) return false;
     const granted = isArchetype(kit) || kit === 'RANDOM'
@@ -68,6 +103,7 @@ export function createRunMode(
       : run.chooseKit(wands, kit);
     if (!granted) return false;
     if (recipe) run.learnSpell(recipe);
+    readyStarter(session.dungeon);
     return true;
   }
   function protectEntry() {
@@ -101,6 +137,13 @@ export function createRunMode(
     hud.hub.setRecords(r.bestAbyssDepth, r.cleanWins);
   }
   function enterDepth(preserveStructures = false) {
+    const d=session.dungeon;
+    bindCampaign(d,toast);
+    const daily=d.run.campaign?.daily;
+    dailyNotice.hidden=!daily;
+    dailyNotice.textContent=daily ? 'DAILY · '+daily.date+(daily.official?'':' · PRACTICE') : '';
+    document.body.classList.toggle('daily-run',!!daily);
+    debrief.replaceChildren();
     hud.hub.setSandboxed(session.dungeon.run.isSandboxed);
     hud.hub.setMutators(session.dungeon.run.mutatorIds);
     updateRecords();
@@ -184,6 +227,17 @@ export function createRunMode(
     return true;
   }
   async function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): Promise<PublicState> {
+    const daily=options.daily ? dailyPlan() : undefined;
+    const bonuses=metaBonuses();
+    if (daily) {
+      if (!bonuses.daily) throw new RangeError('Daily challenge locked');
+      seed=daily.seed;
+      options={daily:true,starterKit:daily.starterKit,mutatorIds:[daily.mutation]};
+    } else if (options.heat) {
+      if (!bonuses.heat) throw new RangeError('Heat challenge locked');
+      seed=seed||'HEAT-'+crypto.randomUUID().slice(0,8);
+      options={heat:options.heat,mutatorIds:[options.heat],starterKit:'oil'};
+    }
     if (typeof seed !== 'string') throw new TypeError('种子须为文本。');
     validatePlan(options.biomeId, options.mutatorIds);
     if (options.starterKit && isArchetype(options.starterKit) &&
@@ -192,6 +246,9 @@ export function createRunMode(
     if (options.starterKit !== undefined && options.starterKit !== 'RANDOM' &&
       !isStarterKit(options.starterKit) && !isArchetype(options.starterKit))
       throw new RangeError('未知起始配装。');
+    if (!daily && isStarterKit(options.starterKit) &&
+        !metaBonuses(options.unlockAllForLab).kits.includes(options.starterKit))
+      throw new RangeError('Starter kit locked');
     if (options.starterPayload !== undefined && !ELEMENT_IDS.some(id => id === options.starterPayload))
       throw new RangeError('未知起始载体。');
     actions.transition('ROGUELIKE');
@@ -207,6 +264,10 @@ export function createRunMode(
     try {
       const floor = await prepareFloor(session);
       if (!floor) return gameState(session);
+      const id=crypto.randomUUID();
+      const begin=()=>beginCampaign(session.dungeon,id,daily?.date);
+      if (daily && navigator.locks) await navigator.locks.request('cinder.daily.slot.v1',begin);
+      else begin();
       install(floor);
     } catch (error) {
       actions.enterMenu();
@@ -214,6 +275,8 @@ export function createRunMode(
       throw error;
     }
     session.pendingStarter = !!options.chooseKit;
+    if (options.unlockAllForLab) session.dungeon.run.debugAssisted=true;
+    readyStarter(session.dungeon);
     if (!session.pendingStarter && (options.starterKit || options.starterPayload))
       applyKit(options.starterKit ?? 'oil', options.starterPayload);
     if (!session.pendingStarter) hud.onboarding.start();
@@ -226,15 +289,24 @@ export function createRunMode(
     hud.extra.hidden = true;
     events.clearTotals();
     enterDepth();
-    if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated);
+    if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated,unlocked().kits);
     else { protectEntry(); telemetry.begin(); }
     ui.get('controlHelp').textContent =
       t('A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音');
     actions.showWorldState();
     return gameState(session);
   }
+  bindAbyssShortcut(() => startRoguelike(hud.randomSeed(), { direct: true, starterKit: 'oil' }));
+  session.lore.onTruth = () => {
+    const d = session.dungeon;
+    if (!d.run.reachExit(d.wizard.player)) return;
+    settleParts(d);
+    finishRun();
+  };
   function finishRun() {
-    if (!session.dungeon.finishStandard()) return;
+    const again = () => startRoguelike(hud.randomSeed(), { starterKit: 'oil', chooseKit: false });
+    if (!playEnding(session.dungeon, again, actions.enterMenu, () => hud.onward(true))) return;
+    protectEntry();
     session.lore.ending('core');
     try {
       localStorage.setItem(
@@ -246,6 +318,7 @@ export function createRunMode(
     updateRecords();
   }
   function jumpDepth(depth: number, biomeId?: string, ids?: string[], cathedral = false, fixture?: LandmarkId) {
+    if (session.isDungeon() && isDaily(session.dungeon.run)) return gameState(session);
     if (!Number.isInteger(depth) || depth < 1 || depth > 10000)
       throw new RangeError('深度必须是 1–10000 的整数。');
     validatePlan(biomeId, ids);
@@ -275,7 +348,7 @@ export function createRunMode(
     return gameState(session);
   }
   function toggleRunMutator(id: string) {
-    if (!session.isDungeon() || !session.sandboxTools.toggleMutator(id)) return;
+    if (!session.isDungeon() || isDaily(session.dungeon.run) || !session.sandboxTools.toggleMutator(id)) return;
     hud.hub.setMutators(session.dungeon.run.mutatorIds);
     hud.hub.setSandboxed(session.dungeon.run.isSandboxed);
     setDungeonAmbient();

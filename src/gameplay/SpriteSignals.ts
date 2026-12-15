@@ -1,3 +1,4 @@
+import { isInteractive, type InteractiveEnemyKind } from './enemies/BiomeInteractiveEnemies';
 import { reducedMotion } from '../ui/MotionPreference';
 import type { Enemy } from './EnemyBody';
 import type { EnemyKind } from './WorldGen';
@@ -20,7 +21,7 @@ export function hitWhite(actor: object, health: number, recent = false) {
 }
 
 // Windup lengths mirror the actual release clocks. A cooldown or broken line of sight clears charge in AI.
-const durations: Record<EnemyKind, number> = {
+const durations: Record<Exclude<EnemyKind, InteractiveEnemyKind>, number> = {
   ARC_DRONE: 42, GAS_STALKER: 36, ICE_CHARGER: 44, PRISM_TURRET: 48, CRYSTAL_SPIRIT: 33,
   MASON_GOLEM: 39, FROST_MOTH: 33, ACID_CARRIER: 36, MIST_DAMPENER: 36, OIL_SLIME: 32,
   FIRE_WISP: 36, STONE_TURRET: 48, POWDER_BEETLE: 42,
@@ -29,7 +30,7 @@ export function warningFraction(e: Enemy) {
   if (e.dead) return 0;
   if (e.kind === 'POWDER_BEETLE') return e.fuse > 0 && e.fuse <= 42 ? e.fuse / 42 : 0;
   if (e.charge <= 0 || e.timer > 0 || e.stains.stunTicks) return 0;
-  const n = e.enrage && e.kind === 'STONE_TURRET' ? 30 : durations[e.kind];
+  const n = e.enrage && e.kind === 'STONE_TURRET' ? 30 : isInteractive(e.kind) ? 36 : durations[e.kind];
   return Math.min(1, Math.max(1, n - e.charge) / n);
 }
 

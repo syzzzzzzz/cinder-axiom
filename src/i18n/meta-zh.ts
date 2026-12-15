@@ -1,0 +1,17 @@
+export const metaText = {
+  archive:'档案', close:'关闭', unlock:'解锁', statistics:'统计', achievements:'成就', clues:'线索',
+  parts:'部件图鉴', depth:'最深到达', daily:'每日种子跑', today:'今日正式挑战', practice:'今日练习模式',
+  lockedDaily:'完成第四层可解锁每日挑战与热度开局', heat:'自选异变开局', dayHistory:'每日战绩',
+  lastReward:'本局新登记', newMilestones:'新里程碑', next:'下一档', skin:'武器外观', badge:'成就解锁',
+  end:'结局', score:'得分', rig:'装配', none:'暂无记录', locked:'未解锁', unlocked:'已解锁', runs:'结算次数',
+  finishA:'带火种升井', finishB:'深渊征服者', finishC:'熔序真解', death:'阵亡', abandoned:'已放弃',
+  playing:'未结算', fastest:'最快标准通关', kills:'累计击杀', physical:'物理击杀', detail:'击杀类型',
+  chassis:'发射膛体', load:'物质弹仓', favorite:'最常用', best:'胜率最高', lockedKit:'收集更多核心部件解锁',
+  pendingClues:'此版本尚未接入线索', finalUnlock:'全部里程碑达成',
+  levels:['6件 · 两套底架 / 4个配方', '12件 · 全底架 / 半价补给', '18件 · 8个配方 / 两款外观',
+    '23件 · 奇点纹理 / 首次免费刷新', '二层 · 磁通与原电池', '三层法拉第 · 双喷与泄压',
+    '四层通关 · 热度与每日', '八层 · 超导磁轨', '十二层 · 铝热剂仓 / 征服徽章'],
+  skins:['原始', '暗金黄铜膛体', '幽蓝电弧尾焰', '熔序奇点纹理'],
+  causes:['塌方压杀','高压感电','链式爆燃','强酸腐蚀','急冷碎裂','常规直伤'],
+  categories:['物理大师','极限战斗','军械工匠','深渊行者'],
+};

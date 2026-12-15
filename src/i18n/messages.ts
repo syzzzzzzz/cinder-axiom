@@ -1,9 +1,10 @@
+import { bestiary } from './Bestiary';
 import { labels } from './Labels';
 import { workbench } from './Workbench';
 import { english } from './locale';
 
 // Source strings are the zh-CN dictionary keys. Never run player names, seeds or recipes through this map.
-const dictionary = { ...labels, ...workbench };
+const dictionary = { ...bestiary, ...labels, ...workbench };
 export type Message = keyof typeof dictionary;
 export function t(key: Message) {
   return english ? dictionary[key] : key;

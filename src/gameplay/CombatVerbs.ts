@@ -1,3 +1,5 @@
+import { markSlide } from './meta/CombatWitness';
+import { coefficients } from '../core/WorldModifiers';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { MIN_BODY, type RigidBody2D } from '../physics/RigidBody2D';
@@ -136,6 +138,7 @@ export function sweepKick<T extends CombatTarget>(
         if (!slide) { strike(t, dir, -.38, 460, 9, '踢击', hit); return true; }
         if (!hitActors!.has(t)) {
           hitActors!.add(t);
+          markSlide(t);
           strike(t, dir, -.42, 805, 13, '踢击', hit, 8.5, 5);
         }
         if (hitActors!.size === 3) return true;
@@ -179,7 +182,8 @@ export function groundImpact(s: SimulationEngine, x: number, y: number, radius: 
   s.airflow.impulse(x, y, radius, 1.3 * strength);
   s.explosions.rigid?.radialImpulse(x, y, radius, 1.2 * strength);
   impulseParticles(s.particles, x, y, radius, 1.2 * strength);
-  for (let col = Math.max(0, x - 3); col <= Math.min(w.width - 1, x + 3); col++) {
+  const span = coefficients(w).rock < 1 ? 5 : 3;
+  for (let col = Math.max(0, x - span); col <= Math.min(w.width - 1, x + span); col++) {
     if (w.isBedrock(col, floor)) continue;
     const i = floor * w.width + col;
     if (w.mat[i] === M.WOOD) {

@@ -5,7 +5,8 @@ import { enemyLineOfSight } from './EnemyTerrain';
 import type { Enemy } from './EnemyBody';
 
 import type { SensoryKind } from '../game/SensoryDirector';
-export type DungeonCue = SensoryKind | 'reloadRig' | 'essence' | 'dash' | 'chest' |
+export type DungeonCue = import('./bosses/BossDramaScript').DramaCue |
+  SensoryKind | 'reloadRig' | 'essence' | 'dash' | 'chest' |
   'chain' | 'slam' | 'bossDefeat' | 'heavy';
 
 export function physicalNotice(label: string): DungeonCue | undefined {

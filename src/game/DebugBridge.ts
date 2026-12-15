@@ -195,7 +195,7 @@ export function installDebugBridge(
   function triggerBreachDemo() {
     const tower = session.isDungeon() ? session.dungeon.tower : null,
       spot = tower?.testSpot;
-    if (!spot || session.dungeon.run.state !== 'playing') {
+    if (session.dungeon.run.campaign?.daily || !spot || session.dungeon.run.state !== 'playing') {
       ui.get('jumpStatus').textContent = '先空降到一个生态的测试点。';
       return false;
     }
@@ -246,6 +246,7 @@ export function installDebugBridge(
   function castSpellAtWorld(wx: number, wy: number) {
     if (
       !session.isWizard() ||
+      session.isDungeon() && !!session.dungeon.run.campaign?.daily ||
       session.pausedByMenu ||
       session.wizard.player.dead ||
       (session.isDungeon() && session.dungeon.run.state !== 'playing') ||
@@ -263,7 +264,8 @@ export function installDebugBridge(
     return true;
   }
   function stepTicks(n: number): PublicState {
-    if (session.pendingStarter || session.loading) return gameState(session);
+    if (session.pendingStarter || session.loading || session.isDungeon() && session.dungeon.run.campaign?.daily)
+      return gameState(session);
     if (!Number.isSafeInteger(n) || n < 0 || n > 2000)
       throw new RangeError('步进数量必须是 0–2000 的整数。');
     if (session.isPuzzle() && n > 0) session.puzzle.start();
@@ -294,7 +296,7 @@ export function installDebugBridge(
     setMusicState: audio.setMusicState,
     testSfxCombo: audio.testSfxCombo,
     getTimeScale: () => session.timeScale,
-    setTimeScale: (scale) => session.setTimeScale(scale),
+    setTimeScale: (scale) => session.dungeon.run.campaign?.daily ? session.timeScale : session.setTimeScale(scale),
     getProbes: () => view.probes.snapshot(),
     getCompendium: () => session.compendium.snapshot(),
     exportProbeCSV: () => view.probes.toCSV(),
@@ -307,7 +309,7 @@ export function installDebugBridge(
       if (session.paused !== paused) actions.toggle();
       return session.paused;
     },
-    triggerShowcase: () => pulseShowcase(session.sim, session.showcaseId),
+    triggerShowcase: () => !session.dungeon.run.campaign?.daily && pulseShowcase(session.sim, session.showcaseId),
     triggerBreachDemo,
     demoPuzzle() {
       if (!session.isPuzzle()) return false;
@@ -319,7 +321,7 @@ export function installDebugBridge(
     getAtmosphereMetrics: () => atmosphereMetrics(session.sim),
     setAtmosphereEnabled(enabled) {
       if (typeof enabled !== 'boolean') throw new TypeError('气体模拟必须设为布尔值。');
-      if (session.isPuzzle()) return false;
+      if (session.isPuzzle() || session.dungeon.run.campaign?.daily) return false;
       session.sim.atmosphere.enabled = enabled;
       return enabled;
     },
@@ -331,7 +333,8 @@ export function installDebugBridge(
     getHardwareProfile: boot.getHardwareProfile,
     setStructuralPhysics(enabled) {
       if(typeof enabled!=='boolean')throw new TypeError('结构物理须为布尔值。');
-      if(session.isPuzzle() || session.isMenu()) return session.structures.snapshot();
+      if(session.isPuzzle() || session.isMenu() || session.dungeon.run.campaign?.daily)
+        return session.structures.snapshot();
       session.structures.bind(enabled);
       return session.structures.snapshot();
     },

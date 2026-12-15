@@ -1,3 +1,5 @@
+import { conclude, abandon } from '../gameplay/meta/Campaign';
+import { writeDebrief } from '../ui/MetaUnlockModal';
 import type { GameSession } from './GameSession';
 import type { runBenchmark } from './BenchmarkRunner';
 import { createBrowserTelemetry } from '../telemetry/TelemetryClient';
@@ -24,8 +26,10 @@ export function createRunTelemetry(session: GameSession) {
   }
 
   function sync() {
-    if (!entered) return;
     const dungeon = session.dungeon, run = dungeon.run, p = dungeon.runKillKinds;
+    if (run.state==='dead' && run.campaign && !run.campaign.settled && conclude(dungeon,'death'))
+      writeDebrief(dungeon,document.getElementById('deathMeta'));
+    if (!entered) return;
     if (run.debugAssisted || run.isSandboxed) {
       client.discard();
       entered = false;
@@ -52,6 +56,7 @@ export function createRunTelemetry(session: GameSession) {
 
   function leave() {
     sync();
+    if (session.isDungeon()) abandon(session.dungeon);
     if (entered) client.finish('abandoned');
     entered = false;
   }

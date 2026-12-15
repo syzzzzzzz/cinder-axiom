@@ -1,9 +1,11 @@
 // Deterministic procedural PCM: every layer is generated locally. Cache the dry one-shot, spatialize at emission.
-export type SfxKind = 'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
+export type SfxKind = 'coreChord'|'coilChord'|
+  'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
   'valve'|'discovery'|'wand'|'footstep'|'hit'|'pixel'|'coin'|'heartbeat'|'hitstop'|'dash'|'wood'|'blast'|'chest'|
   'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|'acidBurst'|'inductionHit'|'hydrogenFlash'|
   'rigClick'|'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
 export const duration: Record<SfxKind,number> = {
+  coreChord:.76,coilChord:.62,
   breach:.72,backdraft:.62,brittle:.52,chain:.49,kill:.24,cryo:.31,thermite:.46,ether:.28,prism:.49,
   valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
   heartbeat:.34,hitstop:.045,dash:.12,wood:.12,blast:.60,chest:.45,
@@ -78,6 +80,10 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
     const n=(rng>>>0)/2147483648-1,hi=n-last;last=n; lp+=.11*(n-lp);
     let v=0;
     switch(id) {
+      case 'coreChord':
+        v=.46*dec(t,.24)*sweep(t,96,49,.26)+.16*bell(t,139)+.10*bell(t,397);break;
+      case 'coilChord':
+        v=.42*dec(t,.19)*sin(57*t+.34*sin(119*t))+.19*bell(t,221)+.12*hi*dec(t,.06);break;
       case 'breach':
         v=.55*dec(t,.16)*sweep(t,120,38,.38)+.45*lp*dec(t,.21)+.16*bell(t-.02,freq*1.5);break;
       case 'backdraft': {

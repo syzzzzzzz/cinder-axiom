@@ -1,5 +1,8 @@
+import { isInteractive, type InteractiveEnemyKind } from './enemies/BiomeInteractiveEnemies';
+import { stepInteractive, releaseReaction } from './enemies/InteractiveEnemyBehaviors';
+import { countDeath } from './meta/CombatWitness';
+import { signal } from './meta/Campaign';
 import { enemyKillKind } from './EnemyKillAttribution';
-import { worldLabel } from '../ui/WorldLettering';
 import { admitBoss, admitEnemy, advanceDeaths, deathCauseOf, deathJournal, type DeathCause,
   drawDeaths, DEATH_LIMIT } from './EnemyDeaths';
 import { preparePhysicalContact } from './EnemyPhysicalContact';
@@ -14,7 +17,7 @@ import { Pickups } from './Pickups';
 import type { EnemyKind as Kind, EnemySpawn as Spawn } from './WorldGen';
 import { Enemy, enemyStats } from './EnemyBody';
 import { hard, put, enemyLineOfSight, moveEnemy } from './EnemyTerrain';
-import { drawEnemySprites } from './EnemySprites';
+import { drawEnemyNotices, drawEnemySprites } from './EnemySprites';
 import { TacticalEnemies, isTactical, type TacticalCue } from './TacticalEnemies';
 import { ecology, oilScatter, visible, mistPulse, slimeHearth, type CombatView } from './EnemyEcology';
 import type { BiomeId } from './Biomes';
@@ -46,12 +49,14 @@ export class Enemies {
   onEnvironmentReward?: (x: number, y: number, multiplier?: 2 | 3) => void;
   onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number,
     cause?: DeathCause) => void;
-  private notices: {
-    x: number;
-    y: number;
-    ttl: number;
-    text: string;
-  }[] = [];
+  private notices: { x: number; y: number; ttl: number; text: string }[] = [];
+  onPhysicalDeath?: (kind: InteractiveEnemyKind, origin: ReturnType<typeof enemyKillKind>, source: string) => void;
+  set clueMultiplier(fn: ((source: string) => number) | undefined) {
+    for (const e of this.mobs) e.clueMultiplier = fn;
+    this.activeClue = fn;
+  }
+  get clueMultiplier() { return this.activeClue; }
+  declare private activeClue?: (source: string) => number;
   private rng = 1;
   declare private traitSeed?: number;
   private tick = 0;
@@ -82,6 +87,7 @@ export class Enemies {
     )
       return false;
     e.timer = Math.floor(this.rand() * 25);
+    e.clueMultiplier = this.activeClue;
     this.mobs.push(e);
     return true;
   }
@@ -99,7 +105,10 @@ export class Enemies {
     for (const c of seed) this.rng = Math.imul(this.rng ^ c.charCodeAt(0), 16777619);
     this.traitSeed = this.rng;
     this.mobs = spawns.map(v => Enemy.atSpawn(v, this.depth, this.traitSeed));
-    for (const e of this.mobs) e.timer = Math.floor(this.rand() * 25);
+    for (const e of this.mobs) {
+      e.timer = Math.floor(this.rand() * 25);
+      e.clueMultiplier = this.activeClue;
+    }
   }
   private rand() {
     this.rng = (Math.imul(this.rng, 1664525) + 1013904223) >>> 0;
@@ -171,7 +180,7 @@ export class Enemies {
         s.frameEvents.vaporizeCount++;
       }
     }
-    if (liquid > 0.8 && e.kind !== 'FIRE_WISP') e.air++;
+    if (liquid > .8 && e.kind !== 'arcing_hydra' && e.kind !== 'ballast_lurker' && e.kind !== 'FIRE_WISP') e.air++;
     else e.air = 0;
     if (e.air > 210 && e.air % 25 === 0) e.hurt(3, '环境溺水');
     const coolant = e.kind === 'POWDER_BEETLE' && st.coolantContact;
@@ -185,6 +194,7 @@ export class Enemies {
     if (e.dead || e.burst) return;
     const sees = e.engage(!p.dead && d < 137 && visible(this.view, x, y)
       && enemyLineOfSight(s, x, y, p.x + p.width / 2, p.y + p.height / 2), d);
+    if (e.response) return stepInteractive(s, p, e, e.response, sees, liquid, this.boltPool, this.onWarning);
     if ((isTactical(e) || predator(e)) && st.stunTicks) e.charge = 0;
     if (!st.stunTicks && !e.onWatch) {
       if (predator(e)) this.specialists.attack(s,p,e,sees,this.onWarning);
@@ -295,24 +305,27 @@ export class Enemies {
     s:SimulationEngine,p:Player,x:number,y:number,r:number,playerDamage:boolean,
   ) {
     if(this.waveTick!==s.ticks)this.wave(s,p,x,y,r);
+    let killed=0;
     for (const e of this.mobs) {
       const dx = e.x + e.width / 2 - x,
         dy = e.y + e.height / 2 - y,
         d = Math.hypot(dx, dy);
       if (e.dead || d > r) continue;
       const f = 1 - d / r; /* A wand has already applied its direct/splash damage for this tick. */
-      if (playerDamage || e.lastFireballTick !== e.tick) e.hurt(4 + 25 * f, '环境爆燃');
+      if (playerDamage || e.lastFireballTick !== e.tick) { e.hurt(4 + 25 * f, '环境爆燃'); if(e.dead) killed++; }
       if (s.explosions.transferMomentum && e.kind === 'FROST_MOTH' && f > 0.35) {
         e.gustTicks = 12;
         e.vx += Math.sign(dx) * f * 4;
       }
     }
+    if (killed>=4) signal(s,{kind:'chain',value:killed});
     if (playerDamage && !p.dead && Math.hypot(p.x + p.width / 2 - x, p.y + p.height / 2 - y) < r)
       p.hurt(18, '火药甲虫');
   }
   /** Resolve pending chains before spawning pickups; the first fatal cause cannot change. */
   private finish(s: SimulationEngine, p: Player) {
     for (let pass = 0; pass <= this.mobs.length; pass++) {
+      releaseReaction(s, this.mobs, p);
       const b = this.mobs.find((e) => e.burst);
       if (!b) break;
       if (!b.dead) b.hurt(1000, '环境自爆');
@@ -338,21 +351,18 @@ export class Enemies {
         y = e.y + e.height / 2,
         n = 3 + Math.floor(this.rand() * 4);
       const kind = enemyKillKind(s, e, x, y), breach = kind === 'breach';
+      countDeath(s,e,kind,deathCauseOf(e));
       if (breach) this.breachKills++;
       else if (kind === 'backdraft') this.backdraftKills++;
       else if (kind === 'physicalChain') this.physicalChainKills = (this.physicalChainKills ?? 0) + 1;
       this.onKill?.(breach ? 'breach' : e.fatalSource === '环境回燃' ? 'backdraft' :
         e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y, deathCauseOf(e));
       if (e.env) {
+        if (isInteractive(e.kind)) this.onPhysicalDeath?.(e.kind, kind, e.fatalSource);
         this.ne++;
         this.onEnvironmentReward?.(x, y, breach ? 3 : 2);
         this.onNotice?.(breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD', x, y);
-        this.notices.push({
-          x,
-          y,
-          ttl: 72,
-          text: breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD',
-        });
+        this.notices.push({ x, y, ttl: 72, text: breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD' });
       }
       const unit = e.kind === 'FIRE_WISP' ? 3 : e.kind === 'STONE_TURRET' ? 2 : 1;
       this.pickups.drop(
@@ -430,14 +440,6 @@ export class Enemies {
         ctx.stroke();
         ctx.restore();
       }
-    if (!this.onNotice && this.notices.length) {
-      for (const n of this.notices) {
-        const breach = n.text.startsWith('BREACH');
-        const margin = breach ? 60 : 43;
-        const x = Math.max(margin, Math.min(this.worldWidth - margin, n.x)),
-          y = Math.max(8, n.y - 5 - (72 - n.ttl) * 0.12);
-        worldLabel(ctx, n.text, x, y, 'notice', breach ? '#ffd333' : '#ffe08b');
-      }
-    }
+    if (!this.onNotice) drawEnemyNotices(ctx, this.notices, this.worldWidth);
   }
 }

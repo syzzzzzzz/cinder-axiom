@@ -73,7 +73,7 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
       check(shot.aliquotMaterial === undefined ||
         (shot.aliquot ?? 0) > 0 && cartridgeAccepts(shot.rig.PAYLOAD, shot.aliquotMaterial));
       check(shot.rigPower === undefined || typeof shot.rigPower === 'number' &&
-        shot.rigPower >= 1 && shot.rigPower <= 1.275);
+        shot.rigPower >= 1 && shot.rigPower <= 1.685);
       check(shot.venting === undefined || typeof shot.venting === 'boolean');
       Object.freeze(shot.rig);
     }

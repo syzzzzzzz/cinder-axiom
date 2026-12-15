@@ -22,6 +22,12 @@ try {
     const start = new Date('2026-01-01T00:00:00Z');
     await page.clock.install({ time: start });
     await page.clock.pauseAt(new Date(+start + 1000));
+    // Verify all six unlocked cards in one test. Production and fresh profiles still enforce progression.
+    await page.addInitScript(()=>{
+      localStorage.setItem('cinder-axiom.parts.v1',JSON.stringify({
+        known:['rail','prism','mortar','pulse','drill','flux','brine'],
+      }));
+    });
     await page.goto(server.resolvedUrls.local[0] + '?skipBench=1' + (touch ? '&native=android&touch=1' : '') +
       (index >= 3 ? '&lang=en' : ''));
     const hit = async selector => {

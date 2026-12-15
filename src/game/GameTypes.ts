@@ -3,6 +3,9 @@ export type StarterKitId =
   import('../gameplay/StarterKits').BasicKitId | import('../progression/Archetypes').ArchetypeChoice;
 export type StartRunOptions = {
   starterKit?: StarterKitId;
+  daily?: boolean;
+  heat?: import('../gameplay/Mutators').MutatorId;
+  unlockAllForLab?: boolean;
   starterPayload?: string;
   chooseKit?: boolean;
   recordPlaytest?: boolean;

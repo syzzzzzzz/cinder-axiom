@@ -7,7 +7,7 @@ import { castDelayTicks, spells, wandSpread, type WandSlot } from '../gameplay/W
 import { originalPlan } from '../gameplay/WandRoute';
 import { AFFIX_NAMES } from '../gameplay/WandAffixes';
 import { partTint, type GroundGear } from '../gameplay/GroundGear';
-import { PARTS } from '../gameplay/ModularWeapons';
+import { ALL_PARTS as PARTS } from '../gameplay/ModularWeapons';
 import { node } from './WandInspector';
 
 const metrics = (w: WandSlot) => [
