@@ -9,7 +9,7 @@ import type { GameMode, PublicState } from './GameTypes';
 import { W, H } from '../core/materials';
 import * as ui from '../ui/HUD';
 import { seedMenuScene } from '../ui/MenuScene';
-import { readRunRecords } from '../gameplay/RoguelikeRun';
+import { readRunRecords } from '../gameplay/RunRecords';
 import { gameState } from './RuntimeSnapshot';
 declare const __QA_RECORDER__: boolean;
 

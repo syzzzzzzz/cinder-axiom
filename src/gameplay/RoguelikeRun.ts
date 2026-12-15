@@ -8,7 +8,8 @@ import { AlchemyAnvil } from './AlchemyAnvil';
 import { ELEMENT_IDS } from './ElementSpellStats';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile, type Wands } from './Wands';
-import { MUTATOR_IDS } from './Mutators';
+import { DEPTH_PACT_DEPTH, MUTATOR_IDS, isDepthPact, type DepthPactId } from './Mutators';
+import { record } from './RunRecords';
 import { BIOME_IDS as biomeIds } from './Biomes';
 type Biome = (typeof biomeIds)[number];
 type Mutation = (typeof MUTATOR_IDS)[number];
@@ -50,33 +51,6 @@ function hash(s: string) {
   let a = 2166136261;
   for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 16777619);
   return a >>> 0;
-}
-const recordKey = 'mininoita.records.v1';
-export function readRunRecords() {
-  let bestAbyssDepth = 0,
-    cleanWins = 0;
-  try {
-    const obj = JSON.parse(globalThis.localStorage?.getItem(recordKey) || '{}');
-    if (Number.isSafeInteger(obj.bestAbyssDepth) && obj.bestAbyssDepth >= 5)
-      bestAbyssDepth = obj.bestAbyssDepth;
-    if (Number.isSafeInteger(obj.cleanWins) && obj.cleanWins >= 0) cleanWins = obj.cleanWins;
-  } catch {
-    /* Storage may be unavailable or contain a legacy/corrupt value. */
-  }
-  return { bestAbyssDepth, cleanWins };
-}
-function record(depth: number, win = false) {
-  if (depth < 5 && !win) return;
-  const r = readRunRecords();
-  if (!win && depth <= r.bestAbyssDepth) return;
-  if (depth >= 5) r.bestAbyssDepth = Math.max(depth, r.bestAbyssDepth);
-  if (win) r.cleanWins++;
-  try {
-    globalThis.localStorage?.setItem(recordKey, JSON.stringify(r));
-    if (win) globalThis.localStorage?.setItem('mininoita.achievement.alchemy-core', '1');
-  } catch {
-    /* Optional local save. */
-  }
 }
 export class RoguelikeRun {
   readonly anvil = new AlchemyAnvil();
@@ -169,6 +143,18 @@ export class RoguelikeRun {
   }
   nextPlan() {
     return this.plan(this.floor + 1);
+  }
+  /** Offered once at the Depth-1 shrine; the pact lives only in Depth 2's plan override. */
+  get pact(): DepthPactId | null {
+    return this.overrides.get(DEPTH_PACT_DEPTH)?.mutatorIds.find(isDepthPact) ?? null;
+  }
+  choosePact(id: DepthPactId | null) {
+    if (!this.large || this.state !== 'rest' || this.floor !== DEPTH_PACT_DEPTH - 1) return false;
+    const p = this.plan(DEPTH_PACT_DEPTH);
+    p.mutatorIds = p.mutatorIds.filter((m) => !isDepthPact(m));
+    if (id) p.mutatorIds.push(id);
+    this.overrides.set(DEPTH_PACT_DEPTH, p);
+    return true;
   }
   jumpToDepth(depth: number, biomeId?: string, mutatorIds?: readonly string[]) {
     if (!Number.isSafeInteger(depth) || depth < 1 || depth >= Number.MAX_SAFE_INTEGER)

@@ -11,7 +11,7 @@ import type { RuntimeActions } from './RuntimeActions';
 import type { PublicState, StarterKitId, StartRunOptions } from './GameTypes';
 import * as ui from '../ui/HUD';
 import { DEFAULT_DUNGEON_SEED } from '../gameplay/DungeonLab';
-import { readRunRecords } from '../gameplay/RoguelikeRun';
+import { readRunRecords } from '../gameplay/RunRecords';
 import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
 import { gameState } from './RuntimeSnapshot';

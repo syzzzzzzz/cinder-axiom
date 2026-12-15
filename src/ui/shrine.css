@@ -32,6 +32,21 @@
   color: #ffe1a0;
   margin-bottom: 3px;
 }
+#depthPacts strong {
+  display: block;
+  color: #cfbfeb;
+}
+#depthPacts .reward-grid {
+  margin: 6px 0;
+}
+#depthPacts button span {
+  display: inline;
+  margin-top: 0;
+}
+#depthPacts button b {
+  font-weight: 600;
+  margin-right: 0.4em;
+}
 #shrineLoading {
   border: 1px solid #aa8354;
   color: #ffe2ad;
@@ -55,6 +70,9 @@
   #rewardGrid { margin: 6px 0 0; }
   #rewardGrid button { font-size: 13px; }
   #dungeonRest .buttons button { font-size: 13px; }
+  body .dungeon-panel #depthPacts strong { font-size: 13px; line-height: 1.2; margin-top: 2px; }
+  #depthPacts .reward-grid { margin: 3px 0; }
+  #depthPacts button { padding: 4px 7px; font-size: 13px; }
 }
 @media (max-width: 490px) {
   #rewardGrid { grid-template-columns: 1fr; }

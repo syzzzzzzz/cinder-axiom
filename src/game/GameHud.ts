@@ -94,10 +94,12 @@ export function createGameHud(
     if (riggingBench.visible) return true;
     actions.stopInput();
     const workshop = nearbyStation(lab())?.name === '安全炼金工坊';
+    const wands = lab().wizard.wands;
+    const relics = workshop && lab().run.floor === 1 && !wands.slots[wands.selected]?.rig;
     if (workshop) lab().run.workshopVisited = true;
     resumeBench = !session.paused;
     if (resumeBench) actions.toggle();
-    riggingBench.open(session.wizard.wands.selected);
+    riggingBench.open(wands.selected, false, relics);
     return true;
   }
   const rigging = new RiggingDock(ui.get('stage'), lab, openRigging, actions.stopInput);

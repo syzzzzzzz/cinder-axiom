@@ -18,6 +18,14 @@ export const MUTATOR_NAMES: Record<MutatorId, string> = {
   OVERCHARGED_GRID: '过载电网',
   SUBZERO_FREEZE: '极寒霜冻',
 };
+/** Depth-2 pacts reuse combat-legible mutators; neither reshapes generation, so the floor itself stays the same. */
+export const DEPTH_PACT_DEPTH = 2;
+export const DEPTH_PACTS = [
+  { id: 'ACID_DRIP', brief: '二层的天花板会周期性滴落酸液，沾到会腐蚀受伤。' },
+  { id: 'VOLATILE_PRESSURE', brief: '二层所有爆炸的范围和冲击都会增强，油火与火药会炸得更大更远。' },
+] as const;
+export type DepthPactId = (typeof DEPTH_PACTS)[number]['id'];
+export const isDepthPact = (id: string): id is DepthPactId => DEPTH_PACTS.some((p) => p.id === id);
 type Point = { x: number; y: number };
 type Rect = Point & { width?: number; height?: number; w?: number; h?: number };
 interface MutationLayout {

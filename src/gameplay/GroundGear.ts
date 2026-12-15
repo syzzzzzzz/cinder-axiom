@@ -3,7 +3,7 @@ import { isModular, obtainPart, toolbox } from './DungeonRigging';
 import { ownedParts, TOOLBOX_CAPACITY } from './PartsInventory';
 import { choosePart, readPartsArchive } from './PartsCodex';
 import type { VaultKind } from './PhysicalVault';
-import { equipLoot } from './WandBelt';
+import { APPRENTICE_WAND, equipLoot } from './WandBelt';
 import { AFFIX_NAMES, gearAffix } from './WandAffixes';
 import type { DungeonLab } from './DungeonLab';
 import { AIR, SOLID, phase } from '../core/materials';
@@ -125,14 +125,18 @@ export class GroundGearPool {
   drop(x: number, y: number, elite: boolean, camp?: { x: number; y: number }) {
     const h = recipeHash(this.seed + ':' + ++this.kills);
     if (camp || elite) {
+      const opening = this.lab.run.floor === 1 && camp && camp === this.lab.tower?.encounters?.[0];
+      const nextCampDrop = camp && ++this.camps === 1 && this.lab.run.floor === 1;
+      const modular = isModular(this.lab);
       // The camp's grounded rally point remains reachable even if its last flier died in a shaft.
-      const first = camp && ++this.camps === 1 && this.lab.run.floor === 1;
-      if (isModular(this.lab)) {
+      const first = modular ? opening : nextCampDrop;
+      if (modular) {
         this.items.push(this.part(h, Math.round(camp?.x ?? x), Math.round(camp?.y ?? y) - 3,
           0, elite ? 'elite' : undefined, !!first));
-        if (!elite) return;
+        if (!elite && !opening) return;
       }
-      const item = first ? wand('电矢 · 命中放电', 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 6, 17, 160, 48, 1, 6)
+      const starter = opening && modular ? APPRENTICE_WAND : '电矢 · 命中放电';
+      const item = first ? wand(starter, 'TRIGGER_LIGHTNING', 'SPARK_BOLT', 6, 17, 160, 48, 1, 6)
         : h % 3 === 0 ? wand('三连火球', 'TRIPLE_CAST', 'FIREBALL', 11, 23, 185, 44, 4, 4)
         : h % 3 === 1 ? wand('冻流', 'NONE', 'CRYO_JET', 6, 18, 142, 42, 1, 6)
         : wand('导雷', 'WET_CRIT', 'CHAIN_LIGHTNING', 9, 16, 145, 48, 2, 5);
@@ -142,9 +146,10 @@ export class GroundGearPool {
         item.affix = gearAffix(h, true);
         item.mana = item.manaMax += 50;
       }
+      const offset = !modular ? 0 : opening ? 12 : elite ? 6 : 0;
       this.items.push({
         kind: 'wand', beacon: true, wand: item, spell: item.projectile, price: 0,
-        x: Math.round(camp?.x ?? x) - (elite && isModular(this.lab) ? 6 : 0),
+        x: Math.round(camp?.x ?? x) - offset,
         y: Math.round(camp?.y ?? y) - 3,
       });
       return;

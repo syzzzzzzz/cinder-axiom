@@ -58,7 +58,9 @@ test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protecte
   assert.equal(cleared, d.encounters[0]);
   assert.equal(clearEncounter(dungeon, last), undefined, 'no duplicate award on a simultaneous kill');
   const next = wayfinderTarget(dungeon), f = cleared.flare;
-  assert.equal(next.kind, 'camp');
+  assert.equal(next.kind, 'workshop');
+  assert.equal(next.x, d.encounters[0].x + 20);
+  dungeon.run.workshopVisited = true;
   assert.ok(f.vx*(next.x-f.x)+f.vy*(next.y-f.y) > 0);
   dungeon.gear.items.push({ x: p.x+16, y: p.y, beacon: true });
   assert.equal(wayfinderTarget(dungeon).kind, 'loot');
