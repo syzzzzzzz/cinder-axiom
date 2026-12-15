@@ -1,3 +1,4 @@
+import { worldLabel } from './WorldLettering';
 /** Presentation clock: impacts stop simulation ticks, never animation frames or audio. */
 export type Notice =
   | 'BREACH KILL! +3x GOLD'
@@ -6,15 +7,21 @@ export type Notice =
   | 'BURNING!'
   | 'CORRODED!'
   | '炼金补给 +生命 / 法力'
+  | '炼金补给 +生命 / 蓄能'
+  | '电容蓄能中'
+  | `${'密库护壳' | '炼金晶核'} · +${number} 生命上限`
   | import('../gameplay/PhysicalCriticals').Critical
-  | 'NO MANA';
-const inks: Record<Notice, string> = {
+  | 'NO MANA'
+  | `已收容【${string}】 · ${string}`;
+const inks: Partial<Record<Notice, string>> = {
   'BREACH KILL! +3x GOLD': '#ffcf31',
   'ENV KILL! +2x GOLD': '#ffe18c',
   'WET CRIT!': '#55cfff',
   'BURNING!': '#ff8947',
   'CORRODED!': '#a5e852',
   '炼金补给 +生命 / 法力': '#9ffed9',
+  '炼金补给 +生命 / 蓄能': '#9ffed9',
+  '电容蓄能中': '#b5b0be',
   '爆燃暴击': '#f99b51',
   '感电暴击': '#74e9ff',
   '碎裂暴击': '#c4efff',
@@ -104,23 +111,11 @@ export class JuiceEffects {
   draw(c: CanvasRenderingContext2D, ox: number, oy: number, w: number, h: number) {
     this.labels = this.labels.filter((v) => this.now - v.at < 1120);
     if (!this.labels.length) return;
-    c.save();
-    c.textAlign = 'center';
-    c.textBaseline = 'bottom';
     for (const n of this.labels) {
       if (n.x < ox || n.x >= ox + w || n.y < oy || n.y >= oy + h) continue;
       const age = this.now - n.at;
-      c.globalAlpha = Math.min(1, (1120 - age) / 220);
-      c.font = 'bold ' + (n.text.startsWith('BREACH') ? 10 : 8) + 'px monospace';
-      const pad = Math.ceil(c.measureText(n.text).width / 2) + 2,
-        x = Math.round(Math.max(ox + pad, Math.min(ox + w - pad, n.x))),
-        y = Math.round(Math.max(oy + 11, n.y - 4 - age * 0.012));
-      c.fillStyle = '#211426';
-      c.fillText(n.text, x - 1, y);
-      c.fillText(n.text, x + 1, y + 1);
-      c.fillStyle = inks[n.text];
-      c.fillText(n.text, x, y);
+      const y = Math.max(oy + 11, n.y - 4 - age * 0.012);
+      worldLabel(c, n.text, n.x, y, 'notice', inks[n.text] ?? '#8ae8cd', Math.min(1, (1120 - age) / 220));
     }
-    c.restore();
   }
 }

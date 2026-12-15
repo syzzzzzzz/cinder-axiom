@@ -40,14 +40,16 @@ export const dungeonSaveTypes: HostAdapter[] = [
   row('supplies', EnvironmentalSupplies), row('gear', GroundGearPool), row('trail', IncidentTrail),
   row('optional-room', OptionalRoom), row('pickups', Pickups), row('player', Player),
   row('run', RoguelikeRun), row('stains', StainComponent), row('tactics', TacticalEnemies),
-  row('practice-target', PracticeTarget), row('wizard', WizardLab, ['wands']),
+  row('practice-target', PracticeTarget),
+  row('wizard', WizardLab, ['wands', 'held', 'digReadyAt', 'sparkTicks', 'clock']),
   row('discoveries', DungeonDiscoveries), row('camera', Camera2D), row('juice', JuiceEffects),
   {
     ...row('faraday-boss', PhysicalBoss),
     encode: v => (v as PhysicalBoss).save(),
     decode: (x, refs) => {
-      const b = new PhysicalBoss(refs.sim as SimulationEngine);
-      b.restore(x as ReturnType<PhysicalBoss['save']>);
+      const state = x as ReturnType<PhysicalBoss['save']>;
+      const b = new PhysicalBoss(refs.sim as SimulationEngine, state.mainline === true);
+      b.restore(state);
       return b;
     },
   },

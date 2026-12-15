@@ -1,11 +1,15 @@
+import { delayedFlash } from './RigPhysics';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { elementImpact } from './ElementSpells';
 import { ROLE_MODS, type Modifier } from './WandCatalog';
 export type RoleTicket = { id:Modifier; spent:boolean };
 export class ArchetypeSpells {
-  private fuses:{sim:SimulationEngine;world:object;x:number;y:number;left:number}[]=[];
-  exportFuses(){return this.fuses.map(({x,y,left})=>({x,y,left}));}
+  private fuses:{sim:SimulationEngine;world:object;x:number;y:number;left:number;rig?:boolean}[]=[];
+  exportFuses(){return this.fuses.map(({x,y,left,rig})=>({x,y,left,rig}));}
+  scheduleValve(sim:SimulationEngine,x:number,y:number){
+    this.fuses.push({sim,world:sim.world,x,y,left:5,rig:true});
+  }
   importFuses(fuses:ReturnType<ArchetypeSpells['exportFuses']>,sim?:SimulationEngine){
     if(!sim&&fuses.length)throw Error('Pending fuse requires a simulation');
     this.fuses=sim?fuses.map(f=>({...f,sim,world:sim.world})):[];
@@ -34,6 +38,11 @@ export class ArchetypeSpells {
       const f=this.fuses[i], s=f.sim;
       if(s.world!==f.world) { this.fuses.splice(i,1); continue; }
       if(--f.left>0)continue;
+      if (f.rig) {
+        delayedFlash(s,f.x,f.y);
+        this.fuses.splice(i,1);
+        continue;
+      }
       for(let d=-2;d<=2;d++) {
         s.particles.spark(f.x,f.y,d*0.6,-1.5,12);
         if(s.world.mat[(f.y-1)*s.world.width+f.x+d]===M.AIR) s.brush(f.x+d,f.y-1,0,M.SPARK);

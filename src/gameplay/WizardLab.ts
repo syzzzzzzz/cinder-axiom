@@ -6,7 +6,8 @@ import { W, H } from '../core/materials';
 import { LightField } from '../render/LightField';
 import { Player } from './Player';
 import { StainComponent } from './Stains';
-import { Wands, type SpellTarget } from './Wands';
+import { Wands, type SpellTarget, type WandSlot } from './Wands';
+import { DIG_HOLD_MS, isMiningWand } from './WandSafety';
 
 export class PracticeTarget {
   readonly x = dummySpawn.x;
@@ -63,13 +64,41 @@ export class WizardLab {
   readonly player = new Player();
   readonly wands = new Wands();
   readonly target = new PracticeTarget();
-  readonly input = { left: false, right: false, thrust: false, touchAxis: 0, dive: false };
-  casting = false;
+  readonly input = { left: false, right: false, thrust: false, thrustTap: false, touchAxis: 0, dive: false };
+  // Wall time at the input edge, never tick count (slow motion and catch-up must not bypass the hold).
+  // Transient hand state stays outside wand simulation, save data and the physics event stream.
+  private held?: WandSlot;
+  private digReadyAt = 0;
+  private sparkTicks = 0;
+  get casting() {
+    const slot = this.wands.slots[this.wands.selected];
+    if (!this.held || this.held !== slot) return false;
+    return isMiningWand(slot) ? this.digReadyAt > 0 && this.now() >= this.digReadyAt : this.digReadyAt === 0;
+  }
+  set casting(down: boolean) {
+    if (!down) {
+      this.held = undefined;
+      this.digReadyAt = 0;
+      return;
+    }
+    if (this.held) return;
+    this.held = this.wands.slots[this.wands.selected];
+    if (isMiningWand(this.held)) {
+      this.fireTap = false;
+      this.digReadyAt = this.now() + DIG_HOLD_MS;
+      this.sparkTicks = 6;
+    }
+  }
+  resetCast() {
+    this.casting = this.fireTap = false;
+    this.sparkTicks = 0;
+  }
   fireTap = false;
   aimX = 100;
   aimY = 180;
   paint = false;
-  constructor() {
+  private now() { return this.clock?.() ?? performance.now(); }
+  constructor(private readonly clock?: () => number) {
     this.wands.owner = this.player;
     this.reset();
   }
@@ -86,30 +115,39 @@ export class WizardLab {
     this.paint = false;
   }
   stop() {
-    this.input.touchAxis = 0; this.input.dive = false;
-    this.input.left = this.input.right = this.input.thrust = this.casting = this.fireTap = false;
+    this.player.releaseThrust();
+    this.input.touchAxis = 0; this.input.dive = this.input.thrustTap = false;
+    this.input.left = this.input.right = this.input.thrust = false;
+    this.resetCast();
   }
   step(sim: SimulationEngine, combat?: readonly SpellTarget[]) {
     if (!combat) this.target.step(sim);
     this.player.bloodPact = this.wands.rogue && this.wands.slots.some((w) => w.amplifier === 'BLOOD');
     this.player.step(sim, this.input);
+    this.input.thrustTap = false;
     const p = this.player;
-    const casts=this.wands.casts;
+    const casts = this.wands.casts, slot = this.wands.slots[this.wands.selected];
+    const fire = this.casting || (this.fireTap && !isMiningWand(slot));
+    if (fire) this.sparkTicks = 0;
+    else this.sparkTicks = Math.max(this.digReadyAt ? 2 : 0, this.sparkTicks - 1);
     this.wands.step(
       sim,
       p.x + p.width * 0.5,
       p.y + 5,
       this.aimX,
       this.aimY,
-      !this.paint && !p.dead && !p.stains.stunTicks && (this.casting || this.fireTap),
+      !this.paint && !p.dead && !p.stains.stunTicks && fire,
       combat ?? (this.target.hp > 0 ? this.target : undefined),
+      this.casting,
     );
+    if (!combat) p.recoverFromTerrain(sim);
     playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts);
     this.fireTap = false;
   }
-  light(field: LightField, showTarget = true) {
+  light(field: LightField, showTarget = true, firstDescent = false) {
     const p = this.player;
-    p.lantern(field);
+    if (firstDescent && !p.dead) field.point(p.x + 3, p.y + 5, 255, 196, 116, 95);
+    else p.lantern(field);
     const t = this.target;
     if (showTarget && t.hp > 0) field.emit(t.x + 3, t.y + 3, 37, 108, 150);
     this.wands.forEachGlow((x, y, r, g, b) => field.emit(x, y, r, g, b));
@@ -137,7 +175,7 @@ export class WizardLab {
       c.fillStyle = t.wet > 15 ? '#74d9f4' : '#88c19a';
       c.fillRect(t.x - 3, t.y - 4, Math.round((t.hp * 13) / 100), 1);
     }
-    drawPlayer(c,p,frame);
+    drawPlayer(c,p,frame, this.sparkTicks > 0);
     this.wands.forEachGlow((x, y, r, g, b) => {
       c.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
       c.fillRect(x, y, 1, 1);

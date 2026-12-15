@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import { drawBossBody } from './BossSprites';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { LightField } from '../render/LightField';
@@ -18,17 +19,19 @@ export class PhysicalBoss {
   readonly y = 620;
   readonly radius = 38;
   readonly shellMax = 3;
-  readonly maxHp = 640;
+  readonly maxHp: number;
   readonly falling = false;
   readonly core: SpellTarget;
   readonly targets: SpellTarget[];
   anchors = nodeX.map(x => new PhysicalBossNode(x));
-  storm = new PhysicalBossStorm();
+  storm: PhysicalBossStorm;
   onCue?: BossCrucible['onCue'];
   onDefeated?: () => void;
   readonly events = { quenches: 0, chainsBroken: 0, slams: 0, volleys: 0, spawns: 0, heatPulses: 0, defeats: 0 };
   private data = { hp: 640, stun: 0, warn: 0, stormTicks: 0, aimX: 0, aimY: 0, clock: 0, lastTick: -1 };
-  constructor(readonly sim: SimulationEngine) {
+  constructor(readonly sim: SimulationEngine, readonly mainline = false) {
+    this.maxHp = this.data.hp = mainline ? 330 : 640;
+    this.storm = new PhysicalBossStorm(mainline ? 8 : 16);
     const boss = this;
     this.core = {
       combatant: true, get hp() { return boss.hp; }, get dead() { return boss.dead; },
@@ -90,7 +93,7 @@ export class PhysicalBoss {
       return;
     }
     if (!d.warn) {
-      if (++d.clock < (this.phase === 1 ? 108 : 60)) return;
+      if (++d.clock < (this.phase === 1 ? 108 : 60) + (this.mainline ? 36 : 0)) return;
       d.aimX = x; d.aimY = y; d.warn = 42;
       this.onCue?.('charge');
       return;
@@ -100,7 +103,7 @@ export class PhysicalBoss {
     this.events.volleys++;
     if (!enemyLineOfSight(this.sim, this.x, this.y, d.aimX, d.aimY)) return;
     this.sim.airflow.impulse(d.aimX, d.aimY, 25, 4);
-    if (Math.hypot(x - d.aimX, y - d.aimY) < 15) p.hurt(15, '法拉第脉冲');
+    if (Math.hypot(x - d.aimX, y - d.aimY) < 15) p.hurt(this.mainline ? 8 : 15, '法拉第脉冲');
     this.onCue?.('slam', d.aimX, d.aimY);
   }
   step(p: Player, _enemies: Enemies, view?: BossView) {
@@ -140,11 +143,10 @@ export class PhysicalBoss {
     c.save();
     c.translate(-ox, -oy);
     const d = this.data;
-    c.font = '9px system-ui';
-    c.textAlign = 'center';
     for (const a of this.anchors) {
       c.fillStyle = a.broken ? '#f59b57' : '#94fff3';
-      c.fillText(a.release || (a.induction + a.joule ? '加热中' : 'E · 稳压节点'), a.x, a.y - 19);
+      const title = a.release || (a.induction + a.joule ? '加热中' : 'E · 稳压节点');
+      worldLabel(c, title, a.x, a.y - 19, 'action', c.fillStyle);
       if (a.broken) continue;
       for (let k = 0; k < 20; k++) {
         const t = (k + (d.lastTick % 8) / 8) / 20;
@@ -153,7 +155,7 @@ export class PhysicalBoss {
     }
     if (this.phase === 2) {
       c.fillStyle = this.storm.bz > 0 ? '#ffa789' : '#74f0fc';
-      c.fillText('E · 磁锚', 800, 681);
+      worldLabel(c, 'E · 磁锚', 800, 681, 'action', c.fillStyle);
       if (d.stormTicks % 90 < 45) for (let y = 658; y < 714; y += 5) c.fillRect(799, y, 2, 2);
       if (this.storm.shard) c.fillRect(798, this.storm.shard | 0, 4, 4);
     }
@@ -169,12 +171,14 @@ export class PhysicalBoss {
   snapshot() {
     return { name: this.name, hp: this.hp, maxHp: this.maxHp, shellHp: this.shellHp, shellMax: this.shellMax,
       x: this.x, y: this.y, phase: this.phase, phaseText: phases[this.phase - 1], dead: this.dead,
-      anchors: this.anchors.map(a => a.snapshot()), stunTicks: this.stunTicks, overloadTicks: this.overloadTicks,
+      hint: this.hint, anchors: this.anchors.map(a => a.snapshot()),
+      stunTicks: this.stunTicks, overloadTicks: this.overloadTicks,
       telegraphTicks: this.telegraphTicks, falling: false, landed: false, adds: 0, shots: Number(!!this.storm.shard),
       events: { ...this.events }, bz: this.storm.bz, bubbles: this.storm.bubbles, recovered: this.storm.recovered };
   }
   save() {
-    return { version: 1, state: { ...this.data }, events: { ...this.events }, storm: this.storm.save(),
+    return { version: 1, ...(this.mainline ? { mainline: true } : {}),
+      state: { ...this.data }, events: { ...this.events }, storm: this.storm.save(),
       nodes: this.anchors.map(a => a.save()) };
   }
   restore(v: ReturnType<PhysicalBoss['save']>) {
@@ -187,7 +191,7 @@ export class PhysicalBoss {
       node.restore(v.nodes[i]);
       return node;
     });
-    const storm = new PhysicalBossStorm();
+    const storm = new PhysicalBossStorm(this.mainline ? 8 : 16);
     storm.restore(v.storm);
     if (v.events.chainsBroken !== nodes.filter(a => a.broken).length ||
       (storm.recovered && v.events.chainsBroken < 3) || (!storm.recovered && d.hp !== this.maxHp) ||

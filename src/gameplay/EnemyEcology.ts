@@ -4,6 +4,7 @@ import type { BiomeId } from './Biomes';
 import type { Enemy } from './EnemyBody';
 import { enemyLineOfSight, put } from './EnemyTerrain';
 import type { Player } from './Player';
+import { suffocationLimit } from './DungeonFeedback';
 
 export type CombatView = { x: number; y: number; width: number; height: number };
 export function visible(view: CombatView | undefined, x: number, y: number) {
@@ -17,8 +18,8 @@ export function ecology(s: SimulationEngine, p: Player, biome: BiomeId, tick: nu
     p.stains.wet = Math.min(100, p.stains.wet + 0.13);
     p.stains.burning = Math.max(0, p.stains.burning - 0.3);
   }
-  if (tick % 45 === 0 && (biome === 'CORROSIVE' || !!s.world.depthGradient)
-    && s.atmosphere.oxygenAt(p.x + 3, p.y + 3) < (biome === 'CORROSIVE' ? 0.34 : 0.26))
+  if (s.atmosphere.enabled && tick % 45 === 0 && (biome === 'CORROSIVE' || !!s.world.depthGradient)
+    && s.atmosphere.oxygenAt(p.x + 3, p.y + 3) < suffocationLimit(biome))
     p.hurt(3, biome==='CORROSIVE'?'酸雾缺氧':'密室缺氧');
   if (biome !== 'FOUNDRY' && biome !== 'FROZEN_VAULT' && biome !== 'CORROSIVE') return;
   const w = s.world, left = Math.max(0, Math.floor(view?.x ?? p.x - 100));

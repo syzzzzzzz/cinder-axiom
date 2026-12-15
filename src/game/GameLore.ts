@@ -1,3 +1,4 @@
+import { BossCrucible } from '../gameplay/BossCrucible';
 import type { BiomeId } from '../gameplay/Biomes';
 import { LoreArchive } from '../lore/LoreArchive';
 import { LoreDirector, type LoreCheckpoint } from '../lore/LoreDirector';
@@ -5,6 +6,7 @@ import { LANDMARK_PLAQUES } from '../lore/LoreData';
 import { nearLandmarkPlaque } from '../lore/LandmarkPlaque';
 import { LoreOverlay } from '../ui/LoreOverlay';
 import type { GameSession } from './GameSession';
+import { lessonFor } from '../gameplay/DungeonLesson';
 import type { TowerLayout } from '../gameplay/TowerGen';
 
 const motion=new Set(['KeyA','KeyD','KeyW','KeyS','Space','ArrowLeft','ArrowRight','ArrowUp',
@@ -59,7 +61,7 @@ export class GameLore {
       const y=Math.max(0,Math.min(w.height-1,Math.floor(p.y+p.height/2)));
       this.director.sample(g.temperature[y],g.oxygen[y],g.pressure[y]);
     }
-    if(d.boss&&!d.boss.dead)this.director.bossPhase(d.boss.phase);
+    if(d.boss instanceof BossCrucible&&!d.boss.dead)this.director.bossPhase(d.boss.phase);
   }
   plaqueAvailable() { return Boolean(this.available()); }
   private available() {
@@ -73,6 +75,9 @@ export class GameLore {
     if(!overlay||!s.isDungeon()||s.pendingStarter)return;
     if(s.pausedByMenu){overlay.prompt(false);if(overlay.plaqueOpen)overlay.closePlaque();return;}
     this.syncFloor();
+    const d=s.dungeon,p=d.wizard.player,spawn=d.layout.spawn;
+    if(d.run.floor===1)
+      overlay.entrance(d.run.state==='playing' && Math.hypot(spawn.x-p.x,spawn.y-p.y)<80,!!lessonFor(d),now);
     const mark=this.available();
     if(!mark&&overlay.plaqueOpen)overlay.closePlaque();
     overlay.prompt(Boolean(mark)&&!overlay.plaqueOpen);

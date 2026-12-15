@@ -12,7 +12,7 @@ export function lightingControls(renderer: WebGLRenderer | null, redraw: () => v
   const effectiveBackend = () => renderer?.effectiveBackend ??
     (canvas.dataset.renderer === '不可用' ? 'unavailable' : 'canvas');
   const label: Record<string,string> = { rc: '辐射级联', legacy: '传统随机射线', split: '左：传统 · 右：级联',
-    canvas: 'Canvas 兼容', unavailable: '不可用', lost: '上下文中断' };
+    canvas: 'Canvas 兼容', unavailable: '不可用', lost: '上下文中断', preparing: '正在准备光影' };
   function lightingState() {
     return { requested, effective: effectiveBackend(), rcBlockReason: renderer?.rcBlockReason ?? null,
       rcWork: renderer?.rcWork ?? null,
@@ -66,14 +66,15 @@ export function lightingControls(renderer: WebGLRenderer | null, redraw: () => v
     priorShown = shown; priorSplit = range.value;
     canvas.dataset.lightingBackend = effective;
     for (const opt of backend.options) opt.disabled = !supported && (opt.value === 'rc' || opt.value === 'split');
-    backend.disabled = !renderer || effective === 'lost';
+    backend.disabled = !renderer || effective === 'lost' || effective === 'preparing';
     cascade.disabled = !supported || requested === 'legacy';
     range.disabled = !shown;
     jfa.disabled = !renderer?.jfaAvailable || requested === 'legacy';
     handle.hidden = !shown;
     handle.setAttribute('aria-valuenow', range.value);
     const detail = renderer?.rcBlockReason;
-    const reason = !supported && renderer && effective !== 'lost' ? ' · RC 不可用' + (detail ? '：' + detail : '') : '';
+    const unavailable = !supported && renderer && effective !== 'lost' && effective !== 'preparing';
+    const reason = unavailable ? ' · RC 不可用' + (detail ? '：' + detail : '') : '';
     status.textContent = (label[effective] ?? effective) + reason;
   }
   function setLightingBackend(value: LightingBackend) {

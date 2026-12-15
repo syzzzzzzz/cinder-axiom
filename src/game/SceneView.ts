@@ -1,3 +1,5 @@
+import { WorldLettering } from '../ui/WorldLettering';
+import '../ui/world-lettering.css';
 import { presentationZoom, screenShake } from '../ui/MotionPreference';
 import { PresentationOptics } from './PresentationOptics';
 import { bindTerrainDisplay } from './TerrainDisplay';
@@ -43,7 +45,7 @@ export function createSceneView(session: GameSession) {
     fallback: CanvasRenderer | null = null,
     fallbackLight: LightFallback | null = null;
   try {
-    renderer = new WebGLRenderer(ui.canvas, field, ui.notice);
+    renderer = new WebGLRenderer(ui.canvas, field, ui.notice, true);
   } catch (e) {
     const context = ui.replaceCanvas().getContext('2d');
     if (context) {
@@ -92,11 +94,10 @@ export function createSceneView(session: GameSession) {
     settleEnd = 0;
   }
   const ls = ui.get('lightStatus');
-  ls.textContent = renderer
-    ? 'WebGL2 · ' + renderer.format
-    : fallbackLight
-      ? '兼容光影'
-      : '不支持光影';
+  ls.textContent = renderer ? 'WebGL2 · 准备光影' : fallbackLight ? '兼容光影' : '不支持光影';
+  renderer?.deferred?.onReady(ready => {
+    if (ready) { ls.textContent = 'WebGL2 · ' + renderer!.format; displayDirty = fieldDirty = true; }
+  });
   if (!renderer) {
     heat.disabled = true;
     heat.checked = false;
@@ -106,7 +107,7 @@ export function createSceneView(session: GameSession) {
   lightingUI();
   const structureEffects=new StructureEffects(ui.get<HTMLCanvasElement>('structuralFX').getContext('2d')!);
   const actorCtx = ui.get<HTMLCanvasElement>('actors').getContext('2d')!;
-  const ctx = ui.overlay.getContext('2d')!;
+  const ctx = ui.overlay.getContext('2d')!, lettering = new WorldLettering(actorCtx, session.viewport);
   const effects = new ParticleRenderer(
     ui.get<HTMLCanvasElement>('particles').getContext('2d')!,
     session.sim.particles,
@@ -116,7 +117,6 @@ export function createSceneView(session: GameSession) {
   ui.canvas.dataset.renderer = session.metrics.renderer;
   ui.canvas.setAttribute('aria-label', '炼金谜题画布：放置限量材料');
   ui.get('engine').textContent = session.metrics.renderer + ' / 固定 60 Hz';
-
   const probePanel = new ProbeTelemetryPanel(probes, session, ui.canvas);
   const windBench = new WindTunnelPanel(session, ui.canvas);
   const emOverlay = new ElectromagneticOverlay(session);
@@ -198,7 +198,6 @@ export function createSceneView(session: GameSession) {
     lastZoom = value;
     ui.get('stage').style.setProperty('--death-zoom', String(value));
   }
-
   function invalidateLighting() {
     fieldDirty = true;
   }
@@ -407,12 +406,13 @@ export function createSceneView(session: GameSession) {
       } else session.wizard.draw(actorCtx, session.brush.hover, session.sim.ticks);
       hud.wizardHUD.update();
     }
+    lettering.flush(lastZoom, session.isDungeon() ? session.dungeon.wizard.player : undefined);
   }
-
   return {
     ...lighting,
     windBench,
     probes,
+    whenRendererReady: (f: (ready: boolean) => void) => renderer?.deferred ? renderer.deferred.onReady(f) : f(false),
     bindLabSync: (sync: () => void) => { syncLab = sync; },
     clearProbes: () => probes.clear(),
     sampleProbes: () => { if (session.mode === 'SANDBOX') probes.sample(session.sim, session.structures.bodies); },

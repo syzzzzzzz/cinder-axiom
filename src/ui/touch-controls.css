@@ -1,7 +1,13 @@
+:root {
+  --play-safe-top: env(safe-area-inset-top, 0px);
+  --play-safe-right: env(safe-area-inset-right, 0px);
+  --play-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --play-safe-left: env(safe-area-inset-left, 0px);
+}
 #touch-controls, .touch-designer-field {
   position: fixed;
-  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  inset: var(--play-safe-top) var(--play-safe-right)
+    var(--play-safe-bottom) var(--play-safe-left);
   touch-action: none;
   pointer-events: none;
   user-select: none;
@@ -36,6 +42,10 @@ body:not(.touch-enabled) #touch-controls, #touch-controls[data-mode=off],
 }
 #touch-controls [data-touch-id]:active { opacity: 1; border-color: #ffd38f; }
 #touch-controls [data-touch-id=cast] { border: 2px solid #c3a8ef; color: #f0d8ff; }
+body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after {
+  content: '拖动 / 长按'; display: block; margin-top: 2px;
+  font-size: 8px; color: #e2cef4; pointer-events: none;
+}
 #touch-controls [data-touch-id=jump]::after {
   content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#9de2e7 calc(var(--energy, 1) * 1turn), transparent 0);
@@ -47,29 +57,18 @@ body:not(.touch-enabled) #touch-controls, #touch-controls[data-mode=off],
   transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)));
 }
 #touch-controls :is([data-touch-id=pause],[data-touch-id=codex],[data-touch-id=inspect]) { border-radius: 10px; }
-#touch-controls :is([data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=flask]) {
+#touch-controls :is([data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]) {
   border-radius: 10px; border-color: #b99b68;
 }
 :is(#touch-controls,.touch-designer-field)[data-mode=play] :is([data-touch-id=drawer],[data-touch-id=erase]),
 :is(#touch-controls,.touch-designer-field)[data-mode=tools] :is(
   [data-touch-id=kick],[data-touch-id=dive],
   [data-touch-id=stick],[data-touch-id=cast],[data-touch-id=jump],[data-touch-id=dash],[data-touch-id=interact],
-  [data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=flask]
+  [data-touch-id=wand1],[data-touch-id=wand2],[data-touch-id=wand3],[data-touch-id=wand4],[data-touch-id=flask]
 ) { display: none; }
-#touch-orientation { display: none; }
-@media (orientation:portrait) {
-  .touch-enabled:not([data-mode=MENU]):has(#touch-controls[data-mode=play]) #touch-orientation {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 216px); z-index: 17;
-    display: flex; align-items: center; gap: 8px; white-space: nowrap;
-    background: #182339cf; border: 1px solid #526580; border-radius: 16px;
-    font-size: .75rem; color: #d3dae7; padding-left: 12px; pointer-events: none;
-  }
-  #touch-orientation button { border: 0; border-radius: 50%; background: transparent; pointer-events: auto; }
-}
-.touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMap {
+.touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock {
   top: calc(50px + env(safe-area-inset-top, 0px)); right: 6px;
-  width: min(16vw, 112px); height: auto; aspect-ratio: 152/92;
+  width: clamp(100px, 16vw, 112px);
 }
 .touch-enabled:has(#touch-controls[data-mode=play]) #playhead { visibility: hidden; }
 .touch-enabled:has(#touch-controls[data-mode=tools]) #playhead .playhead-tools { margin-right: 160px; }
@@ -131,11 +130,6 @@ body:has(.touch-designer[open]) { overflow: hidden; }
   }
   .touch-enabled:has(#touch-controls[data-mode=play]) #playhead > span:first-child,
   .touch-enabled:has(#touch-controls[data-mode=play]) #hubDrawerToggle { display: none; }
-  .touch-enabled:has(#touch-controls[data-mode=play]) #dungeonBar {
-    position: absolute; left: 5px; top: 0; z-index: 4; max-width: calc(100% - 235px);
-    padding: 2px 5px; font-size: .67rem; background: #101829cb; border: 0; pointer-events: none;
-  }
-  .touch-enabled:has(#touch-controls[data-mode=play]) #wizardHUD { top: 24px; }
   .touch-enabled:has(#touch-controls[data-mode=tools]) #playhead {
     padding-block: 2px; font-size: .68rem; min-height: 24px;
   }
@@ -158,7 +152,7 @@ body:has(.touch-designer[open]) { overflow: hidden; }
     position: absolute; top: calc(24dvh - 28px); inset-inline: 0; height: 28px;
     font-size: .66rem; overflow: hidden;
   }
-  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMap { top: 5px; }
+  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock { top: 5px; }
 }
 #touch-tool-drawer {
   position: fixed; z-index: 21; left: max(6px, env(safe-area-inset-left));
@@ -181,7 +175,7 @@ body:has(.touch-designer[open]) { overflow: hidden; }
     position: absolute; left: 0; top: 0; z-index: 9; border-radius: 0 0 5px 0; background: #172131b8;
   }
   .touch-enabled:has(#touch-controls[data-mode=tools]) #playhead .playhead-tools { margin: 0; }
-  .touch-enabled:has(#touch-controls[data-mode=tools]) :is(#stage > #cfPanel,#stage > #probeScope) {
+  .touch-enabled:has(#touch-controls[data-mode=tools]) #stage > #cfPanel {
     top: 56px; max-height: calc(100% - 65px);
   }
 }
@@ -192,4 +186,112 @@ body:has(.touch-designer[open]) { overflow: hidden; }
 body.touch-enabled[data-mode=ROGUELIKE] #hubDrawerToggle { display: none; }
 body.touch-enabled[data-mode=ROGUELIKE]:has(#touch-controls[data-mode=tools]) #hubDrawer {
   max-height: min(36dvh, 270px); bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+/* The central banners never share the fixed player/status rail, even in a letterboxed stage. */
+.touch-enabled:has(#touch-controls[data-mode=play]) #wizardHUD {
+  position: fixed; top: calc(var(--play-safe-top) + 6px);
+  left: calc(var(--play-safe-left) + 6px);
+  width: 162px; min-width: 0; transform: none; gap: 3px; padding: 5px 6px;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #wizardHUD .stains {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #wizardHUD .stains span {
+  min-width: 0; font-size: .61rem; white-space: nowrap;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #wizardMessage {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #wizardMessage:empty { display: none; }
+.touch-enabled:has(#touch-controls[data-mode=play]) #dungeonBar {
+  position: fixed; top: calc(var(--play-safe-top) + 100px);
+  left: calc(var(--play-safe-left) + 6px);
+  width: 162px; z-index: 17; pointer-events: none;
+  gap: 3px; padding: 4px 5px; font-size: .66rem; background: #101829cb; border: 0; border-radius: 4px;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #dungeonBar :is(#throwPocketBottle,#randomSeed) {
+  display: none;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #reselectArchetype:not([hidden]) {
+  pointer-events: auto; min-height: 26px; font-size: .65rem; padding: 2px 5px;
+}
+.touch-enabled:has(#touch-controls[data-mode=play]) #portalHint:not([hidden]) {
+  position: fixed; top: calc(var(--play-safe-top) + 115px);
+  left: calc((100vw + var(--play-safe-left) - var(--play-safe-right)) / 2);
+  transform: translateX(-50%); pointer-events: none; min-height: 0; padding: 4px 7px;
+  max-width: min(calc(100vw - 348px), 34rem);
+}
+@media (orientation: portrait) {
+  .touch-enabled:has(#touch-controls[data-mode=play]) #portalHint:not([hidden]) {
+    top: calc(24dvh + 70px); max-width: 80vw;
+  }
+}
+
+#touch-controls [data-touch-id^=wand] {
+  white-space:pre; font-size:clamp(8px,calc(var(--ts) * .225),12px);
+  line-height:1.44; color:var(--wand-ink); border-color:#586374;
+}
+#touch-controls [data-touch-id^=wand][aria-pressed=true] {
+  opacity:1; border-color:var(--wand-ink); box-shadow:inset 0 -3px var(--wand-ink);
+}
+#touch-controls [data-touch-id^=wand]:disabled {
+  border-style:dashed; background:#141c2cd9; color:#acbbcb; opacity:.65;
+}
+
+/* Ghost input: solid touch targets remain full-size; only their ink becomes quiet. */
+#touch-controls [data-touch-id] {
+  display: grid; place-content: center; border: 1px solid #dcb982;
+  border-radius: 50%; color: #f2d4a0; background: transparent;
+  box-shadow: inset 0 0 0 1px #1a141054, 0 0 2px #05080a;
+  opacity: var(--touch-opacity, .30); font-size: 13px; line-height: 1.35;
+  transition: opacity 90ms linear, transform 90ms ease-out;
+}
+#touch-controls [data-touch-id][data-glyph=true] {
+  font-size: 13px; text-indent: -200em; white-space: nowrap; overflow: hidden; overflow: clip;
+}
+#touch-controls [data-glyph=true]::before {
+  content: ''; position: absolute; inset: 24%; border: 0; margin: 0;
+  pointer-events: none; background: currentColor;
+  -webkit-mask: var(--touch-glyph) center / contain no-repeat;
+  mask: var(--touch-glyph) center / contain no-repeat;
+}
+#touch-controls [data-touch-id=stick]::before { inset: 13%; opacity: .42; }
+#touch-controls [data-touch-id] .touch-thumb {
+  border: 1px solid currentColor; background: #f1c78144; box-shadow: none;
+}
+#touch-controls [data-touch-id=jump]::after {
+  inset: 2px; background: conic-gradient(#dab273 calc(var(--energy, 1) * 1turn), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1px), black 0);
+}
+body[data-mode=ROGUELIKE] #touch-controls [data-touch-id=cast]::after { content: none; }
+body[data-mode=ROGUELIKE] #touch-controls[data-mining=true] [data-touch-id=cast]::after {
+  content: '0.2s'; position: absolute; inset: auto 0 2px; margin: 0; text-align: center;
+  font: 650 13px/1.35 var(--alch-font, system-ui); text-indent: 0; color: #ffdf9f; pointer-events: none;
+}
+body[data-mode=ROGUELIKE] #touch-controls[data-mining=true] [data-touch-id=cast]::before { inset: 14% 29% 33%; }
+#touch-controls [data-touch-id^=wand]:is([aria-pressed=true],:disabled),
+#touch-controls [data-touch-id=erase][aria-pressed=true] {
+  opacity: var(--touch-opacity, .30); color: var(--wand-ink, #ffd28a);
+  border-color: currentColor; background: transparent; box-shadow: inset 0 0 0 1px currentColor;
+}
+#touch-controls [data-touch-id^=wand]:disabled { border-style: dashed; box-shadow: none; }
+#touch-controls [data-touch-id=flask] { padding: 2px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+#touch-controls [data-touch-id]:is(:active,[data-held=true]) {
+  opacity: .78; transform: translate(-50%, -50%) scale(.94);
+  color: #fff1c2; border-color: #fbd797; background: #15111839;
+}
+@media (prefers-reduced-motion: reduce) {
+  #touch-controls [data-touch-id] { transition: none; }
+  #touch-controls [data-touch-id]:is(:active,[data-held=true]) { transform: translate(-50%, -50%); }
+}
+
+/* Every gameplay finger keeps its native pointer capture instead of scrolling or zooming the WebView. */
+body.touch-enabled:has(#touch-controls[data-mode=play]) {
+  overscroll-behavior: none;
+}
+body.touch-enabled:has(#touch-controls[data-mode=play]) :is(#stage,#riggingDock [data-rig=reload],#touch-controls) {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }

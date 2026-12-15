@@ -23,7 +23,7 @@ test('receiver: same-origin JSONL, private stats, bounded samples and paired res
   })).status;
   const base = {v:1,sessionId,runId,at:now-60000};
   const pos = {depth:5,biome:'MINES'};
-  const end = {...pos,activeMs:1200000,kills:6,environmentKills:3,breachKills:2,backdraftKills:1};
+  const end = {...pos,activeMs:1200000,kills:6,environmentKills:3,breachKills:1,backdraftKills:1,physicalChainKills:1};
   const grant = {headers:{Authorization:'Bearer '+token}};
   assert.equal((await fetch(origin+'/api/stats')).status,401);
   const head = await fetch(origin+'/api/telemetry',{method:'HEAD'});
@@ -33,6 +33,7 @@ test('receiver: same-origin JSONL, private stats, bounded samples and paired res
   assert.equal(await call({...base,type:'run_start',...pos,note:'unwanted'}),422);
   assert.equal(await call('X'.repeat(4100)),413);
   assert.equal(await call({...base,type:'shrine_pick',...pos,pick:'unlisted'}),422);
+  assert.equal(await call({...base,type:'player_death',...end,physicalChainKills:2}),422);
   assert.equal(await call({...base,type:'player_death',...end}),204);
   assert.equal(await call({...base,type:'run_end',...end,outcome:'death'}),204);
   assert.equal(await call({...base,type:'run_start',...pos,runId:randomUUID(),at:base.at+30000,
@@ -47,6 +48,8 @@ test('receiver: same-origin JSONL, private stats, bounded samples and paired res
   assert.equal(stats.medianActiveMs,1200000);
   assert.deepEqual(stats.restartedWithin30s,{matched:1,eligible:1,pending:0,rate:1});
   assert.equal(stats.kills.environmentRate,0.5);
+  assert.equal(stats.kills.physicalChain,1);
+  assert.equal(stats.kills.physicalChainRate,1/6);
   assert.equal(stats.clientReportedGpu['software:software'].medianGpuMs,null);
   assert.deepEqual(stats.shrinePicks.choices,[['RECOIL',1]]);
   assert.equal((await fetch(origin+'/api/dashboard',grant)).status,200);

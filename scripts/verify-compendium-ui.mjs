@@ -13,6 +13,7 @@ try{
   const context=await browser.newContext({viewport:{width:900,height:620}});let p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto('http://127.0.0.1:'+server.httpServer.address().port);
   await p.waitForFunction(()=>!!window.__GAME_API__);
+  await p.locator('#hubUtility').click();
   await p.locator('[data-open-compendium="hubRecommend"]').click();
   let book=p.locator('#compendiumModal');
   assert.equal(await book.locator('[data-category]').count(),4);

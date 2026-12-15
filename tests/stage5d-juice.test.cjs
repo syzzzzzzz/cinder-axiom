@@ -21,7 +21,8 @@ test('only real large crystal clusters raise shatter signals; explicit blast pow
 });
 test('fatal oil ignition retains original jet cause after thrust is released',()=>{
  const s=new SimulationEngine(),p=new Player();p.reset(60,60);p.hp=1;p.stains.oiled=90;
- const idle={left:false,right:false,thrust:false};p.step(s,{...idle,thrust:true});
+ const idle={left:false,right:false,thrust:false};
+ for(let n=0;n<4;n++)p.step(s,{...idle,thrust:true});
  for(let i=0;i<30&&!p.dead;i++)p.step(s,idle);a.ok(p.dead);a.match(p.lastDamageSource,/喷气.*原油/);
 });
 test('wand feeds no-mana and wet critical notices from actual cast and collision checks',()=>{

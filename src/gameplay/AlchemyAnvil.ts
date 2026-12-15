@@ -30,7 +30,7 @@ export class AlchemyAnvil {
   quote(r: RoguelikeRun, w: Wands, slot: Socket) {
     this.cancel();
     const item = w.slots[w.selected];
-    if (r.state !== 'rest' || this.used >= 2 || !item || !keys[slot]) return null;
+    if (r.state !== 'rest' || this.used >= 2 || !item || item.rig || !keys[slot]) return null;
     const ids: readonly string[] = slot === 0 ? Object.keys(MODIFIER_NAMES) :
       slot === 1 ? Object.keys(PROJECTILE_NAMES) : Object.keys(AMPS);
     const names: Record<string, string> = slot === 0 ? MODIFIER_NAMES : slot === 1 ? PROJECTILE_NAMES : AMPS;
@@ -44,7 +44,7 @@ export class AlchemyAnvil {
   }
   commit(r: RoguelikeRun, w: Wands) {
     const q = this.preview, item = w.slots[w.selected];
-    if (!q || !item || r.state !== 'rest' || this.used >= 2 || r.gold < q.cost ||
+    if (!q || !item || item.rig || r.state !== 'rest' || this.used >= 2 || r.gold < q.cost ||
       q.cost !== this.cost(r.floor) || w.selected !== q.wandIndex || item !== this.original ||
       item[keys[q.slot]] !== this.before) return false;
     if (q.slot === 0) {
@@ -68,7 +68,8 @@ export class AlchemyAnvil {
   }
   infuse(r: RoguelikeRun, w: Wands, element: Element) {
     const item = w.slots[w.selected];
-    if (!item || r.state !== 'rest' || !BOTTLES.includes(element) || this.bottles[element] < 1) return false;
+    if (!item || item.rig || r.state !== 'rest' || !BOTTLES.includes(element) ||
+        this.bottles[element] < 1) return false;
     this.bottles[element]--;
     item.infusion = { element, remaining: 5 };
     return true;

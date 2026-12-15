@@ -1,3 +1,4 @@
+import { nearbyStation } from '../gameplay/DungeonRigging';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -12,13 +13,14 @@ import { readRunRecords } from '../gameplay/RoguelikeRun';
 import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
 import { gameState } from './RuntimeSnapshot';
-import { equipArchetype, isArchetype, isArchetypeUnlocked, returnStartingKit } from '../progression/Archetypes';
+import { equipArchetype, isArchetype, isArchetypeUnlocked } from '../progression/Archetypes';
+import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { throwPocketBottle } from '../gameplay/PocketBottle';
 import { RunKitPicker } from '../ui/RunKitPicker';
 import type { RunTelemetry } from './RunTelemetry';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
 import type { LandmarkId } from '../gameplay/Landmarks';
-const runHint = 'A/D 移动 · W 或空格喷气 · 左键施法 · 在传送门旁按 E / ↓';
+const runHint = '沿提灯向前探索；靠近可互动的物件时会显示提示。';
 /** Validates run plans and owns dungeon entry, portals, ambient light and debug jumps. */
 export function createRunMode(
   session: GameSession,
@@ -35,7 +37,7 @@ export function createRunMode(
     closeStarter(); if (session.paused) actions.toggle();
   });
   const hall=document.createElement('button');
-  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='出生大厅 · 换职业';
+  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='更换职业'; hall.hidden=true;
   const bottle=document.createElement('button');
   bottle.type='button'; bottle.id='throwPocketBottle'; bottle.textContent='投出随身瓶';
   bottle.title='向最近的准星方向掷出元素瓶；也可保留至圣山浸染法杖。';
@@ -44,13 +46,8 @@ export function createRunMode(
     if (!throwPocketBottle(session.dungeon)) hud.hint.textContent='没有可投掷的元素瓶，或瓶口被地形挡住。';
   };
   ui.get('dungeonBar').append(hall,bottle);
-  const available = () => {
-    const d=session.dungeon,p=d.wizard.player,q=d.layout?.spawn;
-    return session.isDungeon() && !session.pendingStarter && d.run.floor===1 && d.run.state==='playing' &&
-      !d.wizard.wands.casts && !d.picked && !d.run.kills && !!q && Math.hypot(q.x-p.x,q.y-p.y)<80;
-  };
   hall.onclick=()=>{
-    if (!available()) { hud.hint.textContent='仅可在一层出生点旁、施法与拾取前更换职业。'; return; }
+    if (!session.isDungeon() || session.pendingStarter || !canReselectStarter(session.dungeon)) return;
     if (!session.paused) actions.toggle(); reselect=true; session.pendingStarter=true;
     picker.show(session.compendium.count,session.compendium.bossDefeated);
   };
@@ -61,23 +58,29 @@ export function createRunMode(
   function applyKit(kit: StarterKitId, payload?: string) {
     const { run, wizard } = session.dungeon;
     const wands = wizard.wands;
-    if (payload !== undefined && !ELEMENT_IDS.some(id => id === payload)) return false;
-    if (isArchetype(kit) || kit==='RANDOM')
-      return equipArchetype(run,wands,kit,session.compendium.count,session.compendium.bossDefeated);
-    if (!returnStartingKit(run) || !run.chooseKit(wands, kit)) return false;
-    if (!payload || !wands.configure(0, wands.slots[0].modifier, payload)) return true;
-    run.learnSpell(wands.slots[0].projectile);
+    const recipe = ELEMENT_IDS.find(id => id === payload);
+    if (payload !== undefined && !recipe) return false;
+    const granted = isArchetype(kit) || kit === 'RANDOM'
+      ? equipArchetype(run, wands, kit, session.compendium.count, session.compendium.bossDefeated)
+      : run.chooseKit(wands, kit);
+    if (!granted) return false;
+    if (recipe) run.learnSpell(recipe);
     return true;
+  }
+  function protectEntry() {
+    actions.stopInput();
+    document.dispatchEvent(new Event('cinder:cast-entry'));
   }
   function chooseStarter(kit: StarterKitId, payload?: string) {
     if (!session.pendingStarter || !session.isDungeon()) return false;
     if (!applyKit(kit,payload)) return false;
     closeStarter();
+    hud.onboarding.start();
     session.runOptions = {
       ...session.runOptions, starterKit: kit, starterPayload: payload, chooseKit: false, recordPlaytest: true,
     };
     telemetry.begin();
-    actions.stopInput();
+    protectEntry();
     hud.wizardHUD.sync();
     if (session.paused) actions.toggle();
     return true;
@@ -107,12 +110,17 @@ export function createRunMode(
     if (session.paused && !session.pendingStarter) actions.toggle();
   }
   function enterPortal() {
-    const before=session.dungeon.run.floor;
-    if (session.pendingStarter || !session.isDungeon() || !session.dungeon.enter()) return;
-    if(before===4 && session.dungeon.run.floor===5)session.lore.ending('abyss');
-    if(session.dungeon.run.state==='victory')session.lore.ending('core');
+    const before = session.dungeon.tower;
+    if (session.pendingStarter || !session.isDungeon()) return;
+    const d = session.dungeon;
+    const player = d.wizard.player;
+    const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
+    if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
+        nearbyStation(d) && hud.openRigging()) return;
+    if (!d.enter()) return;
+    if (before !== d.tower && d.run.state === 'playing') enterDepth();
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');
-    if (session.dungeon.run.state === 'choice' || session.dungeon.run.state === 'victory')
+    if (session.dungeon.run.state === 'victory')
       audio.sound.stinger('victory');
     if (session.dungeon.run.state !== 'playing' && !session.paused) actions.toggle();
     session.wizard.stop();
@@ -169,7 +177,7 @@ export function createRunMode(
     hud.extra.hidden = true;
     events.clearTotals();
     enterDepth(true);
-    if (frame.paused && !session.paused) actions.toggle();
+    protectEntry();
     return true;
   }
   function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): PublicState {
@@ -196,6 +204,7 @@ export function createRunMode(
     session.pendingStarter = !!options.chooseKit;
     if (!session.pendingStarter && (options.starterKit || options.starterPayload))
       applyKit(options.starterKit ?? 'oil', options.starterPayload);
+    if (!session.pendingStarter) hud.onboarding.start();
     session.lastSeed = hud.dungeonHUD.seed.value = session.dungeon.run.seed;
     hud.wizardHUD.visible(true);
     hud.wizardHUD.setRun(session.dungeon.run);
@@ -206,7 +215,7 @@ export function createRunMode(
     events.clearTotals();
     enterDepth();
     if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated);
-    else telemetry.begin();
+    else { protectEntry(); telemetry.begin(); }
     ui.get('controlHelp').textContent =
       'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
     actions.showWorldState();

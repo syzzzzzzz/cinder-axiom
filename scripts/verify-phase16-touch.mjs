@@ -87,6 +87,8 @@ async function run(browser, width, height) {
   await press('kick');
   const kick = await snap();
   assert.ok(!before.kick && kick.kick, JSON.stringify(kick));
+  // Leave the 200ms UI guard before the deliberate three-finger gesture.
+  await page.clock.fastForward(205);
   const a = await at(key('stick')), b = await at(key('jump'), 2), c = await at(key('cast'), 3);
   await touch('touchStart', a);
   await touch('touchStart', a, b);
@@ -140,6 +142,7 @@ async function run(browser, width, height) {
   assert.ok(!await page.locator('#hubDrawer').isVisible());
   assert.ok(await page.locator(key('cast')).isVisible());
   assert.equal((await snap()).controls, 'play');
+  await page.clock.fastForward(205); // Drawer close must not leak into the next cast.
   // The headless shell does not send visibilitychange on freeze. Test Chromium capture loss
   // directly and the Android bridge event separately; this does not claim device background testing.
   await page.evaluate(() => { window.fingers.length = window.losses.length = 0; });

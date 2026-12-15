@@ -1,0 +1,20 @@
+#wayfinder {
+  position: absolute; pointer-events: none; z-index: 2; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; color: #ffc270;
+  background: #120e19db; border: 1px solid currentColor; border-radius: 3px;
+  box-shadow: 0 1px 7px #110b1fba; padding: 4px 7px;
+  font: 600 11px/1.1 ui-monospace, monospace; opacity: 1; transition: opacity .2s;
+  left: 50%; top: 50%;
+}
+#wayfinder[hidden], body[data-mode=MENU] #wayfinder { display: none; }
+#wayfinder[data-onscreen=true] { opacity: 0; }
+#wayfinder[data-kind=loot] { color: #ffe986; }
+#wayfinder[data-kind=exit] { color: #83ffe6; }
+#wayfinder[data-kind=boss] { color: #ff9388; }
+#wayfinder span { color: #fffbeb; }
+#wayfinder i, #wayfinder b { width: 11px; height: 11px; display: block; background: currentColor; }
+#wayfinder i { clip-path: polygon(0 0, 100% 50%, 0 100%, 22% 50%); }
+#wayfinder b { clip-path: polygon(0 0, 30% 28%, 70% 28%, 100% 0, 88% 75%, 50% 100%, 12% 75%); }
+#wayfinder[data-kind=loot] b { clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%); }
+#wayfinder[data-kind=exit] b { clip-path: polygon(0 100%, 0 0, 100% 0, 100% 100%, 78% 100%, 78% 20%, 22% 20%, 22% 100%); }
+@media (prefers-reduced-motion: reduce) { #wayfinder { transition: none; } }

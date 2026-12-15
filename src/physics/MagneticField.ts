@@ -1,8 +1,9 @@
+import { solveBoundedMagnetic } from './BoundedMagneticSolve';
 import type { GridWorld } from '../core/GridWorld';
 import { properties } from '../core/materials';
 import { MagneticFieldMemo } from './MagneticFieldMemo';
 import { CoarsePoisson } from './CoarsePoisson';
-import { MagneticFieldEddy, type ConductorOverlay } from './MagneticFieldEddy';
+import { MagneticFieldEddy, type ConductorOverlay, type FieldBounds } from './MagneticFieldEddy';
 import { restoreMagnetic, snapshotMagnetic } from './MagneticFieldState';
 
 export interface MagneticDipole {
@@ -117,7 +118,7 @@ export class MagneticField {
     this.put(i + this.az.nx + 1, m.mx, m.my, m.mz, fx * fy);
   }
 
-  private collect(tick: number, currents?: CurrentSampler) {
+  private collect(tick: number, currents?: CurrentSampler, box?: FieldBounds) {
     const { width, height, mat } = this.world;
     const period = this.coilPeriod;
     if (!valid(this.coilAmplitude) || !Number.isSafeInteger(period) || period < 0 || period === 1) {
@@ -130,7 +131,9 @@ export class MagneticField {
     this.jy.fill(0);
     this.z.rhs.fill(0);
     this.sources = 0;
-    for (let y = 0; y < height; y++) for (let x = 0, i = y * width; x < width; x++, i++) {
+    const left = box?.left ?? 0, right = box?.right ?? width;
+    const top = box?.top ?? 0, bottom = box?.bottom ?? height;
+    for (let y = top; y < bottom; y++) for (let x = left, i = y * width + left; x < right; x++, i++) {
       const mask = lanes[mat[i]];
       if (!mask) continue;
       const k = this.slot(x, y);
@@ -154,7 +157,7 @@ export class MagneticField {
     }
   }
 
-  private solvePotentials() {
+  private solvePotentials(box?: FieldBounds) {
     const a = this.az, z = this.z, w = a.nx;
     a.potential.fill(0);
     z.potential.fill(0);
@@ -167,8 +170,14 @@ export class MagneticField {
       if (z.rhs[i]) vertical = true;
     }
     // A common zero start is deliberate: static sources never warm-start into spurious dB/dt.
-    if (inPlane) { this.planarMemo.solve(a, SWEEPS, 1.6); this.sweeps += a.sweeps; }
-    if (vertical) { this.axialMemo.solve(z, SWEEPS, 1.6); this.sweeps += z.sweeps; }
+    if (inPlane) {
+      if (box) solveBoundedMagnetic(a, box, SWEEPS, 1.6); else this.planarMemo.solve(a, SWEEPS, 1.6);
+      this.sweeps += a.sweeps;
+    }
+    if (vertical) {
+      if (box) solveBoundedMagnetic(z, box, SWEEPS, 1.6); else this.axialMemo.solve(z, SWEEPS, 1.6);
+      this.sweeps += z.sweeps;
+    }
     this.recoverGradients();
   }
 
@@ -183,14 +192,30 @@ export class MagneticField {
     }
   }
 
-  step(tick: number, currents?: CurrentSampler, moving = EMPTY, overlay?: ConductorOverlay) {
+  private boundaryKey = '';
+  private boundSolve(box?: FieldBounds) {
+    const key = box ? box.left + ':' + box.top + ':' + box.right + ':' + box.bottom : '';
+    if (key === this.boundaryKey) return;
+    this.boundaryKey = key;
+    this.planarMemo.clear(); this.axialMemo.clear();
+    for (const f of [this.az, this.z]) {
+      if (!box) { this.boundary(f); continue; }
+      f.status.fill(2);
+      const left = (box.left >> 2) + 2, right = (box.right >> 2) + 2;
+      for (let y = (box.top >> 2) + 2; y < (box.bottom >> 2) + 2; y++)
+        f.status.fill(1, y * f.nx + left, y * f.nx + right);
+    }
+  }
+
+  step(tick: number, currents?: CurrentSampler, moving = EMPTY, overlay?: ConductorOverlay, box?: FieldBounds) {
     if (!Number.isSafeInteger(tick) || tick < 0 || moving.length > this.forceX.length) {
       throw new RangeError('Magnetic field tick or source count');
     }
     this.sweeps = this.eddyWork = 0;
     this.forceX.fill(0);
     this.forceY.fill(0);
-    this.collect(tick, currents);
+    this.boundSolve(box);
+    this.collect(tick, currents, box);
     for (let j = 0; j < moving.length; j++) {
       const m = moving[j];
       if (!(valid(m.mx) && valid(m.my) && valid(m.mz) && valid(m.vx) && valid(m.vy))) {
@@ -205,10 +230,10 @@ export class MagneticField {
       this.initialized = true;
       return;
     }
-    this.solvePotentials();
+    this.solvePotentials(box);
     if (!this.initialized) this.previous.set(this.z.potential);
     this.initialized = true;
-    this.induced.solve(this.z.potential, this.previous, overlay);
+    this.induced.solve(this.z.potential, this.previous, overlay, box);
     this.sweeps += this.induced.stream.sweeps;
     if (moving.length && this.totalHeat > 0) this.brake(moving);
   }

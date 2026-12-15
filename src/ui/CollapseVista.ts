@@ -13,10 +13,6 @@ function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const g = ctx.createRadialGradient(36, 36, 2, 42, 49, 67);
   g.addColorStop(0, '#d5a46d3d'); g.addColorStop(1, '#0c181818');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#897c5b';
-  ctx.font = '2px monospace';
-  ctx.fillText('A / LOAD PATH', 75, 22);
-  ctx.fillText('B / IMMERSION', 75, 63);
   ctx.strokeStyle = '#756b48'; ctx.lineWidth = .16;
   ctx.beginPath(); ctx.moveTo(71, 24); ctx.lineTo(112, 24);
   ctx.moveTo(71, 65); ctx.lineTo(112, 65); ctx.stroke();

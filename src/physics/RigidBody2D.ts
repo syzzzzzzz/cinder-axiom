@@ -1,5 +1,8 @@
 import { impulseBody, solveLinks, splitBody, type Link } from './RigidDynamics';
-import { properties } from '../core/materials';
+import { containsGrain, RigidGrainIndex } from './RigidGrainIndex';
+import { DETACHED } from '../core/Acid';
+import { FOUNDATION } from '../core/TerrainHardness';
+import { mobilePhase, POWDER, properties } from '../core/materials';
 import { rigidWindLoad } from './RigidWindLoad';
 import { RigidOccupancy } from './RigidOccupancy';
 import { AIR, GAS, LIQUID, WATER, OIL, CRYO_GEL, MOVED, SOLID, density, phase } from '../core/materials';
@@ -72,6 +75,7 @@ export class RigidBodySystem {
       if(this.count>=this.limit||b.n<2*MIN_BODY||peak<.75+properties[b.mat[0]].fractureStrength)continue;
       const child=this.free.pop()??new RigidBody2D();
       if(!splitBody(b,child,this.w.width,MIN_BODY,this.seq+1)){this.free.push(child);continue;}
+      if(this.#grains)this.#grains.stale=true;
       this.seq++;this.bodies.push(child);
     }
   }
@@ -81,7 +85,7 @@ export class RigidBodySystem {
   }
   get count(){return this.bodies.length;}
   constructor(private w:GridWorld,private dirty:DirtyChunkManager){}
-  onCutPoolImpact?:()=>void;
+  onCutPoolImpact?:(x:number,y:number)=>void;
   clear(){
     while(this.bodies.length)this.free.push(this.bodies.pop()!);
     this.links.length=0;this.settled=this.extracted=this.pairContacts=0;
@@ -96,6 +100,7 @@ export class RigidBodySystem {
     for(let j=0;j<length;j++){
       const i=indices[j], m=w.mat[i], x=i%w.width, y=Math.floor(i/w.width);
       if(!Number.isInteger(i)||i<0||i>=w.size||cells.has(i)||m===AIR||phase[m]!==SOLID||w.isBedrock(x,y))return -1;
+      if (w.flags[i] & FOUNDATION) return -1;
       cells.add(i); mass+=density[m]; cx+=(x+.5)*density[m]; cy+=(y+.5)*density[m];
     }
     // A boundary can surround holes, but must describe just one 4-connected island.
@@ -129,13 +134,25 @@ export class RigidBodySystem {
       b.inertia+=density[m]*(dx*dx+dy*dy+1/6);b.radius=Math.max(b.radius,Math.hypot(dx,dy)+.71);
       w.set(x,y,AIR);this.dirty.touch(x,y);
     }
+    if(this.#grains)this.#grains.stale=true;
     this.bodies.push(b);this.extracted++;return b.id;
   }
-  private solid(x:number,y:number){
+  // Derived from poses only. Private scratch is not serialized into PHS3.
+  #grains?: RigidGrainIndex;
+  coversGrain(x:number,y:number){
+    if(!this.count)return false;
+    const grid=this.#grains??=new RigidGrainIndex(this.w.width,this.w.height,BODY_CAP);
+    return grid.covers(this.bodies,x,y);
+  }
+  private solid(x:number,y:number,b:RigidBody2D,px:number,py:number,c:number,s:number){
     const w=this.w;
     if(!valid(w,x,y)||w.isBedrock(x,y))return true;
-    const m=w.mat[y*w.width+x];
-    return m!==AIR&&phase[m]!==GAS&&phase[m]!==LIQUID;
+    const i=y*w.width+x,m=w.mat[i];
+    if(m===AIR||phase[m]===GAS||phase[m]===LIQUID)return false;
+    if(mobilePhase[m]!==POWDER && !(w.flags[i]&DETACHED))return true;
+    // A simplified contour can sample grains resting on top as if they held up a falling basin.
+    // Use the same centre convention as grain motion for contact with loose material.
+    return containsGrain(b,w.width,x+.5-px,y+.5-py,c,s);
   }
   private collides(b:RigidBody2D,x:number,y:number,a:number) {
     const c=Math.cos(a),s=Math.sin(a);
@@ -153,7 +170,9 @@ export class RigidBodySystem {
           // Bias the contact surface very slightly inside its own cell.
           const rx=(c*lx-s*ly)*.99999,ry=(s*lx+c*ly)*.99999;
           const wx=x+rx,wy=y+ry;
-          if(this.solid(Math.floor(wx),Math.floor(wy))){sx+=rx;sy+=ry;n++;continue;}
+          if(this.solid(Math.floor(wx),Math.floor(wy),b,x,y,c,s)){sx+=rx;sy+=ry;n++;continue;}
+          // A smoothed contour can bridge an empty concave notch occupied by its former sibling.
+          if(nearby.length && !containsGrain(b,this.w.width,rx,ry,c,s))continue;
           for(let k=0;k<nearby.length;k++){
             const other=nearby[k],dx=wx-other.x,dy=wy-other.y;
             if(dx*dx+dy*dy>other.radius*other.radius)continue;
@@ -192,6 +211,7 @@ export class RigidBodySystem {
     return .15*(1-displaced*b.n/(samples*b.mass));
   }
   step(airflow?:AirflowField,onImpact?:BodyContact,onAudio?:RigidAudioCue){
+    if(this.#grains)this.#grains.stale=true;
     if(this.links.length)solveLinks(this.links,this.bodies);
     for(let i=this.bodies.length-1;i>=0;i--){
       const b=this.bodies[i];b.age++;
@@ -262,7 +282,7 @@ export class RigidBodySystem {
       if(!b.wetSound){
         b.wetSound=true;
         if(b.origin==='cut' && speed>=HARD_RIGID_STRIKE && pooled>=Math.max(2,samples*.045) &&
-          this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact?.();
+          this.raiseSplash(wx/wet,wy/wet,speed,weight)) this.onCutPoolImpact?.(wx/wet,wy/wet);
         if(speed>=.65)emit?.('splash',wx/wet,wy/wet,Math.min(1,speed*weight/6));
       }
     }else if(wet<=samples*.015&&b.wetSound&&++b.dryTicks>=6)b.wetSound=false;

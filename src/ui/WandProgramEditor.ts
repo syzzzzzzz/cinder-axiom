@@ -11,13 +11,14 @@ export class WandProgramEditor {
   private readonly length = node('select');
   private readonly selects: HTMLSelectElement[] = [];
   private current = -1;
-  constructor(private wands: () => Wands, private changed: () => void) {
+  constructor(private wands: () => Wands, private changed: () => void, private allowed = () => true) {
     this.box.id = 'wandProgramEditor';
     this.box.append(node('summary', '序列施法 · 4–6 格'));
     for (const n of [4, 5, 6]) this.length.append(new Option(n + ' 格', String(n)));
     this.length.setAttribute('aria-label', '序列格数');
     this.length.onchange = () => this.draw(this.cards(), Number(this.length.value));
     this.box.append(this.length, this.cells, this.hint, this.apply, control('恢复原装三槽', () => {
+      if (!this.allowed()) return;
       this.wands().clearProgram(this.wands().selected);
       this.refresh(true);
       this.changed();
@@ -62,7 +63,7 @@ export class WandProgramEditor {
   }
   private install() {
     const w = this.wands();
-    if (w.installProgram(w.selected, this.cards())) this.changed();
+    if (this.allowed() && w.installProgram(w.selected, this.cards())) this.changed();
     this.preview();
   }
 }

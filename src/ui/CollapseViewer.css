@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  font: 15px/1.55 system-ui, sans-serif;
+  font: 15px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   color: #e8e1cd;
   background: radial-gradient(ellipse at top, #1c2827, #101617 62%);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 main { width: min(100% - 2rem, 780px); margin: 1.7rem auto 3rem; }
-.home, .eyebrow { color: #beb18e; font: .73rem/1.5 ui-monospace, monospace; letter-spacing: .19em; }
+.home, .eyebrow { color: #beb18e; font: 13px/1.5 ui-monospace, monospace; letter-spacing: .19em; }
 .home { text-decoration: none; }
 .home:hover { text-decoration: underline; }
 header { margin: 1.5rem 0 1rem; }
@@ -31,7 +31,14 @@ button:disabled { opacity: .42; cursor: default; }
 button:focus-visible { outline: 2px solid #8fdfd4; outline-offset: 2px; }
 .telemetry { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; background: #1a2323; }
 .telemetry div { border: 1px solid #414b43; min-width: 0; padding: .45rem .5rem; }
-dt { font-size: .74rem; color: #ccc195; }
+dt { font-size: 13px; color: #ccc195; }
 dd { margin: 0; font: 1rem/1.5 ui-monospace, monospace; color: #a5e4db; }
 .description { color: #c8c2ad; margin-block: .7rem; }
 @media (max-width: 540px) { .telemetry { grid-template-columns: repeat(3, 1fr); } }
+
+.chamber .legend {
+  position: absolute; pointer-events: none; bottom: 77.5%; left: 61%;
+  color: #c8bea8; font: 500 13px/1.4 system-ui, sans-serif; text-shadow: 0 1px 3px #08090d;
+}
+.chamber .legend + .legend { bottom: 38%; }
+.chamber .badge { color: #f2e8d5; font-size: 16px; }

@@ -7,6 +7,9 @@ import bloom from './shaders/bloom.frag?raw';
 import composite from './shaders/composite.frag?raw';
 
 import { GLPasses } from './GLPasses';
+
+export const displayShaderSources = [lighting, denoise, bloom, composite] as const;
+export { fullscreen as fullscreenSource };
 export abstract class RenderPrograms extends GLPasses {
   protected contextFor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {

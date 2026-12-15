@@ -1,3 +1,4 @@
+import { worldLabel } from '../ui/WorldLettering';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { Enemy } from './EnemyBody';
@@ -35,16 +36,9 @@ export function stepElite(s: SimulationEngine, e: Enemy, x: number, y: number) {
 }
 
 export function drawEliteTraits(ctx: CanvasRenderingContext2D, targets: readonly Enemy[]) {
-  ctx.save();
-  ctx.font = '8px system-ui';
-  ctx.textAlign = 'center';
   for (const e of targets) {
     if (!e.trait || e.dead) continue;
     const index = traits.indexOf(e.trait), x = Math.round(e.x + e.width / 2), y = Math.floor(e.y) - 7;
-    ctx.fillStyle = '#101224cd';
-    ctx.fillRect(x - 35, y - 8, 70, 10);
-    ctx.fillStyle = colors[index];
-    ctx.fillText(e.trait + ' · ' + weakness[index], x, y);
+    worldLabel(ctx, e.trait + ' · ' + weakness[index], x, y, 'trait', colors[index]);
   }
-  ctx.restore();
 }

@@ -1,0 +1,129 @@
+/* Shared surface and typography tokens. Illustration stays in the world, not under buttons. */
+:root {
+  --alch-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --alch-glass: rgba(11, 13, 18, .72);
+  --alch-edge: rgba(204, 164, 96, .42);
+  --alch-ink: #f2e8d5;
+  --alch-muted: #c8bea8;
+  --alch-gold: #edbc70;
+  --alch-blue: #81bbf0;
+  --alch-shadow: 0 1px 2px #05060b, 0 0 4px #08090ded;
+  --alch-corners: linear-gradient(135deg, #e3b97c33 0 6px, transparent 7px),
+    linear-gradient(315deg, #e3b97c24 0 6px, transparent 7px);
+}
+body { font-family: var(--alch-font); color: var(--alch-ink); }
+body :where(button, select, input, textarea) { font-family: inherit; }
+body :is(.hub-console, #hubPauseLayer > div, #hubDrawer, .dungeon-panel, #runKitPicker, #ascension-choice,
+  #rigging-bench, #wizardHUD, #dungeonBar, #tacticalMapDock, #gearComparison, #wandInspector, #touch-tool-drawer,
+  #touch-settings, #cfPanel, .bc-dialog, .mix-control, .puzzle-panel, #scienceLegend, .puzzle-debug,
+  .wand-console, [role=dialog] .qa-panel, dialog:not(.touch-designer)) {
+  color: var(--alch-ink);
+  background: var(--alch-corners), var(--alch-glass);
+  border: 1px solid var(--alch-edge);
+  border-radius: 4px;
+  box-shadow: 0 8px 28px #0404076b;
+  font-family: var(--alch-font);
+  line-height: 1.35;
+}
+body :is(#runKitPicker,#ascension-choice,#rigging-bench,dialog)::backdrop { background: #07080bab; }
+body :is(#hubPauseLayer,#dungeonRest) { background: #07080b89; }
+body :is(#rigging-bench .rig-head,#rigging-bench .rig-codex > div,#rigging-bench .rig-recipe,.starter-belt b) {
+  background: var(--alch-corners), #121018cc; border-color: var(--alch-edge);
+}
+body :is(.hub-console, #hubPauseLayer > div, #hubDrawer, .dungeon-panel, #runKitPicker, #ascension-choice,
+  #rigging-bench, #touch-settings, #riggingDock, #portalHint, #touch-tool-drawer,
+  #cfPanel, .bc-dialog, .mix-control, .puzzle-panel, .wand-console) :is(button,select,textarea,input[type=text]) {
+  color: var(--alch-ink); border-color: var(--alch-edge); background-color: var(--alch-glass);
+  background-image: var(--alch-corners); border-radius: 3px;
+  line-height: 1.35; font-family: var(--alch-font); white-space: normal;
+}
+body :is(.hub-console,#hubPauseLayer,#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel) button {
+  min-width: 0; overflow-wrap: anywhere;
+}
+body :is(.hub-console, #hubPauseLayer, #hubDrawer, .dungeon-panel, #runKitPicker, #ascension-choice,
+  #rigging-bench, #touch-settings, #riggingDock, #touch-tool-drawer, #cfPanel, .bc-dialog,
+  .puzzle-panel, .wand-console) button:is(:focus-visible, [aria-pressed=true], .primary) {
+  color: #ffebbc; border-color: var(--alch-gold); background-color: #473016a5;
+}
+body :is(.hub-console, #hubPauseLayer, #runKitPicker, #ascension-choice, #rigging-bench, .dungeon-panel)
+  button:hover:not(:disabled) {
+  border-color: var(--alch-blue); background-color: #142a41bf;
+}
+body :is(#rigging-bench) [data-rig-action=test] {
+  color: #1d1509; background-color: #e9b775; border-color: #ffe1a2;
+}
+body :is(#rigging-bench) [data-rig-action=test]:is(:focus-visible,:hover) { color: #fff3db; background-color: #265582; }
+body :is(.hub-console,#hubPauseLayer,#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel)
+  :is(small,label,summary,button span, .rig-feedback) {
+  color: var(--alch-muted); font-family: var(--alch-font); font-size: max(13px, .85em); line-height: 1.35;
+}
+body :is(#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel,#hubPauseLayer) :is(h2,h3,strong) {
+  color: var(--alch-ink); font-size: max(16px, 1em); line-height: 1.35;
+}
+body :is(#wizardHUD,#dungeonBar,#portalHint,#gearComparison,#riggingDock,#tacticalMapDock,#wayfinder,#scienceLegend) {
+  color: var(--alch-ink); font-family: var(--alch-font); text-shadow: var(--alch-shadow);
+  font-size: max(13px,.85rem); line-height: 1.35;
+}
+body :is(#wizardHUD,#dungeonBar,#gearComparison,#riggingDock,#tacticalMapDock,#scienceLegend)
+  :is(p,small,button,span,output,figcaption) {
+  font-family: var(--alch-font); font-size: 13px; line-height: 1.35;
+}
+body :is(#portalHint,#gearComparison strong) { font-size: 16px; }
+body #wizardMessage { white-space: normal; overflow: visible; }
+body #tacticalMapDock figcaption { flex-wrap: wrap; }
+body #dungeonBar > :is(#runTally,#depthGradientHUD) { font-size: 13px; line-height: 1.35; }
+body #dungeonBar #floorLabel { font-size: 16px; line-height: 1.35; color: var(--alch-ink); }
+body #portalHint {
+  color: var(--alch-ink); background: var(--alch-glass); border: 1px solid var(--alch-edge); white-space: normal;
+}
+body #riggingDock > button { background: var(--alch-glass); border: 1px solid var(--alch-edge); padding: 4px 8px; }
+body #riggingDock [role=status]:not(:empty) { min-width: 110px; }
+body #runKitPicker { max-height: calc(100dvh - max(20px, env(safe-area-inset-top) + env(safe-area-inset-bottom))); }
+body #hubPauseLayer > div { margin: auto; min-width:0; }
+body #hubPauseLayer { place-items: start center; overscroll-behavior: contain; }
+@media (pointer: coarse) {
+  body :is(#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel,#hubPauseLayer) { font-size: 14px; }
+  body :is(#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel,#hubPauseLayer) button { min-height: 38px; }
+  body :is(#runKitPicker,#ascension-choice,#rigging-bench,.dungeon-panel,#hubPauseLayer) h2 { font-size: 18px; }
+  body.touch-enabled:has(#touch-controls[data-mode=play]) #wizardHUD:has(#essence-bar) {
+    font-size: 13px; width: 166px; gap: 2px; line-height: 1.35;
+  }
+  body.touch-enabled:has(#touch-controls[data-mode=play]) #dungeonBar {
+    width: 166px; height: auto; top: calc(var(--play-safe-top) + 132px); overflow: visible;
+  }
+  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock {
+    top: calc(var(--play-safe-top) + 69px); right: calc(var(--play-safe-right) + 5px);
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  body #runKitPicker { width: min(530px, 76vw); }
+  body #ascension-choice { width: min(660px, 86vw); }
+  body #rigging-bench { width: min(900px, 94vw); }
+  body.touch-enabled #riggingDock { top: auto; bottom: calc(var(--play-safe-bottom) + 6px); }
+  body.touch-enabled #riggingDock :is(progress,[role=status]:not(:empty)) { top: auto; bottom: 100%; }
+}
+@media (orientation: portrait) and (max-width: 540px) {
+  body.touch-enabled:has(#touch-controls[data-mode=play]) #dungeonBar {
+    top: calc(var(--play-safe-top) + 111px); width: max-content; max-width: calc(100vw - 130px);
+    padding-block: 2px; gap: 2px;
+  }
+  .touch-enabled:has(#touch-controls[data-mode=play]) #tacticalMapDock {
+    position: fixed; top: calc(var(--play-safe-top) + 49px);
+  }
+  .touch-enabled #riggingDock { top: auto; bottom: 27dvh; }
+  body #rigging-bench .rig-head { flex-wrap: wrap; }
+  body #ascension-choice > div { gap: 6px; }
+}
+
+/* The exploration rail carries only practical information; F1 keeps the field readout available. */
+body:not(.debug-open) #depthGradientHUD { display: none; }
+body #tacticalMapDock figcaption { justify-content: space-evenly; gap: 1px; }
+body #tacticalMapDock figcaption span { letter-spacing: -.025em; }
+/* During a hands-on lesson, keep the single action prompt instead of stacking the entry epigraph. */
+body[data-guide] .lore-top :is(.lore-entry, .lore-note) { display: none; }
+body .lore-overlay :is(.lore-entry, .lore-note, .lore-plaque-hint) {
+  font-family: var(--alch-font); font-size: max(13px,.9em); line-height: 1.35;
+  color: var(--alch-ink);
+}
+body .lore-entry { background: var(--alch-glass); border-color: var(--alch-edge); }
+body .lore-entry-title, body .lore-plaque-hint { font-size: 16px; }

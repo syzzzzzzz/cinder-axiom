@@ -18,7 +18,7 @@ export function measureHeating(s:SimulationEngine, i:number, before:number, adde
   }
   t.last=now;t.tick=s.ticks;t.fromLight+=added/M.heatCapacity[m];
   const rise=Math.min(t.fromLight,now-t.initial);
-  if(rise>=80) emitDiscovery(w,'L03');
+  if(rise>=80) emitDiscovery(w,'L03',i%w.width,Math.floor(i/w.width));
   if(m!==M.GUNPOWDER && m!==M.OIL && m!==M.ETHER) return;
   if(t.initial>30 || before>=M.autoIgnitionTemp[m] || now<M.autoIgnitionTemp[m] ||
     rise+0.5<M.autoIgnitionTemp[m]-t.initial || (w.flags[i]&M.BURNING)) return;
@@ -31,5 +31,5 @@ export function measureHeating(s:SimulationEngine, i:number, before:number, adde
         (w.flags[k]&(M.BURNING|M.ELECTRIC)))) return;
     }
   s.chemistry.ignite(i);
-  if(w.flags[i]&M.BURNING) emitDiscovery(w,'L04');
+  if(w.flags[i]&M.BURNING) emitDiscovery(w,'L04',x,y);
 }

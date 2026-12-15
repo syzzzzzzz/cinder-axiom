@@ -1,11 +1,13 @@
+import { creditInteraction } from '../progression/DiscoverySignals';
+import { mountCastGuard } from '../input/CastGuard';
 import { GamepadControls } from '../input/GamepadControls';
-import { mountKeyBindings } from '../input/KeyBindings';
-import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
+import { formatBinding, mountKeyBindings, pointerCode } from '../input/KeyBindings';
+import { bindLessonKeys } from '../gameplay/DungeonLesson';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
-import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { mountTouchControls } from '../input/TouchControls';
+import { createWizardInputRoutes } from './WizardInputRoutes';
 import { adjacentTimeScale, cameraShortcut } from './TimeScale';
-import { bindTimeControls } from '../ui/TimeControls';
+import { bindTimeControls, showsTimeControls } from '../ui/TimeControls';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
 import type { GameAudio } from './GameAudio';
@@ -34,8 +36,23 @@ export function createInputController(
   resize: (width: number, height: number) => void,
   captureProbe?: (x: number, y: number) => boolean,
 ) {
-  const touch = mountTouchControls(session, hud, actions, ui.canvas, resize);
+  const spellMode = () => session.isWizard() && !session.wizard.paint &&
+    !(session.isDungeon() && hud.hub.drawerOpen);
+  const guard = mountCastGuard(ui.canvas, spellMode, () => {
+    touch.cancelCast();
+    bindings.cancelCast();
+    pad.cancelCast();
+    if (spellMode() && session.brush.pointer >= 0) {
+      if (ui.canvas.hasPointerCapture(session.brush.pointer))
+        ui.canvas.releasePointerCapture(session.brush.pointer);
+      session.brush.pointer = -1;
+    }
+    session.wizard.resetCast();
+  });
+  const touch = mountTouchControls(session, hud, { ...actions, stopInput }, ui.canvas, resize);
   const bindings = mountKeyBindings();
+  bindLessonKeys(action => document.body.classList.contains('touch-enabled')
+    ? (action === 'fill' ? '药瓶' : '施法') : formatBinding(bindings.get(action)));
   const pad = new GamepadControls(bindings, action => {
     const w = session.wizard.wands, d = session.dungeon;
     if (action === 'pause') return session.pausedByMenu ? actions.resumeGame() : actions.showPauseMenu();
@@ -43,11 +60,13 @@ export function createInputController(
       hud.wizardHUD.select((w.selected + w.slots.length + (action === 'prev' ? -1 : 1)) % w.slots.length);
     } else if (session.isDungeon()) {
       if (action === 'interact') {
-        if (!session.lore.key('KeyE', false)) actions.enterPortal();
+        if (d.gear.nearby?.beacon || !session.lore.key('KeyE', false)) actions.enterPortal();
       } else if (action === 'roll') d.triggerDash();
       else DungeonCombat.handle(d, action === 'kick' ? 'KeyF' : 'KeyX');
     }
-  });
+  }, guard.blocked);
+  const routes = createWizardInputRoutes(session, hud, actions, bindings, pad, spellMode, guard.blocked);
+  let mouseSpell: { id: number; code: string } | undefined;
   let lx = 0,
     ly = 0,
     eraser = false,
@@ -62,16 +81,12 @@ export function createInputController(
   }
   function paint(e: PointerEvent, first: boolean) {
     readPoint(e);
+    creditInteraction(session.sim.world, session.brush.x, session.brush.y);
     session.brush.hover = e.pointerType !== 'touch';
     if (session.isDungeon() && hud.hub.drawerOpen) {
       if (!eraser && hud.hub.tool === 'enemy') {
         if (first)
-          session.sandboxTools.spawnEnemy(
-            hud.hub.enemy,
-            session.brush.x,
-            session.brush.y,
-            hud.hub.elite,
-          );
+          session.sandboxTools.spawnEnemy(hud.hub.enemy, session.brush.x, session.brush.y, hud.hub.elite);
       } else
         session.sandboxTools.paintLine(
           eraser ? AIR : hud.hub.material,
@@ -147,22 +162,19 @@ export function createInputController(
   }
   ui.canvas.onpointerdown = (e) => {
     if (
+      session.qaOpen ||
       session.benchmarkActive ||
       session.isMenu() ||
       session.pausedByMenu ||
       (session.isDungeon() && session.dungeon.run.state !== 'playing') ||
-      session.brush.pointer !== -1 ||
-      (e.button !== 0 && e.button !== 2)
+      session.brush.pointer !== -1 || mouseSpell ||
+      (!spellMode() && e.button !== 0 && e.button !== 2)
     )
       return;
-    if (
-      session.isWizard() &&
-      !session.wizard.paint &&
-      !(session.isDungeon() && hud.hub.drawerOpen) &&
-      e.button !== 0
-    )
-      return;
-    if (e.button === 0 && captureProbe) {
+    // Even when touch UI was explicitly hidden, brushing a screen edge is not a cast.
+    if (spellMode() && (e.pointerType === 'touch' || e.ctrlKey || e.metaKey || e.altKey || guard.blocked())) return;
+    const eraseStroke = e.button === 2 || (e.pointerType === 'touch' && touch.erasing());
+    if (!eraseStroke && e.button === 0 && captureProbe) {
       readPoint(e);
       if (captureProbe(session.brush.x, session.brush.y)) {
         e.preventDefault();
@@ -171,28 +183,25 @@ export function createInputController(
       }
     }
     e.preventDefault();
-    session.brush.pointer = e.pointerId;
-    eraser = e.button === 2 || (e.pointerType === 'touch' && touch.erasing());
-    ui.canvas.setPointerCapture(session.brush.pointer);
-    if (
-      session.isWizard() &&
-      !session.wizard.paint &&
-      !(session.isDungeon() && hud.hub.drawerOpen)
-    ) {
+    if (spellMode()) {
+      const code = pointerCode(e.button);
+      if (!code) return;
+      mouseSpell = { id: e.pointerId, code };
+      ui.canvas.setPointerCapture(e.pointerId);
       readPoint(e);
       session.brush.hover = true;
       session.wizard.aimX = session.brush.x;
       session.wizard.aimY = session.brush.y;
-      session.wizard.casting = session.wizard.fireTap = true;
-      if (session.paused) actions.toggle();
-    } else paint(e, true);
+      bindings.physical.press(code, performance.now(), routes.route);
+      return;
+    }
+    session.brush.pointer = e.pointerId;
+    eraser = eraseStroke;
+    ui.canvas.setPointerCapture(e.pointerId);
+    paint(e, true);
   };
   ui.canvas.onpointermove = (e) => {
-    if (
-      session.isWizard() &&
-      !session.wizard.paint &&
-      !(session.isDungeon() && hud.hub.drawerOpen)
-    ) {
+    if (spellMode()) {
       readPoint(e);
       session.brush.hover = e.pointerType !== 'touch' || session.brush.pointer === e.pointerId;
       session.wizard.aimX = session.brush.x;
@@ -205,6 +214,12 @@ export function createInputController(
     }
   };
   function end(e: PointerEvent) {
+    if (mouseSpell?.id === e.pointerId) {
+      const { code } = mouseSpell;
+      mouseSpell = undefined;
+      bindings.physical.release(code, e.type === 'pointerup');
+      return;
+    }
     if (session.brush.pointer !== e.pointerId) return;
     session.brush.pointer = -1;
     session.brush.hover = false;
@@ -221,8 +236,13 @@ export function createInputController(
     }
   };
   ui.canvas.oncontextmenu = (e) => e.preventDefault();
+  ui.canvas.onauxclick = (e) => e.preventDefault();
   function stopInput() {
     bindings.clear();
+    routes.clear();
+    const mouse = mouseSpell;
+    mouseSpell = undefined;
+    if (mouse && ui.canvas.hasPointerCapture(mouse.id)) ui.canvas.releasePointerCapture(mouse.id);
     pad.clear(session.wizard, false);
     touch.reset();
     if (session.brush.pointer >= 0 && ui.canvas.hasPointerCapture(session.brush.pointer))
@@ -230,12 +250,6 @@ export function createInputController(
     session.brush.pointer = -1;
     session.brush.hover = false;
     session.wizard.stop();
-  }
-  function movement(code: string) {
-    if (code === 'KeyA' || code === 'ArrowLeft') return 'left';
-    if (code === 'KeyD' || code === 'ArrowRight') return 'right';
-    if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') return 'thrust';
-    return null;
   }
   function stepOnce() {
     if (!session.paused || session.isMenu() || session.pausedByMenu || session.benchmarkActive) return;
@@ -250,15 +264,19 @@ export function createInputController(
   bindTimeControls(session, stepOnce, actions.toggle);
   ui.step.onclick = stepOnce;
   window.addEventListener('keydown', (e) => {
-    if(session.benchmarkActive)return;
+    if (session.qaOpen || session.benchmarkActive || hud.riggingBench.visible) return;
     const editing =
       e.target instanceof HTMLElement &&
       (e.target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName));
-    const playing = session.isWizard() && !session.pausedByMenu && !session.pendingStarter &&
-      (!session.isDungeon() || session.dungeon.run.state === 'playing');
-    const code = playing ? bindings.resolve(e.code) : e.code;
-    if(!editing && !e.ctrlKey && !e.metaKey && !e.altKey && session.lore.key(code,e.repeat)){
-      e.preventDefault();return;
+    const protectedShortcut = e.ctrlKey || e.metaKey || e.altKey || e.isComposing;
+    if (protectedShortcut) {
+      if (e.code.startsWith('Control') || e.code.startsWith('Meta') || e.code.startsWith('Alt')) stopInput();
+      return;
+    }
+    const playing = routes.playing();
+    if (!playing && !editing && session.lore.key(e.code, e.repeat)) {
+      e.preventDefault();
+      return;
     }
     if (e.code === 'KeyR' && !editing && !e.ctrlKey && !e.metaKey && !e.altKey &&
         session.isDungeon() && session.dungeon.run.state === 'dead') {
@@ -289,6 +307,7 @@ export function createInputController(
     }
     if (e.code === 'Escape') {
       e.preventDefault();
+      if (session.lore.key('Escape', e.repeat)) return;
       if (e.repeat) return;
       if (session.pausedByMenu) actions.resumeGame();
       else if (hud.hub.drawerOpen) {
@@ -300,6 +319,7 @@ export function createInputController(
     }
     if (
       e.code === 'Tab' &&
+      (session.debugBar || hud.hub.drawerOpen) &&
       !e.shiftKey &&
       session.isDungeon() &&
       !session.pausedByMenu &&
@@ -317,7 +337,7 @@ export function createInputController(
       }
     }
     if (session.isMenu() || session.pausedByMenu || session.benchmarkActive) return;
-    const cameraKey = cameraShortcut(e.code, e.repeat);
+    const cameraKey = showsTimeControls(session) ? cameraShortcut(e.code, e.repeat) : undefined;
     if (cameraKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
         (!editing || (e.target instanceof Element && e.target.id === 'timeScale'))) {
       e.preventDefault();
@@ -327,6 +347,9 @@ export function createInputController(
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || editing) return;
+    if (playing && session.isDungeon() && !session.paused && e.code === 'KeyR') {
+      return e.preventDefault(), !e.repeat ? void hud.rigging.cycle() : undefined;
+    }
     if (session.isPuzzle()) {
       if (e.repeat) return;
       if (e.code === 'KeyR') {
@@ -345,57 +368,16 @@ export function createInputController(
       return;
     }
     if (session.isWizard()) {
-      if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused && !e.repeat &&
-        DungeonCombat.handle(session.dungeon, code)) {
+      if (playing && bindings.handles(e.code)) {
+        if (e.target instanceof Element && e.target.closest('button,a,[role=button],summary') &&
+            (e.code.startsWith('Arrow') || e.code === 'Space') && e.target.matches(':focus-visible')) return;
         e.preventDefault();
-        return;
-      }
-      if (session.isDungeon() && ['ShiftLeft', 'ShiftRight'].includes(code) && !e.repeat) {
-        e.preventDefault();
-        if (!hud.hub.drawerOpen) {
-          if (session.paused) actions.toggle();
-          session.dungeon.triggerDash();
-        }
-        return;
-      }
-      if (
-        session.isDungeon() &&
-        (code === 'KeyE' || code === 'KeyS' || code === 'ArrowDown')
-      ) {
-        if (session.dungeon.overExit || session.dungeon.chestNearby >= 0 || session.dungeon.nearContract ||
-            (code === 'KeyE' && (session.dungeon.gear.nearby || VaultScene.nearby(session.dungeon) ||
-              supportsBossInteraction(session.dungeon)))) {
-          e.preventDefault();
-          actions.enterPortal();
-        }
-        return;
-      }
-      if (session.isDungeon() && session.dungeon.run.state !== 'playing') {
-        if (!e.repeat && e.key >= '1' && e.key <= '3') hud.wizardHUD.select(Number(e.key) - 1);
-        return;
-      }
-      const move = movement(code);
-      if (
-        move &&
-        !(
-          code === 'Space' &&
-          e.target instanceof HTMLButtonElement &&
-          e.target.matches(':focus-visible')
-        )
-      ) {
-        e.preventDefault();
-        if (e.repeat) return;
-        bindings.press(e.code, move);
-        session.wizard.input[move] = true;
-        if (session.paused) actions.toggle();
+        if (!e.repeat) bindings.physical.press(e.code, performance.now(), routes.route);
         return;
       }
       if (e.repeat) return;
-      if (code === 'KeyC' && playing && !session.wizard.paint && !hud.hub.drawerOpen) {
-        e.preventDefault();
-        bindings.press(e.code, 'cast');
-        session.wizard.casting = session.wizard.fireTap = true;
-        if (session.paused) actions.toggle();
+      if (session.isDungeon() && session.dungeon.run.state !== 'playing') {
+        if (e.key >= '1' && e.key <= '4') hud.wizardHUD.select(Number(e.key) - 1);
         return;
       }
       if (e.code === 'KeyR') {
@@ -407,7 +389,7 @@ export function createInputController(
         hud.wizardHUD.setPaint(!session.wizard.paint);
         return;
       }
-      if (e.key >= '1' && e.key <= '3') {
+      if (e.key >= '1' && e.key <= '4') {
         hud.wizardHUD.select(Number(e.key) - 1);
         return;
       }
@@ -420,17 +402,20 @@ export function createInputController(
     } else if (e.key >= '1' && e.key <= '5') ui.select(Number(e.key) - 1);
   });
   window.addEventListener('keyup', (e) => {
-    const held = bindings.release(e.code);
-    if (held === 'cast') session.wizard.casting = pad.casting || session.brush.pointer >= 0;
-    else if (held) session.wizard.input[held] = held === 'thrust' && pad.thrust;
+    bindings.physical.release(e.code, routes.playing() && !e.ctrlKey && !e.altKey && !e.metaKey);
   });
-  window.addEventListener('blur', stopInput);
+  for (const event of ['blur', 'pagehide', 'mininoita:native-pause'])
+    window.addEventListener(event, stopInput);
   window.addEventListener('gamepaddisconnected', e =>
     pad.clear(session.wizard,session.brush.pointer>=0,e.gamepad.index));
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); });
   function frame() {
+    const now = performance.now();
+    bindings.physical.flush(now);
+    routes.resolveCombat(now);
     touch.frame();
-    const enabled = !session.benchmarkActive && !session.isMenu() && !session.pendingStarter &&
+    if (bindings.down('dive')) session.wizard.input.dive = true;
+    const enabled = !session.qaOpen && !session.benchmarkActive && !session.isMenu() && !session.pendingStarter &&
       !document.hidden && document.hasFocus() && !document.querySelector('dialog[open]');
     const play = enabled && !session.paused && session.isWizard() && !session.wizard.paint &&
       (!session.isDungeon() || (session.dungeon.run.state === 'playing' && !hud.hub.drawerOpen));

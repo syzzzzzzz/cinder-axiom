@@ -2,6 +2,7 @@ import { CATEGORIES, COMPENDIUM, type Category, type Compendium, type Discovery 
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
 import type { LoreArchive } from '../lore/LoreArchive';
 import { COMPENDIUM_MARGINALIA, LANDMARK_PLAQUES } from '../lore/LoreData';
+import { DiscoveryNotices, NOTICE_LIFETIME_MS } from '../progression/DiscoveryNotices';
 import './compendium.css';
 
 const marginalia:Readonly<Record<string,string>>=COMPENDIUM_MARGINALIA;
@@ -22,8 +23,9 @@ export class CompendiumModal {
   private toast=el('aside','','al-toast');
   private active:Category|'plaques'='T';
   private plaqueTab=button('',()=>{this.active='plaques';this.render();});
-  private pending:Discovery[]=[];
-  private showing=false;
+  private notices = new DiscoveryNotices();
+  private timeout = 0;
+  private anchors = new ResizeObserver(() => this.placeToast());
   private openedFrom:HTMLElement|null=null;
   constructor(private book:Compendium,private pluck:()=>void,private archive?:LoreArchive){
     this.dialog.id='compendiumModal';this.head.id='compendiumTitle';
@@ -43,12 +45,15 @@ export class CompendiumModal {
     this.tabs.append(this.plaqueTab);
     this.dialog.append(top,track,this.tabs,this.rows);
     archive?.subscribe(()=>{if(this.dialog.open)this.render();});
-    document.body.append(this.dialog,this.toast);
+    document.body.append(this.dialog);
+    (document.getElementById('stage') ?? document.body).append(this.toast);
     for(const id of ['hubRecommend','hubResume']){
       const anchor=document.getElementById(id);
       const open=button('炼金图鉴 (J)',()=>this.open());open.dataset.openCompendium=id;
-      anchor?.after(open);
+      if (id === 'hubResume') document.getElementById('pauseFieldTools')?.append(open);
+      else anchor?.after(open);
     }
+    this.markUnread();
     this.dialog.addEventListener('cancel',e=>{e.preventDefault();this.close();});
     this.dialog.addEventListener('click',e=>{if(e.target===this.dialog){
       const r=this.dialog.getBoundingClientRect();
@@ -69,24 +74,60 @@ export class CompendiumModal {
       }
     },true);
     book.subscribe(entry=>{
-      this.pending.push(entry);if(!this.showing)this.notify();
-      if(this.dialog.open)this.render();
+      if (this.dialog.open) this.render();
+      else this.notify(entry);
     });
   }
   open(){
     if(this.dialog.open)return;
+    this.dismiss();
+    this.notices.acknowledge();
+    this.markUnread();
     this.openedFrom=document.activeElement instanceof HTMLElement?document.activeElement:null;
     this.render();this.dialog.showModal();this.dialog.querySelector('button')?.focus();
   }
   close(){if(this.dialog.open){this.dialog.close();this.openedFrom?.focus({preventScroll:true});}}
-  private notify(){
-    const e=this.pending.shift();
-    if(!e){this.showing=false;this.toast.hidden=true;return;}
-    this.showing=true;this.toast.hidden=false;
-    this.toast.replaceChildren(el('small',glyphs[e.category]+'  '+CATEGORIES[e.category]+' · 新发现'),
-      el('strong',e.name),el('span',e.principle));
+  private markUnread() {
+    for (const entry of document.querySelectorAll('[data-open-compendium]')) {
+      entry.toggleAttribute('data-unread', this.notices.unread);
+      entry.setAttribute('aria-label', this.notices.unread ? '炼金图鉴，未读发现' : '炼金图鉴');
+    }
+  }
+  private dismiss() {
+    clearTimeout(this.timeout);
+    this.anchors.disconnect();
+    this.toast.hidden = true;
+    this.toast.textContent = '';
+  }
+  private placeToast() {
+    if (this.toast.hidden) return;
+    this.toast.style.removeProperty('--al-shift');
+    const r = this.toast.getBoundingClientRect();
+    let y = r.top;
+    const occupied = document.querySelectorAll('#wizardHUD,#tacticalMapDock,#onboarding,#dungeonBar');
+    const boxes = Array.from(occupied, n => n.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+    for (const box of boxes) {
+      if (box.width && box.height && r.left < box.right + 4 && box.left < r.right + 4 &&
+          y < box.bottom + 4 && box.top < y + r.height + 4) y = box.bottom + 4;
+    }
+    this.toast.style.setProperty('--al-shift', Math.ceil(y - r.top) + 'px');
+  }
+  private notify(entry: Discovery) {
+    const compact = document.querySelector('#touch-controls[data-mode=play][data-compact=true]');
+    const highPriority = document.querySelector('#mobileDepthCue:not([hidden]),#onboarding:not([hidden])');
+    const topBusy = Boolean(compact && highPriority);
+    if (!this.notices.offer(Date.now(), this.toast.hidden && !document.hidden && !topBusy)) {
+      this.markUnread();
+      return;
+    }
+    this.toast.textContent = entry.name;
+    this.toast.hidden = false;
+    for (const node of document.querySelectorAll('#wizardHUD,#tacticalMapDock,#onboarding,#dungeonBar,#stage')) {
+      this.anchors.observe(node);
+    }
+    this.placeToast();
     this.pluck();
-    window.setTimeout(()=>this.notify(),3000);
+    this.timeout = window.setTimeout(() => this.dismiss(), NOTICE_LIFETIME_MS);
   }
   private render(){
     this.plaqueTab.textContent='地层残碑 '+(this.archive?.count??0)+' / '+BIOME_IDS.length;

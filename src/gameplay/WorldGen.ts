@@ -1,3 +1,4 @@
+import { reinforceDungeon } from './DungeonFoundations';
 import { decorateDungeon, paintDungeonBackdrop, type DungeonFixture } from './DungeonDecor';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import type { BiomeId } from './Biomes';
@@ -21,7 +22,7 @@ import {
 export type EnemyKind = 'OIL_SLIME' | 'FIRE_WISP' | 'STONE_TURRET' | 'POWDER_BEETLE' | 'MIST_DAMPENER'
   | 'MASON_GOLEM' | 'FROST_MOTH' | 'ACID_CARRIER'
   | 'ARC_DRONE' | 'GAS_STALKER' | 'ICE_CHARGER' | 'PRISM_TURRET' | 'CRYSTAL_SPIRIT';
-export type EnemySpawn = { kind: EnemyKind; x: number; y: number };
+export type EnemySpawn = { kind: EnemyKind; x: number; y: number; encounter?: number; elite?: boolean };
 export type FloorLayout = {
   title: string;
   spawn: { x: number; y: number };
@@ -264,6 +265,7 @@ export function generateFloor(sim: SimulationEngine, seed: string, floor: number
     avoid: [spawn, exit, ...enemies, ...protectedRoute],
     backdropAlreadyPainted: true,
   });
+  reinforceDungeon(sim.world, { spawn, exit });
   return { title: titles[floor - 1], spawn, exit, enemies, fixtures };
 }
 

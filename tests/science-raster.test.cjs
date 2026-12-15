@@ -11,14 +11,14 @@ test('IR uses the selected world crop and exact clamped temperature anchors', ()
   world.temp.set([-999, ...THERMAL_STOPS.map(a => a[0]), 3000], 2 * 16 + 3);
   world.temp[3 * 16 + 4] = 85; // halfway between 20 and 150
   r.thermal(world, 3, 2);
-  assert.deepEqual(read(r, 0, 0), [175, 250, 255, 255]);
+  assert.deepEqual(read(r, 0, 0), [9, 20, 57, 255]);
   THERMAL_STOPS.forEach(([, red, green, blue], n) => {
     assert.deepEqual(read(r, n + 1, 0), [red, green, blue, 255]);
   });
-  assert.deepEqual(read(r, r.width - 1, 0), [255, 249, 237, 255]);
-  assert.deepEqual(read(r, 1, 1), [47, 145, 156, 255]);
+  assert.deepEqual(read(r, r.width - 1, 0), [255, 247, 231, 255]);
+  assert.deepEqual(read(r, 1, 1), [74, 25, 90, 255]);
   r.thermal(world, 4, 3);
-  assert.deepEqual(read(r, 0, 0), [47, 145, 156, 255]);
+  assert.deepEqual(read(r, 0, 0), [74, 25, 90, 255]);
   assert.equal(bytes, r.bytes);
 });
 

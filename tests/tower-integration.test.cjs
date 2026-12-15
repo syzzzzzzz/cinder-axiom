@@ -32,7 +32,10 @@ t('frozen tower training spill uses real fireball, gravity, ring attribution and
  d.jump(6,'FROZEN_VAULT',[]);
  const w=s.world,p=d.wizard.player,spot=d.tower.testSpot,weak=d.tower.weakPoints[0],bottom=weak.y+12;
  a.equal(w.mat[weak.y*w.width+weak.x+3],M.ICE);
- d.wizard.wands.configure(0,'NONE','FIREBALL');d.wizard.aimX=spot.aimX;d.wizard.aimY=spot.aimY;d.wizard.fireTap=true;
+ const {wizard}=d, owned=wizard.wands.slots[0];
+ wizard.aimX=spot.aimX;wizard.aimY=spot.aimY;
+ a.ok(wizard.wands.withDemoFireball(0,()=>{wizard.fireTap=true;d.updateWindow();s.step();d.step();}));
+ a.equal(wizard.wands.slots[0],owned);
  let runoff=0,hot=false;
  for(let i=0;i<220;i++){
   d.updateWindow();s.step();d.step();

@@ -2,7 +2,7 @@ import { traits, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
 import { emitBattleDamage } from './BattleMarks';
 import { StainComponent } from './Stains';
-import type { EnemyKind as Kind } from './WorldGen';
+import type { EnemyKind as Kind, EnemySpawn } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
   ARC_DRONE: [10,7,42], GAS_STALKER: [9,8,52], ICE_CHARGER: [12,8,74],
   PRISM_TURRET: [11,12,72], CRYSTAL_SPIRIT: [8,9,36],
@@ -19,6 +19,25 @@ export const enemyStats: Record<Kind, [number, number, number]> = {
 /** Mutable per-enemy state. Position and extents are in world pixels, velocity in pixels per tick. */
 export class Enemy {
   readonly combatant = true;
+  encounter?: number;
+  onWatch = false;
+  static atSpawn(spawn: EnemySpawn & { elite?: boolean }, depth: number) {
+    const e = new Enemy(spawn.kind, spawn.x, spawn.y, !!spawn.elite, depth);
+    if (spawn.encounter !== undefined) {
+      e.encounter = spawn.encounter;
+      e.onWatch = true;
+      // The first scouts are deliberately lighter than their later-foundry counterparts.
+      if (depth === 1 && spawn.encounter < 2 && !spawn.elite)
+        e.hp = Math.min(e.hp, spawn.encounter === 0 ? 28 : 46);
+    }
+    return e;
+  }
+  /** Stop distant patrols wandering out of their pack, not gravity, stains, or blast impulses. */
+  engage(inSight: boolean, distance: number) {
+    if (this.onWatch && (this.flash || this.stains.burning || this.lastPlayerHitTick >= 0 ||
+        (inSight && distance < (this.encounter === 0 ? 74 : 124)))) this.onWatch = false;
+    return inSight && !this.onWatch;
+  }
   readonly width: number;
   readonly height: number;
   hp: number;

@@ -1,12 +1,12 @@
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, SPARK, LIQUID, phase, POWDER, SOLID } from '../core/materials';
+import { LIQUID, phase } from '../core/materials';
+import { blocksBody } from './PlayerCollision';
 
 type Receiver = { x: number; y: number; width: number; height: number; dead?: boolean };
 const CAP = 256;
 const blocked = (m: Uint8Array, W: number, H: number, x: number, y: number) => {
   if (x < 0 || y < 0 || x >= W || y >= H) return true;
-  const id = m[(y | 0) * W + (x | 0)];
-  return id !== AIR && id !== SPARK && (phase[id] === SOLID || phase[id] === POWDER);
+  return blocksBody(m[(y | 0) * W + (x | 0)]);
 };
 
 /** Packed one-pixel collision bodies. Only physically collected value enters the wallet. */

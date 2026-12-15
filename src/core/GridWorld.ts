@@ -17,6 +17,9 @@ export class GridWorld {
   traceSwap?: (a:number,b:number)=>void;
   traceConversion?: (i:number,from:number,to:number)=>void;
   traceProcess?: (i:number,mask:number,joules:number)=>void;
+  /** Optional fine indices for electromagnetic sources and electrically relevant packet movements. */
+  materialPopulationChange?: (i: number, from: number, to: number) => void;
+  materialPopulationMask?: Uint8Array;
   crystalOptics = false;
   onStructureCut?: (x:number,y:number,previous:number,next:number)=>void;
   private shellX = 0;
@@ -72,6 +75,7 @@ export class GridWorld {
       lightMetaRGBA: new Uint32Array(n),
       bgColorRGBA: new Uint32Array(n),
     };
+    this.materialPopulationChange = this.materialPopulationMask = undefined;
     Object.assign(this, next);
     this.width = width;
     this.height = height;
@@ -112,7 +116,11 @@ export class GridWorld {
     this.charge[i] = 0;
     this.colorRGBA[i] = color(m, x, y);
     this.lightMetaRGBA[i] = meta(m);
-    if (previous !== m) this.onStructureCut?.(x,y,previous,m);
+    if (previous !== m) {
+      const mask = this.materialPopulationMask;
+      if (mask && (mask[previous] || mask[m])) this.materialPopulationChange?.(i, previous, m);
+      this.onStructureCut?.(x, y, previous, m);
+    }
   }
   /** Committed material transformation (not painting, carriage, deposition or a failed reaction). */
   reactAt(x:number,y:number,m:number,wake=false){
@@ -136,6 +144,14 @@ export class GridWorld {
       witness.change(a); witness.change(b);
     }
     this.traceSwap?.(a,b);
+    const mask = this.materialPopulationMask;
+    if (mask) {
+      const m = this.mat[a], n = this.mat[b];
+      if (m !== n && (mask[m] || mask[n])) {
+        this.materialPopulationChange?.(a, m, n);
+        this.materialPopulationChange?.(b, n, m);
+      }
+    }
     // A climate reset is observable between the sensible and latent lanes; leave that ordering to TS.
     if (!this.resetClimateAge && swapResidentPacket(this, a, b)) return;
     let t = this.mat[a];

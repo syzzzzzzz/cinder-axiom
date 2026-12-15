@@ -1,8 +1,12 @@
-export type Role = 'stick' | 'jump' | 'cast' | 'flask';
+export const DUNGEON_CAST_HOLD_MS = 180;
+export const DUNGEON_CAST_DRAG_PX = 10;
+
+export type Role = 'stick' | 'jump' | 'cast' | 'flask' | 'dash' | 'kick' | 'interact';
 type Finger = { id: number; x: number; y: number };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 export class TouchState {
   readonly fingers = new Map<Role, Finger>();
+  private readonly roles = new Map<number, Role>();
   axis = 0;
   down = false;
   angle = 0;
@@ -10,14 +14,12 @@ export class TouchState {
   start(role: Role, id: number, x: number, y: number) {
     if (this.fingers.has(role) || this.role(id)) return false;
     this.fingers.set(role, { id, x, y });
+    this.roles.set(id, role);
     if (role === 'cast') this.aimed = false;
     return true;
   }
-  role(id: number) {
-    for (const [role, f] of this.fingers) if (f.id === id) return role;
-    return undefined;
-  }
-  move(id: number, x: number, y: number, radius: number, dead: number) {
+  role(id: number) { return this.roles.get(id); }
+  move(id: number, x: number, y: number, radius: number, dead: number, aimThreshold = 5) {
     const role = this.role(id);
     if (!role) return;
     const f = this.fingers.get(role)!;
@@ -27,7 +29,7 @@ export class TouchState {
       this.axis = Math.sign(unit) * clamp((Math.abs(unit) - dead) / (1 - dead), 0, 1);
       this.down = dy > radius * .55 && dy > Math.abs(dx);
     }
-    if (role === 'cast' && Math.hypot(dx, dy) >= 5) {
+    if (role === 'cast' && Math.hypot(dx, dy) >= aimThreshold) {
       this.angle = Math.atan2(dy, dx);
       this.aimed = true;
     }
@@ -35,10 +37,11 @@ export class TouchState {
   end(id: number) {
     const role = this.role(id);
     if (role) this.fingers.delete(role);
+    this.roles.delete(id);
     if (role === 'stick') { this.axis = 0; this.down = false; }
     if (role === 'cast') this.aimed = false;
   }
-  clear() { this.fingers.clear(); this.axis = 0; this.down = this.aimed = false; }
+  clear() { this.fingers.clear(); this.roles.clear(); this.axis = 0; this.down = this.aimed = false; }
 }
 export function interaction(playing: boolean, plaque: boolean, exit: boolean, chest: number,
   contract: boolean, gear: boolean) {

@@ -20,3 +20,16 @@ export function createLightingGraph(gl: GL, width: number, height: number, inter
     ],
   };
 }
+
+export function bindFullscreenTriangle(g: GL) {
+  const vao = g.createVertexArray();
+  if (!vao) throw new Error('无法分配全屏三角形');
+  g.bindVertexArray(vao);
+  g.disable(g.DEPTH_TEST);
+  g.disable(g.BLEND);
+  g.disable(g.SCISSOR_TEST);
+  g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
+  g.activeTexture(g.TEXTURE0);
+  return vao;
+}

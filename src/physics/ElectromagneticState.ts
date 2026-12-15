@@ -9,13 +9,15 @@ function need(value: boolean): asserts value {
   if (!value) throw new RangeError('PHS3: malformed coupled electromagnetic state');
 }
 
-function snapshotMotion(em: ElectromagneticCoupling) {
+function snapshotMotion(em: ElectromagneticCoupling, indexed: boolean) {
   const n = em.liquid.debtX.length, poles = [...em.bodyPoles.keys()].sort((a, b) => a - b);
-  const result = new Uint8Array(HEAD + 8 * n + POLE * poles.length);
+  const head = HEAD + Number(indexed);
+  const result = new Uint8Array(head + 8 * n + POLE * poles.length);
   const v = new DataView(result.buffer);
   v.setUint32(0, n, true);
-  v.setUint32(4, poles.length, true);
-  let at = HEAD;
+  v.setUint32(4, poles.length | (em.drivenOnly ? 0x80000000 : 0), true);
+  if (indexed) v.setUint8(HEAD, em.productionCache);
+  let at = head;
   for (const id of poles) {
     const p = em.bodyPoles.get(id)!;
     v.setUint32(at, id, true);
@@ -30,13 +32,17 @@ function snapshotMotion(em: ElectromagneticCoupling) {
   return result;
 }
 
-function restoreMotion(em: ElectromagneticCoupling, bytes: Uint8Array) {
+function restoreMotion(em: ElectromagneticCoupling, bytes: Uint8Array, indexed: boolean) {
   const n = em.liquid.debtX.length;
-  need(bytes.length >= HEAD);
+  const head = HEAD + Number(indexed);
+  need(bytes.length >= head);
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const poles = v.getUint32(4, true);
-  need(v.getUint32(0, true) === n && poles <= 128 && bytes.length === HEAD + 8 * n + POLE * poles);
-  let at = HEAD, previous = 0;
+  const config = v.getUint32(4, true), poles = config & 0x7fffffff;
+  em.trackWorldSources((config >>> 31) !== 0);
+  need(v.getUint32(0, true) === n && poles <= 128 && bytes.length === head + 8 * n + POLE * poles);
+  const flags = indexed ? v.getUint8(HEAD) : undefined;
+  need(flags === undefined || em.drivenOnly && flags <= 7);
+  let at = head, previous = 0;
   for (let i = 0; i < poles; i++, at += POLE) {
     const id = v.getUint32(at, true);
     need(id > previous);
@@ -48,24 +54,37 @@ function restoreMotion(em: ElectromagneticCoupling, bytes: Uint8Array) {
     need(Number.isFinite(value) && Math.abs(value) <= 2);
     lane[i] = value;
   }
+  return flags;
 }
 
 export function snapshotElectromagnetic(w: GridWorld): FieldSection[] {
   const em = electromagneticFor(w);
   if (!em) return [];
+  if (em.drivenOnly && !em.allocated && !em.bodyPoles.size) {
+    // The dormant production watcher is state; unused solver buffers are not.
+    return [{ id: FIELD_SECTION.MOMENTUM, version: 2, bytes: Uint8Array.of(1) }];
+  }
+  const indexed = em.drivenOnly;
   return [
     { id: FIELD_SECTION.ELECTRIC, version: VERSION, bytes: em.electric.snapshot() },
     { id: FIELD_SECTION.MAGNETIC, version: VERSION, bytes: em.magnetic.snapshot() },
-    { id: FIELD_SECTION.MOMENTUM, version: VERSION, bytes: snapshotMotion(em) },
+    { id: FIELD_SECTION.MOMENTUM, version: indexed ? 2 : VERSION, bytes: snapshotMotion(em, indexed) },
   ];
 }
 
 export function restoreElectromagnetic(w: GridWorld, fields: readonly FieldSection[], bodies?: readonly RigidBody2D[]) {
   if (!fields.length) return;
   const [electric, magnetic, momentum] = fields;
+  if (fields.length === 1 && electric.id === FIELD_SECTION.MOMENTUM && electric.version === 2) {
+    need(electric.bytes.length === 1 && electric.bytes[0] === 1);
+    setElectromagnetism(w, true, true);
+    return;
+  }
   need(fields.length === 3 && electric.id === FIELD_SECTION.ELECTRIC && magnetic.id === FIELD_SECTION.MAGNETIC &&
-    momentum.id === FIELD_SECTION.MOMENTUM && fields.every(s => s.version === VERSION));
+    momentum.id === FIELD_SECTION.MOMENTUM && electric.version === VERSION && magnetic.version === VERSION &&
+    (momentum.version === VERSION || momentum.version === 2));
   const em = setElectromagnetism(w, true)!;
-  restoreMotion(em, momentum.bytes);
+  const flags = restoreMotion(em, momentum.bytes, momentum.version === 2);
   em.restoreFields(electric.bytes, magnetic.bytes, bodies);
+  if (flags !== undefined) em.restoreProductionCache(flags);
 }

@@ -1,3 +1,4 @@
+import { observeQaErrors } from '../qa/QaCapture';
 import { bindContinueMenu } from './ContinueMenu';
 import { createDungeonAutosave } from './DungeonAutosave';
 import { startThermalTrial } from './BrowserThermal';
@@ -24,8 +25,10 @@ import { CompendiumModal } from '../ui/CompendiumModal';
 import type { RuntimeActions } from './RuntimeActions';
 export type { GameMode, StartRunOptions } from './GameTypes';
 /** Browser composition root. Controllers register callbacks here, then the mode router opens the live menu. */
+declare const __QA_RECORDER__: boolean;
 export class GameApp {
   constructor() {
+    const readQaErrors = __QA_RECORDER__ ? observeQaErrors() : null;
     const session = new GameSession();
     const clock = new FrameClock(), saves = createDungeonAutosave(session);
     const events = createSceneEvents(() => session.sim);
@@ -38,10 +41,10 @@ export class GameApp {
     const telemetry = createRunTelemetry(session);
     const actions: RuntimeActions = {
       transition: (next) => router.transition(next),
-      toggle: () => router.toggle(),
+      toggle: () => { if (!session.qaOpen) router.toggle(); },
       showWorldState: () => router.showWorldState(),
       enterMenu: () => router.enterMenu(),
-      showPauseMenu: () => { router.showPauseMenu(); saves.request(); },
+      showPauseMenu: () => { if (!session.qaOpen) { router.showPauseMenu(); saves.request(); } },
       resumeGame: () => router.resumeGame(),
       restartMode: () => router.restartMode(),
       toggleDebugBar: (show) => router.toggleDebugBar(show),
@@ -100,7 +103,10 @@ export class GameApp {
     }, telemetry.benchmark, () => !session.benchmarkActive);
     router.toggleDebugBar(false);
     router.enterMenu();
+    if (readQaErrors) {
+      void import('../qa/QaRecorder').then(qa => qa.mountQaRecorder(session, actions.stopInput, readQaErrors));
+    }
     scheduler.start();
-    void boot.run().then(startThermalTrial);
+    startThermalTrial(); // Benchmark UI stays opt-in; thermal backend detection is non-modal.
   }
 }

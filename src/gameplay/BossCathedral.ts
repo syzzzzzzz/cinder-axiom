@@ -1,3 +1,5 @@
+import { worldLabel } from '../ui/WorldLettering';
+import { reinforceDungeon } from './DungeonFoundations';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { TowerLayout, TowerRect } from './TowerGen';
@@ -6,6 +8,7 @@ import { registerOneWayPlatforms } from './Player';
 import { decorateDungeon, paintDungeonBackdrop } from './DungeonDecor';
 import { paintDungeonMasonry } from './DungeonMasonry';
 import { brushes, ink } from './DungeonBackdrop';
+import { assertBossLandings, exitApron, lobbyApron } from './DungeonLandings';
 type Point = { x: number; y: number };
 export interface CathedralLayout {
   station: Point;
@@ -25,7 +28,7 @@ export function generateBossCathedral(sim: SimulationEngine, seed: string, depth
   const portals = { victory:{x:690,y:851,width:44,height:29}, abyss:{x:866,y:851,width:44,height:29} };
   const anchors = [680,800,920].map(x=>({x,y:336}));
   const gates: TowerLayout['weakPoints'] = [], station = { x:164, y:313 };
-  const out: TowerLayout = { title:'炉心大圣堂', biomeId:'FOUNDRY',depth,spawn:{x:128,y:308},exit:portals.victory,
+  const out: TowerLayout = { title:'炉心大圣堂', biomeId:'FOUNDRY',depth,spawn:{x:118,y:308},exit:portals.victory,
     rooms:[{x:32,y:48,width:1536,height:272},{x:32,y:336,width:1536,height:544}],
     fixtures:[],chests:[],pools:[],enemies:[],entities:[],oneWayPlatforms:[],weakPoints:gates,metalNodes:[],
     dripNodes:[],testSpot:{x:128,y:308,aimX:550,aimY:322},cathedral:{station,anchors,gates,portals} };
@@ -81,7 +84,10 @@ export function generateBossCathedral(sim: SimulationEngine, seed: string, depth
     bg(x-5,545,11,325,shade);bg(x-8,543,17,10,iron);
   }
   out.fixtures=decorateDungeon(w,out.rooms,'FOUNDRY',{seed,backdropAlreadyPainted:true,
-    avoid:[out.spawn,station,...out.pools,...out.entities!,{x:450,y:318,width:710,height:235}]});
+    avoid:[lobbyApron(out.spawn),...Object.values(portals).map(exitApron),station,...out.pools,...out.entities!,
+      {x:450,y:318,width:710,height:235}]});
+  assertBossLandings(w, out.spawn, Object.values(portals));
+  reinforceDungeon(w, out);
   registerOneWayPlatforms(w,out.oneWayPlatforms);
   sim.dirty.curr.rect(0,0,1599,959);sim.changed=true;
   return out;
@@ -94,7 +100,7 @@ export function portalAt(site: CathedralLayout, p: Player) {
       p.y + p.height > r.y && p.y < r.y + r.height) return key;
   }
 }
-export function drawCathedralPortals(c: CanvasRenderingContext2D, site: CathedralLayout, t: number) {
+export function drawCathedralPortals(c: CanvasRenderingContext2D, site: CathedralLayout, t: number, final = true) {
   for (const id of ['victory','abyss'] as const) {
     const p=site.portals[id], x=p.x+22, y=p.y+8;
     c.fillStyle=id==='victory'?'#ffc35f':'#ab8aea';
@@ -102,7 +108,6 @@ export function drawCathedralPortals(c: CanvasRenderingContext2D, site: Cathedra
     c.fillStyle=id==='victory'?'#9f6638':'#5f407e';
     c.fillRect(x-6,y-1,13,20);
     c.fillStyle='#f5e4ae';c.fillRect(x-3+(t>>3)%6,y+6,2,4);
-    c.font='8px system-ui';c.textAlign='center';c.fillText(id==='victory'?'携核心凯旋':'踏入深渊',x,y-7);
-    c.textAlign='start';
+    worldLabel(c, final ? '炼金核心 · 选择去向' : '战后出口 · 前往圣山', x, y - 7, 'action');
   }
 }

@@ -75,7 +75,9 @@ test('D08/D09 distinguish broken anchors from defeat; D10 is only the post-defea
     a.deepEqual(events,['D08']);
     b.core.hurt(2000,'电弧');
     a.deepEqual(events,['D08','D09']);
-    a.ok(d.enter());
+    a.ok(d.enter()); a.equal(d.run.state,'choice');
+    a.deepEqual(events,['D08','D09']);
+    a.ok(exit==='abyss' ? d.enterAbyss() : d.finishStandard());
     a.deepEqual(events,exit==='abyss'?['D08','D09','D10']:['D08','D09']);
   }
 });

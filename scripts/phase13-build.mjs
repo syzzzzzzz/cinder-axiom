@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const target='wasm32-unknown-unknown', out='crates/thermal/target';
-const required=process.argv.includes('--wasm-only');
+const only=process.argv.includes('--wasm-only');
+const required=only||process.argv.includes('--strict');
 const modules={};
 const root=spawnSync('rustc',['--print','target-libdir','--target',target],{encoding:'utf8'});
 if (root.status===0 && existsSync(root.stdout.trim()) && spawnSync('cargo',['--version']).status===0) {
@@ -23,12 +24,30 @@ if (root.status===0 && existsSync(root.stdout.trim()) && spawnSync('cargo',['--v
     const file=join(out,'thermal-'+variant+'.wasm');
     writeFileSync(file,bytes);
     console.log(createHash('sha256').update(bytes).digest('hex'),file);
-    modules['wasm-'+variant]=bytes.toString('base64');
+    modules['wasm/thermal-'+variant+'.wasm']=bytes;
   }
 } else if(required){
   throw Error('Requires cargo and rustc with rustup target add '+target);
 } else console.log('No local wasm32 Rust toolchain: producing a TS-only build.');
-if(!required){
+if(!only){
   const {build}=await import('vite');
-  await build({define:{__THERMAL_MODULES__:JSON.stringify(modules)}});
+  const field = process.env.MININOITA_COMPILED_FIELD_FILE;
+  if (field) modules['wasm/field-solver.wasm'] = readFileSync(field);
+  const ready = Object.keys(modules).length === 3;
+  if (required && !ready) throw Error('Release requires all three freshly compiled WASM modules');
+  if (ready) for (const [name, bytes] of Object.entries(modules)) {
+    if (!WebAssembly.validate(bytes)) throw Error('Invalid compiled WASM: ' + name);
+    console.log('Production binary:', name, bytes.length, createHash('sha256').update(bytes).digest('hex'));
+  }
+  await build({
+    define:{__RELEASE_WASM__:JSON.stringify(ready)},
+    plugins: ready ? [{
+      name:'cinder-wasm-binaries',
+      generateBundle() {
+        for (const [fileName, source] of Object.entries(modules)) {
+          this.emitFile({type:'asset',fileName,source});
+        }
+      },
+    }] : [],
+  });
 }

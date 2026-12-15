@@ -36,6 +36,14 @@ export class GameSession {
       if (this.isDungeon()) this.runDiscoveries.add(id);
       const lab = this.mode === 'SANDBOX' && document.body.classList.contains('counterfactual-open');
       this.compendium.record(id,lab ? 'LAB' : this.mode);
+    }, (x, y, id) => {
+      // The authored light bench is opened intentionally. Its validated GI witness is an experiment,
+      // not a nearby ambient reaction. A pointer hover alone never confers credit.
+      if (this.mode === 'SANDBOX' && this.showcaseId === 17 && id === 'L05') return true;
+      if (!this.isWizard()) return false;
+      const p = this.wizard.player;
+      const dx = x - p.x - p.width / 2, dy = y - p.y - p.height / 2;
+      return !p.dead && dx * dx + dy * dy <= 56 * 56;
     });
   }
   readonly actorWake = new DungeonActorWake();
@@ -77,6 +85,7 @@ export class GameSession {
   sandboxPreset = 12;
   showcaseId = 0;
   pausedByMenu = false;
+  qaOpen = false;
   benchmarkActive = false;
   resumeOnClose = false;
   debugBar = false;
@@ -87,7 +96,7 @@ export class GameSession {
   overlayDirty = true;
   requestedIgnition = false;
   readonly demo = { active: false, cursor: 0, steps: [] as SolutionStep[] };
-  scriptedCast: { slot: number; modifier: string; projectile: string } | null = null;
+  scriptedCast: { slot: number } | null = null;
   private cameraRate: TimeScale = 1;
   onTimeStateChange?: () => void;
   get timeScale() { return this.cameraRate; }

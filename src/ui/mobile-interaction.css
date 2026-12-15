@@ -1,0 +1,25 @@
+#touch-controls [data-touch-id=erase][aria-pressed=true] {
+  opacity: 1;
+  border: 2px solid #ffe2a0;
+  background: #866029;
+  color: #fff5d1;
+  box-shadow: 0 0 0 3px #ffd67745;
+}
+.touch-enabled:has(#touch-controls[data-tool=erase][data-mode=tools]) #world { cursor: cell; }
+@media (orientation: landscape) {
+  .touch-enabled:has(#touch-controls[data-mode=play]):not(.debug-open) .lab > #wandConsole:has(
+    #wandInspector[data-pinned=true]:not([hidden])
+  ) {
+    display: block !important;
+    position: absolute;
+    z-index: 23;
+    right: max(.7rem, env(safe-area-inset-right));
+    top: calc(54px + env(safe-area-inset-top));
+    width: min(360px, 75vw);
+    max-height: 62dvh;
+    padding: 0;
+    border: 0;
+    overflow: auto;
+  }
+}
+.touch-enabled #wandConsole:has(#wandInspector[data-pinned=true]) > :not(#wandInspector) { display: none; }

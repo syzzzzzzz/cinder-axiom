@@ -5,6 +5,7 @@ import { conductiveArc } from './ConductiveArc';
 import { tracePrism, type PrismRay } from './ElementSpells';
 import { observePrismLight } from './PrismSignals';
 
+import { drawPressureFixtures, nearbyPressure, usePressureDevice, type PressureDevice } from './MainlinePressure';
 import { lightNaturalFluidSites,tickNaturalFluidSites } from './NaturalFluids';
 
 type Point = { x: number; y: number };
@@ -12,7 +13,7 @@ type Rect = Point & { width: number; height: number };
 type Vent = Rect & {kind:'vent'; chamber:Rect; dirX:-1|1};
 type Door = Rect & {kind:'photoDoor'; sensorX:number; sensorY:number};
 type Emitter = Point & {kind:'emitter'; angle:number};
-export type BiomeDevice = (Point & {kind:'arc'|'drain'}) | Emitter | Vent | Door;
+export type BiomeDevice = (Point & {kind:'arc'|'drain'}) | Emitter | Vent | Door | PressureDevice;
 
 const none = () => undefined;
 const cell = (s: SimulationEngine, x: number, y: number) => s.world.mat[Math.floor(y)*s.world.width+Math.floor(x)];
@@ -61,6 +62,7 @@ export class BiomeContraptions {
   readonly lamps: EmitterState[]=[];
   readonly arcs: Point[]=[];
   readonly drains: Point[]=[];
+  readonly pressure: {d: PressureDevice; on: boolean}[] = [];
   dispose: () => void = none;
   clock=0; dischargeCount=0;
   onWarn?: (x:number,y:number)=>void;
@@ -74,9 +76,15 @@ export class BiomeContraptions {
       }
       else if (d.kind==='emitter') this.lamps.push({d,rays:[]});
       else if (d.kind==='arc') this.arcs.push(d);
-      else this.drains.push(d);
+      else if (d.kind==='drain') this.drains.push(d);
+      else if (d.kind==='blower' || d.kind==='sluice') this.pressure.push({d, on:false});
     }
     this.bindOptics();
+  }
+  nearPressure(x: number, y: number) { return nearbyPressure(this.s, this.pressure ?? [], x, y); }
+  usePressure(x: number, y: number) {
+    const valve = this.nearPressure(x, y);
+    return valve ? usePressureDevice(this.s, valve) : false;
   }
   bindOptics() {
     this.dispose?.();
@@ -154,6 +162,7 @@ export class BiomeContraptions {
   }
   draw(c:CanvasRenderingContext2D) {
     c.save();c.lineWidth=1;
+    drawPressureFixtures(c,this.pressure ?? []);
     for(const a of this.lamps) for(const r of a.rays) {
       c.strokeStyle=r.depth?'rgba(128,225,241,.70)':'rgba(202,172,250,.78)';
       c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.endX,r.endY);c.stroke();

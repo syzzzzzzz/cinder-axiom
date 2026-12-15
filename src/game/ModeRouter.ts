@@ -11,6 +11,8 @@ import * as ui from '../ui/HUD';
 import { seedMenuScene } from '../ui/MenuScene';
 import { readRunRecords } from '../gameplay/RoguelikeRun';
 import { gameState } from './RuntimeSnapshot';
+declare const __QA_RECORDER__: boolean;
+
 /** Releases the previous mode before binding the next world. Scene replacement resets clock, pools, audio and camera. */
 export function createModeRouter(
   session: GameSession,
@@ -27,6 +29,17 @@ export function createModeRouter(
 ) {
   const ROGUE_W = 426,
     ROGUE_H = 240;
+  function fitViewport() {
+    const rogue = session.isDungeon();
+    const portrait = rogue && innerHeight > innerWidth &&
+      (document.body.classList.contains('touch-enabled') || matchMedia('(pointer: coarse)').matches);
+    // Preserve square world pixels: enlarge the logical vertical view rather than stretching sprites.
+    const h = portrait ? Math.max(320, Math.min(540, Math.round(ROGUE_W * (innerHeight - 270) / innerWidth))) :
+      rogue ? ROGUE_H : H;
+    view.resizeViewport(rogue ? ROGUE_W : W, h);
+  }
+  window.addEventListener('resize', fitViewport);
+  new MutationObserver(fitViewport).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   function showWorldState() {
     ui.showPause(session.paused);
     if (session.isPuzzle()) ui.state.textContent = '谜题 · 480 × 270 · 固定视口';
@@ -60,6 +73,7 @@ export function createModeRouter(
   }
   function transition(next: GameMode) {
     beforeTransition();
+    hud.onboarding.stop();
     actions.stopInput();
     actions.leavePuzzle();
     if (session.isDungeon()) session.dungeon.release();
@@ -91,7 +105,7 @@ export function createModeRouter(
     hud.hub.setMode(next);
     updateRecords();
     session.menuCamera.x = session.menuCamera.y = 0;
-    view.resizeViewport(next === 'ROGUELIKE' ? ROGUE_W : W, next === 'ROGUELIKE' ? ROGUE_H : H);
+    fitViewport();
   }
   function enterMenu(): PublicState {
     transition('MENU');
@@ -115,6 +129,9 @@ export function createModeRouter(
     )
       return;
     actions.stopInput();
+    if (__QA_RECORDER__ && !session.paused && !session.isMenu()) {
+      window.dispatchEvent(new Event('cinder:qa-before-pause'));
+    }
     session.resumeOnClose = !session.paused;
     if (session.isPuzzle() && session.resumeOnClose) session.puzzle.pause();
     session.pausedByMenu = true;
@@ -125,6 +142,7 @@ export function createModeRouter(
   }
   function resumeGame() {
     if (!session.pausedByMenu) return;
+    actions.stopInput();
     session.pausedByMenu = false;
     session.paused = !session.resumeOnClose;
     clock.reset();
@@ -143,6 +161,7 @@ export function createModeRouter(
     session.debugBar = typeof show === 'boolean' ? show : !session.debugBar;
     hud.hub.setDebug(session.debugBar);
     if (!session.debugBar) {
+      if (session.isDungeon()) session.setTimeScale(1);
       ui.debug.checked = false;
       session.overlayDirty = true;
     }

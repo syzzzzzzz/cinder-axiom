@@ -1,3 +1,4 @@
+import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
 import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
@@ -31,6 +32,9 @@ export class WandInspector {
   constructor(private w: Wands, slots: HTMLElement, console: HTMLElement) {
     this.box.id = 'wandInspector'; this.box.hidden = true;
     this.box.setAttribute('aria-label','法杖检视器');
+    this.box.addEventListener('dismiss-inspector', () => {
+      this.pinned = false; this.hover = -1; this.update();
+    });
     this.toggle.setAttribute('aria-controls',this.box.id);
     slots.after(this.toggle);
     console.append(this.box);
@@ -42,7 +46,8 @@ export class WandInspector {
     const focus = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return;
       const i = Array.from(slots.children).indexOf(target.closest('button')!);
-      if (i >= 0) { this.hover = i; this.update(); }
+      this.hover = i >= 0 && this.w.slots[i] ? i : -1;
+      this.update();
     };
     slots.addEventListener('pointerover',e=>focus(e.target));
     slots.addEventListener('focusin',e=>focus(e.target));
@@ -65,6 +70,7 @@ export class WandInspector {
   visible(on: boolean) { this.enabled=on; if (!on) { this.hover=-1; this.pinned=false; } this.update(); }
   update(rest = this.rest) {
     this.rest=rest;
+    this.box.dataset.pinned = String(this.pinned && !rest);
     this.box.hidden = !this.enabled || !(rest || this.pinned || this.hover >= 0);
     this.toggle.setAttribute('aria-expanded',String(!this.box.hidden));
     if (this.box.hidden) return;
@@ -72,7 +78,9 @@ export class WandInspector {
     if (!s) return;
     this.title.textContent='法杖检视 · '+s.name;
     const charge=s.amplifier==='BLOOD' ? Math.ceil(s.rechargeTime/2) : s.rechargeTime;
-    const stats='法力 '+Math.floor(s.mana)+'/'+s.manaMax+' · 回蓝 '+s.manaRegen+'/秒 · 间隔 '+
+    const energy = s.rig ? '电容 '+Math.floor(rigCharge(s))+'/'+RIG_CAPACITY+' · 热容 '+Math.round(s.heat ?? 0)+'%' :
+      '法力 '+Math.floor(s.mana)+'/'+s.manaMax+' · 回蓝 '+s.manaRegen+'/秒';
+    const stats=energy+' · 间隔 '+
       (castDelayTicks(s)/60).toFixed(2)+' 秒 · 充能 '+(charge/60).toFixed(2)+' 秒 · 散射 '+wandSpread(s)+'°';
     if (this.stats.textContent!==stats) this.stats.textContent=stats;
     const ids=[s.modifier,s.projectile,s.amplifier];

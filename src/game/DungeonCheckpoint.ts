@@ -1,5 +1,10 @@
+import { livingResources, validLivingResources } from '../gameplay/LivingResources';
+import { isModular, toolbox } from '../gameplay/DungeonRigging';
+import { mayAssemble, validateToolbox } from '../gameplay/PartsInventory';
 import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
 import { deathJournal } from '../gameplay/EnemyDeaths';
+import { reinforceDungeon } from '../gameplay/DungeonFoundations';
+import { reinforceVaultFrame } from '../gameplay/PhysicalVaultFixtures';
 import { DungeonLab } from '../gameplay/DungeonLab';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { EnvironmentalSupplies } from '../gameplay/EnvironmentalSupplies';
@@ -30,6 +35,7 @@ type WandsState = ReturnType<Wands['exportRuntime']>;
 type Pocket = ReturnType<typeof pocketBottleState>;
 type DiscoveryIds = import('../progression/DiscoverySignals').DiscoveryId[];
 type FullHost = {
+  terrainVersion?: 1;
   dungeon: DungeonLab;
   actorCells: DungeonActorWake['positions'];
   mutators?: MutatorState;
@@ -62,17 +68,18 @@ export interface DungeonSaveInput {
   requestedIgnition: boolean;
 }
 
-export async function storeDungeonFrame(input: DungeonSaveInput) {
+export async function storeDungeonFrame(input: DungeonSaveInput, quiescentWorker = false) {
   const d = input.dungeon, sim = d.sim, w = sim.world, tick = sim.ticks;
   insist(d.layout && d.run.state === 'playing' && !d.wizard.player.dead, 'live dungeon required');
   const host: FullHost = {
+    terrainVersion: 1,
     dungeon: d, actorCells: input.actorWake.positions, mutators: d.effects?.checkpoint(),
     loot: DungeonCombat.loot(d), lesson: lessonFor(d), pocket: pocketBottleState(d),
     wand: d.wizard.wands.exportRuntime(targets(d)), lore: input.lore, options: input.options,
     discoveries: input.discoveries, paused: input.paused, requestedIgnition: input.requestedIgnition,
   };
   const graph = packDungeonGraph(host, dungeonSaveTypes, { sim, w });
-  const kernel = await encodeKernelLane(await saveCheckpoint(sim, input.structures, {}, true));
+  const kernel = await encodeKernelLane(await saveCheckpoint(sim, input.structures, {}, true, quiescentWorker));
   return encodeSnapshot({ width: w.width, height: w.height, tick, inputSequence: 0, materialVersion: VERSION,
     sections: [{ id: KERNEL, bytes: kernel }, { id: HOST, bytes: graph.descriptor },
       { id: LANES, bytes: graph.data }] });
@@ -91,16 +98,28 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
     d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
   d.enemies.deaths ??= deathJournal();
   const p = d.wizard.player;
+  if (p.resources === undefined) p.resources = livingResources();
+  insist(p.resources && validLivingResources(p.resources), 'invalid living resources');
   insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
-    p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= 100, 'invalid player');
+    p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= p.maxHp &&
+    p.hp + p.resources.wound <= p.maxHp + 1e-9, 'invalid player');
   insist(host.actorCells instanceof Map && host.actorCells.size <= 256 && host.pocket &&
     Array.isArray(host.pocket.held) && host.pocket.held.length <= 24 &&
     typeof host.requestedIgnition === 'boolean' && typeof host.paused === 'boolean' &&
     Array.isArray(host.discoveries), 'invalid host state');
+  insist(host.terrainVersion === 1 || host.terrainVersion === undefined, 'unknown terrain version');
+  if (host.terrainVersion === undefined) {
+    reinforceDungeon(w, d.tower ?? d.layout, true);
+    const v = d.tower?.vault;
+    if (v) reinforceVaultFrame(w, v.x, v.y);
+  }
   const lore = new LoreDirector();
   lore.restore(host.lore);
   const wands = new Wands();
   Object.assign(d.wizard, { wands });
+  // Older host graphs stored a data property that would shadow the new held-cast accessor.
+  Reflect.deleteProperty(d.wizard, 'casting');
+  d.wizard.resetCast();
   d.towerFactory = generateMacroTower;
   d.cathedralFactory = generateBossCathedral;
   d.contraptions?.bindTargets();
@@ -108,6 +127,12 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   if (d.boss instanceof BossCrucible) d.boss.bindTargets();
   bindDungeonBoss(d);
   wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);
+  if (isModular(d)) {
+    const box = toolbox(d), rigSlots = wands.slots.slice(0, 2);
+    const rigs = rigSlots.flatMap(q => q.rig ? [q.rig] : []);
+    insist(rigs.length === 2 && wands.slots.slice(2).every(q => !q.rig) && validateToolbox(box) &&
+      mayAssemble(box, rigs, 0, rigs[0]), 'invalid hardware inventory');
+  }
   d.effects = d.tower && host.mutators ?
     applyMutators(sim, d.tower, isPhysicalBossHall(d.tower.title) ? [] : d.run.mutatorIds,
       d.run.seed + ':' + d.run.floor, host.mutators) : null;

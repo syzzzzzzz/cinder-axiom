@@ -1,6 +1,10 @@
+import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
+import './living-resources.css';
+import { BELT_SIZE } from '../gameplay/WandBelt';
 import { WandProgramEditor } from './WandProgramEditor';
-import { ALL_PROJECTILES, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
+import { ALL_PROJECTILES, ROLE_MODS, castDelayTicks, wandSpread } from '../gameplay/WandCatalog';
 import { WandInspector } from './WandInspector';
+import { updateWandWarning } from './WandWarning';
 import { AMPS, type Amp } from '../gameplay/WandChains';
 import type { RoguelikeRun } from '../gameplay/RoguelikeRun';
 import { WizardLab } from '../gameplay/WizardLab';
@@ -38,6 +42,11 @@ export class WizardHUD {
   private readonly target = get('dummyStatus');
   private readonly message = get('wizardMessage');
   private readonly hp = get<HTMLMeterElement>('playerHp');
+  private readonly energyLabel = get('energyLabel');
+  private readonly wound = get('recoverableWound');
+  private readonly armor = get('outerArmor');
+  private readonly pressure = get<HTMLMeterElement>('playerPressure');
+  private readonly heat = get<HTMLMeterElement>('rigHeat');
   private readonly stamina = get<HTMLMeterElement>('playerStamina');
   private readonly mana = get<HTMLMeterElement>('playerMana');
   private readonly death = get('death');
@@ -56,7 +65,7 @@ export class WizardHUD {
     private readonly reset: () => void,
     private readonly resume: () => void,
   ) {
-    addOptions(this.modifiers, [...MODIFIERS, 'OIL_PRIMER'], MODIFIER_NAMES);
+    addOptions(this.modifiers, [...MODIFIERS, 'OIL_PRIMER', ...ROLE_MODS], MODIFIER_NAMES);
     addOptions(this.projectiles, ALL_PROJECTILES, PROJECTILE_NAMES);
     this.amp.id = 'ampSlot';
     this.ampLabel.htmlFor = this.amp.id;
@@ -64,7 +73,7 @@ export class WizardHUD {
     this.projectiles.after(this.ampLabel, this.amp);
     addOptions(this.amp, Object.keys(AMPS) as Amp[], AMPS);
     const row = get('wandSlots');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < BELT_SIZE; i++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.onclick = () => this.select(i);
@@ -113,10 +122,11 @@ export class WizardHUD {
   }
   setPaint(on: boolean) {
     this.lab.paint = on && !this.run;
-    this.lab.casting = this.lab.fireTap = false;
+    this.lab.resetCast();
     this.sync();
   }
   select(i: number) {
+    if (i !== this.lab.wands.selected && this.lab.wands.slots[i]) this.lab.resetCast();
     this.lab.wands.select(i);
     this.sync();
   }
@@ -129,7 +139,7 @@ export class WizardHUD {
     const lab = this.lab,
       w = lab.wands,
       slot = w.slots[w.selected];
-    this.program.show(this.run?.state === 'rest');
+    this.program.show(this.run?.state === 'rest' && !slot.rig);
     this.ampLabel.hidden = this.amp.hidden = !this.run;
     const triggerLabel = this.modifiers.labels?.[0], carrierLabel = this.projectiles.labels?.[0];
     if (triggerLabel) say(triggerLabel, this.run ? '① 触发' : '修饰符');
@@ -143,18 +153,21 @@ export class WizardHUD {
     this.modifiers.disabled = this.projectiles.disabled = !equipped;
     for (const o of this.modifiers.options)
       o.disabled = this.run ? !this.run.modifiers.includes(o.value as typeof slot.modifier)
-        : o.value === 'OIL_PRIMER';
+        : !MODIFIERS.some(id => id === o.value);
     for (const o of this.projectiles.options)
       o.disabled = this.run ? !this.run.projectiles.includes(o.value as typeof slot.projectile)
         : o.value === 'WATER_FLASK';
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i],
         a = w.slots[i];
-      b.hidden = !a;
-      if (!a) continue;
+      b.hidden = !a && (!this.run || !!slot.rig);
+      if (!a) {
+        b.title = '拾取新法杖后装入这里';
+        b.setAttribute('aria-pressed', 'false');
+        continue;
+      }
       b.setAttribute('aria-pressed', String(i === w.selected));
-      say(b, i + 1 + ' ' + a.name);
-      b.title =
+      b.title = a.rig ? a.name + ' · 电容 ' + RIG_CAPACITY + ' · 入水冷却' :
         MODIFIER_NAMES[a.modifier] +
         ' ＋ ' +
         PROJECTILE_NAMES[a.projectile] +
@@ -173,7 +186,7 @@ export class WizardHUD {
     }
     say(
       this.stats,
-      '耗魔 ' +
+      slot.rig ? '耗能 ' + w.manaCost() + ' · 借火热 / 导电充能 · 液体散热' : '耗魔 ' +
         w.manaCost() +
         ' · 施放 ' +
         castDelayTicks(slot) +
@@ -189,41 +202,72 @@ export class WizardHUD {
     say(this.paint, lab.paint ? '切回法杖' : '切到画笔');
     this.update();
   }
-  private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number) {
+  private stain(el: HTMLElement, label: string, value: number) {
+    el.hidden = value <= 0;
+    say(el, label + ' ' + Math.max(1, Math.round(value)) + '%');
+  }
+  private stat(meter: HTMLMeterElement, out: HTMLElement, n: number, max: number, label?: string) {
     n = Math.max(0, Math.round(n));
     if (meter.max !== max) meter.max = max;
     if (meter.value !== n) meter.value = n;
-    say(out, String(n));
+    say(out, label ?? String(n));
   }
   update() {
     const { player, target, wands } = this.lab,
       slot = wands.slots[wands.selected];
-    this.inspector.update(this.run?.state === 'rest');
+    this.inspector.update(this.run?.state === 'rest' && !slot.rig);
     this.buttons.forEach((b,i) => {
-      const count=wands.slots[i]?.infusion?.remaining;
+      const wand = wands.slots[i];
+      const hidden = !wand && (!this.run || !!slot.rig);
+      if (b.hidden !== hidden) b.hidden = hidden;
+      const selected = String(i === wands.selected);
+      if (b.getAttribute('aria-pressed') !== selected) b.setAttribute('aria-pressed', selected);
+      updateWandWarning(b, wand, i);
+      const count = wand?.infusion?.remaining;
       const text=count ? '灌注 ×'+count : '';
       if (b.dataset.infusion !== text) b.dataset.infusion=text;
     });
     this.panel.dataset.x = player.x.toFixed(1);
     this.panel.dataset.y = player.y.toFixed(1);
     this.panel.dataset.casts = String(wands.casts);
-    this.stat(this.hp, this.hpText, player.hp, 100);
+    const live = this.run !== null, rig = !!slot.rig, r = player.resources;
+    this.panel.dataset.living = String(live);
+    this.panel.dataset.breath = live && r.breath < .36 ? 'low' : '';
+    this.stat(this.hp, this.hpText, player.hp, player.maxHp,
+      live ? Math.ceil(player.hp) + '/' + player.maxHp : undefined);
+    if (live) {
+      this.hp.title = '生命 ' + this.hpText.textContent + ' · 可抢救 ' + Math.ceil(r.wound) +
+        ' · 水膜 ' + Math.ceil(r.film) + ' · 铁壳 ' + Math.ceil(r.shell);
+    }
+    this.wound.style.left = (player.hp / player.maxHp * 100) + '%';
+    this.wound.style.width = (r.wound / player.maxHp * 100) + '%';
+    this.armor.style.width = Math.min(100, (r.film + r.shell) / 34 * 100) + '%';
+    this.armor.dataset.shell = String(r.shell > 0);
+    this.pressure.hidden = !live;
+    this.pressure.value = Math.round(r.pressure);
+    this.pressure.title = '气压囊 ' + this.pressure.value + '% · 蒸汽与上升风补充';
+    this.heat.hidden = !rig;
+    this.heat.value = Math.round(slot.heat ?? 0);
+    this.heat.title = '热容 ' + this.heat.value + '%' + (slot.overheated ? ' · 过载停机' : '');
+    say(this.energyLabel, rig ? '蓄能' : '法力');
     this.stat(this.stamina, this.staminaText, player.stamina, player.staminaMax);
-    this.stat(this.mana, this.manaText, slot.mana, slot.manaMax);
-    say(this.wet, '湿 ' + Math.round(player.stains.wet) + '%');
-    say(this.oil, '油 ' + Math.round(player.stains.oiled) + '%');
-    say(this.acid, '酸 ' + Math.round(player.stains.corroded) + '%');
-    say(this.fire, '火 ' + Math.round(player.stains.burning) + '%');
+    const energy = rig ? rigCharge(slot) : slot.mana;
+    const energyLabel = rig ? Math.round(energy) + '·' + this.heat.value + '%' : undefined;
+    this.stat(this.mana, this.manaText, energy, rig ? RIG_CAPACITY : slot.manaMax, energyLabel);
+    this.stain(this.wet, '湿', player.stains.wet);
+    this.stain(this.oil, '油', player.stains.oiled);
+    this.stain(this.acid, '酸', player.stains.corroded);
+    this.stain(this.fire, '火', player.stains.burning);
     say(
       this.target,
       target.hp > 0
-        ? '训练靶 ' +
+        ? '试炼靶 ' +
             Math.ceil(target.hp) +
             ' HP · 湿 ' +
             Math.round(target.wet) +
             '%' +
             (target.lastHit ? ' · ' + target.lastHit : '')
-        : '训练靶已击倒',
+        : '试炼靶已击倒',
     );
     say(
       this.message,

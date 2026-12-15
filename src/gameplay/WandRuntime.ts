@@ -1,3 +1,6 @@
+import { RIG_CAPACITY, TANK_CAPACITY, cartridgeAccepts } from './RigEnergy';
+import { isRig, readyRig, rigWand } from './ModularWeapons';
+import { BELT_SIZE } from './WandBelt';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { ReservedInfusion } from './AlchemyAnvil';
 import type { ArchetypeSpells, RoleTicket } from './ArchetypeSpells';
@@ -39,11 +42,20 @@ export type WandRuntime=ReturnType<typeof saveRuntime>;
 export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellTarget[],sim?:SimulationEngine){
   const data=structuredClone(snapshot);
   check(data.version===1&&data.moving.length<=4096&&data.lights.length<=4096*6&&data.lights.length%6===0);
-  check(data.slots.length>0&&data.slots.length<=3&&data.carry.length===data.slots.length);
+  check(data.slots.length>0&&data.slots.length<=(data.rogue ? BELT_SIZE : 3)&&data.carry.length===data.slots.length);
   check([data.shots,data.casts,data.emission,data.selected,data.seed].every(uint)&&data.selected<data.slots.length);
   check(data.seed<=0xffffffff&&typeof data.rogue==='boolean'&&data.lights.every(Number.isFinite));
   for(const w of data.slots){
     check(Object.hasOwn(spells,w.projectile)&&w.mana>=0&&w.mana<=w.manaMax&&uint(w.cooldown));
+    if (w.rig !== undefined) {
+      check(isRig(w.rig) && !w.program && !w.affix && !w.infusion && w.projectile === rigWand(w.rig).projectile);
+      check(w.modifier === 'NONE' && w.amplifier === 'BALANCED');
+      check(typeof w.heat === 'number' && w.heat >= 0 && w.heat <= 100 && typeof w.overheated === 'boolean');
+      check(w.aliquot !== undefined && uint(w.aliquot) && w.aliquot <= TANK_CAPACITY);
+      check(w.charge === undefined || typeof w.charge === 'number' && w.charge >= 0 && w.charge <= RIG_CAPACITY);
+      check(w.aliquotMaterial === undefined || w.aliquot > 0 && cartridgeAccepts(w.rig.PAYLOAD, w.aliquotMaterial));
+      Object.freeze(w.rig);
+    }
     if(w.program){check(previewProgram(w.program).ok);Object.freeze(w.program);}
   }
   check(data.carry.every(n=>Number.isFinite(n)&&Math.abs(n)<=1));
@@ -55,12 +67,23 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
   const sprays=data.sprays.map(list=>new Set(list.map(bind)));
   const restored=data.moving.map(({pierced,spray,infusion,role,...shot})=>{
     check(Object.hasOwn(spells,shot.p)&&[shot.x,shot.y,shot.vx,shot.vy,shot.dist].every(Number.isFinite));
+    if (shot.rig !== undefined) {
+      check(isRig(shot.rig) && readyRig(shot.rig) && shot.p === rigWand(shot.rig).projectile);
+      check(shot.aliquot === undefined || uint(shot.aliquot) && shot.aliquot <= TANK_CAPACITY);
+      check(shot.aliquotMaterial === undefined ||
+        (shot.aliquot ?? 0) > 0 && cartridgeAccepts(shot.rig.PAYLOAD, shot.aliquotMaterial));
+      check(shot.rigPower === undefined || typeof shot.rigPower === 'number' &&
+        shot.rigPower >= 1 && shot.rigPower <= 1.275);
+      check(shot.venting === undefined || typeof shot.venting === 'boolean');
+      Object.freeze(shot.rig);
+    }
     return {...shot,pierced:new Set(pierced.map(bind)),sprayHits:ref(sprays,spray),
       infusion:ref(data.infusions,infusion),role:ref(data.roles,role)};
   });
   const programs=new WandPrograms();
   programs.importState(data.programs);
-  check(data.fuses.every(f=>sim&&uint(f.left)&&f.left<=30&&[f.x,f.y].every(Number.isFinite)));
+  check(data.fuses.length <= 512 && data.fuses.every(f => sim && uint(f.left) && f.left <= 30 &&
+    [f.x, f.y].every(Number.isFinite) && (f.rig === undefined || typeof f.rig === 'boolean')));
   v.programs.importState(data.programs);
   v.programs.lastField=data.lastField;
   v.roles.importFuses(data.fuses,sim);

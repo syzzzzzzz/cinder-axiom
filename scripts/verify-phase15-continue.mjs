@@ -56,7 +56,7 @@ try {
   } else await page.keyboard.press('Escape');
   await page.waitForFunction(() => {
     const b = document.getElementById('hubContinue');
-    return b && !b.hidden && b.textContent === '继续探险';
+    return b && !b.hidden && b.textContent === '继续下潜';
   }, null, { timeout: 35000 });
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => !!window.__GAME_API__);

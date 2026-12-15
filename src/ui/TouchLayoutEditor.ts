@@ -1,6 +1,8 @@
+import { dismissOnBackdrop } from './MobileDismiss';
 import { mountToolDrawer } from './TouchToolDrawer';
 import { geometry, KEY_NAMES, touchLayout, type KeyId, type TouchLayout } from '../input/TouchLayout';
 import './touch-controls.css';
+import './mobile-interaction.css';
 export { touchLayout };
 
 const keys = Object.keys(KEY_NAMES) as KeyId[];
@@ -12,8 +14,8 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
 const idFor = (e: HTMLElement) => e.dataset.touchId as KeyId;
 
 function applyGeometry(root: HTMLElement, width: number, height: number, config: TouchLayout) {
-  if (width <= 0 || height <= 0) return;
   root.style.setProperty('--touch-opacity', String(config.opacity));
+  if (width <= 0 || height <= 0) return;
   for (const e of root.querySelectorAll<HTMLElement>('[data-touch-id]')) {
     const id = idFor(e);
     if (!KEY_NAMES[id]) continue;
@@ -84,6 +86,7 @@ function openDesigner() {
   const observer = new ResizeObserver(sync);
   observer.observe(field);
   close.onclick = () => panel.close();
+  dismissOnBackdrop(field, () => panel.close());
   choose.onchange = sync;
   panel.onclose = () => { observer.disconnect(); panel.remove(); };
   sync();
@@ -110,6 +113,7 @@ function settings() {
   function slider(key: 'scale' | 'opacity' | 'radius' | 'deadzone', label: string, min: number, max: number) {
     const row = node('label', label), input = node('input'), output = node('output');
     input.type = 'range';
+    input.id = 'touch-' + key;
     input.min = String(min); input.max = String(max); input.step = key === 'radius' ? '1' : '.01';
     input.oninput = () => touchLayout.update({ [key]: input.valueAsNumber });
     row.append(output, input);
@@ -120,7 +124,7 @@ function settings() {
     });
   }
   slider('scale', '按键大小', .8, 1.35);
-  slider('opacity', '按键透明度', .25, .9);
+  slider('opacity', '触控键透明度', .20, .80);
   slider('radius', '摇杆半径', 30, 64);
   slider('deadzone', '摇杆死区', .05, .4);
   const edit = node('button', '拖动编辑键位'), reset = node('button', '恢复默认布局');
@@ -141,30 +145,19 @@ export function mountTouchLayout(root: HTMLElement) {
   const editing = settings();
   mountToolDrawer(root);
   const media = window.matchMedia('(pointer: coarse)');
-  const native = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  const forced = new URLSearchParams(location.search).get('touch') === '1' || !!native?.isNativePlatform?.();
-  let touched = navigator.maxTouchPoints > 0;
+  // Some fine-pointer hybrids and virtual desktops advertise maxTouchPoints despite no touch usage.
+  let touched = false;
   const enabled = () => {
     const mode = touchLayout.get().mode;
-    return mode === 'on' || (mode === 'auto' && (touched || media.matches || forced));
-  };
-  const hint = node('aside'), dismiss = node('button', '×');
-  hint.id = 'touch-orientation';
-  hint.append(node('span', '横屏可看得更远'), dismiss);
-  dismiss.setAttribute('aria-label', '关闭横屏建议');
-  document.body.append(hint);
-  try { hint.hidden = sessionStorage.getItem('mininoita_rotation_hint') === 'off'; } catch { /* optional */ }
-  dismiss.onclick = () => {
-    hint.hidden = true;
-    try { sessionStorage.setItem('mininoita_rotation_hint', 'off'); } catch { /* optional */ }
+    return mode === 'on' || (mode === 'auto' && (touched || media.matches));
   };
   const update = () => {
     document.body.classList.toggle('touch-enabled', enabled());
     applyGeometry(root, root.clientWidth, root.clientHeight, touchLayout.get());
   };
-  const first = () => { touched = true; update(); };
-  window.addEventListener('pointerdown', e => { if (!touched && e.pointerType === 'touch') first(); }, true);
-  window.addEventListener('touchstart', first, { capture: true, passive: true, once: true });
+  const first = (e: Event) => { if (!touched && e.isTrusted) { touched = true; update(); } };
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') first(e); }, true);
+  window.addEventListener('touchstart', first, { capture: true, passive: true });
   media.addEventListener('change', update);
   new ResizeObserver(update).observe(root);
   touchLayout.subscribe(update);

@@ -42,7 +42,7 @@ export function absorbFluence(data:Uint8Array,w:number,beam:OpticalBeam,sink:Opt
     if(packets>peak){peak=packets;peakX=x;peakY=y;}
     // Resolve only the caustic excess; unfocused incident power is below the game's heating floor.
     const k=y*sink.world.width+x, wld=sink.world, bent=data[i+3];
-    if(bent>0) emitDiscovery(wld,'L10');
+    if(bent>0) emitDiscovery(wld,'L10',x,y);
     let q=0;
     if((meta(wld.mat[k])>>>24)===75) q=beam.power*packets;
     else if(packets>unfocused*1.45) q=beam.power*(packets-unfocused*1.45);

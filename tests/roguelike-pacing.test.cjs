@@ -11,7 +11,7 @@ function setup(seed) {
   return d;
 }
 
-test('seeded four-depth route: optional risk, progressive payout, skippable core', () => {
+test('seeded four-depth route: optional risk, progressive payout, mandatory third-floor Boss', () => {
   const d = setup('PACE-ICE-81');
   let lastReward = 0;
   for (let depth = 1; depth <= 4; depth++) {
@@ -27,7 +27,14 @@ test('seeded four-depth route: optional risk, progressive payout, skippable core
     p.reset(d.layout.exit.x, d.layout.exit.y);
     assert.ok(d.enter());
     assert.equal(c.state, 'offered');
-    assert.equal(d.run.state, depth === 4 ? 'choice' : 'rest');
+    if (depth === 3) {
+      assert.equal(d.run.state, 'playing');
+      assert.equal(d.run.floor,3);
+      assert.equal(d.boss.name,'感应巨像 · 法拉第熔核');
+      assert.equal(d.boss.maxHp,330);
+      p.reset(d.layout.exit.x,d.layout.exit.y);
+      assert.equal(d.enter(),false);
+    } else assert.equal(d.run.state, depth === 4 ? 'choice' : 'rest');
   }
 });
 

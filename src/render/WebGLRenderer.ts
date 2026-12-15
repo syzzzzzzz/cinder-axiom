@@ -1,13 +1,14 @@
 import { motionProbeScale, postQuality, selectLightingBackend } from './RenderQuality';
 /// <reference types="vite/client" />
-import { rcRecoveryBlock, disableRcAfterLoss, RcSubmissionError, RcRecoveryDelay } from './RcCompatibility';
+import { rcRecoveryBlock, disableRcAfterFailure, RcSubmissionError, RcRecoveryDelay } from './RcCompatibility';
 import { GpuProfiler, identifyRenderer } from './GpuProfiler';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { W, H } from '../core/materials';
 import { bindLocalAmbient, type LightField, type LightingOptions } from './LightField';
 import { RenderPrograms } from './RenderPrograms';
+import { DeferredPipeline } from './DeferredPipeline';
 import type { Program, Target } from './GLPasses';
-import { createLightingGraph, type LightingGraph } from './LightingGraph';
+import { bindFullscreenTriangle, createLightingGraph, type LightingGraph } from './LightingGraph';
 import { ProbePhotometer, type Pin, type Reading } from './ProbePhotometer';
 import { OpticalBenchPass } from './OpticalBenchPass';
 import { RadianceCascades } from './RadianceCascades';
@@ -59,7 +60,7 @@ export class WebGLRenderer extends RenderPrograms {
     const time = this.canvas.ownerDocument?.timeline?.currentTime;
     return typeof time === 'number' ? time : null;
   }
-  pollGpuFrame() { this.timer.poll(this.displayTime()); }
+  pollGpuFrame() { if (this.active && !this.gl.isContextLost()) this.timer.poll(this.displayTime()); }
   drainGpuSamples() { return this.timer.drain(); }
   private rc: RadianceCascades | null = null;
   get rcWork(){return this.rc?.work??null;}
@@ -78,12 +79,11 @@ export class WebGLRenderer extends RenderPrograms {
   get rcBlockReason() { return this.rcFailure ?? rcRecoveryBlock(); }
   get rcAvailable() { return this.active && this.rc !== null && !this.rcBlockReason && !this.gl.isContextLost(); }
   get effectiveBackend() {
-    if (!this.active || this.gl.isContextLost()) return 'lost';
+    if (this.gl.isContextLost() || !this.active) return this.deferred?.preparing ? 'preparing' : 'lost';
     return selectLightingBackend(this.backend, this.rcAvailable);
   }
   gradeBiome = 0; readonly postShock = new Float32Array(4);
-  private width = W;
-  private height = H;
+  private width = W; private height = H;
   private albedo!: WebGLTexture;
   private science!: WebGLTexture;
   private scienceBytes?: Uint8ClampedArray<ArrayBuffer>;
@@ -92,9 +92,9 @@ export class WebGLRenderer extends RenderPrograms {
   private programs!: Record<'lighting' | 'denoise' | 'bloom' | 'composite', Program>;
   private graph!: LightingGraph;
   private active = false;
+  readonly deferred?: DeferredPipeline;
   private readonly recoveryDelay = new RcRecoveryDelay();
-  private historyIndex = 0;
-  private validHistory = false;
+  private historyIndex = 0; private validHistory = false;
   private frame = 0; private settling = 12;
   private bloomDirty = true;
   private lastOptions: LightingOptions | null = null;
@@ -109,22 +109,29 @@ export class WebGLRenderer extends RenderPrograms {
     private readonly canvas: HTMLCanvasElement,
     private readonly field: LightField,
     private readonly notice: HTMLParagraphElement,
+    scheduled = false,
   ) {
     super();
     const gl = this.contextFor(canvas);
     this.gl = gl;
     this.timer = new GpuProfiler(gl);
     this.info = identifyRenderer(gl);
-    this.width = field.width;
-    this.height = field.height;
-    this.initialize();
+    this.width = field.width; this.height = field.height;
+    if (scheduled) this.deferred = new DeferredPipeline(gl, canvas, notice);
+    else this.initialize();
     canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('webglcontextrestored', this.onRestore);
+    if (scheduled) void this.prepare(true);
   }
+  private prepare(firstPaint = false) {
+    void this.deferred?.start(() => this.initialize(), () => this.redraw(), firstPaint);
+  }
+  private redraw() { if (this.lastOptions) this.draw(performance.now(), this.lastOptions, this.lastMotion); }
   private readonly onLost = (event: Event) => {
     event.preventDefault();
+    this.deferred?.cancel();
     this.recoveryDelay.cancel();
-    disableRcAfterLoss();
+    this.canvas.dataset.lightingBackend = 'lost';
     this.meter = undefined; this.meterUnavailable = false;
     this.optics.release(true);
     this.timer.dispose(true);
@@ -143,9 +150,11 @@ export class WebGLRenderer extends RenderPrograms {
       this.programHandles = [];
       this.textures = [];
       this.fbos = [];
+      this.historyIndex = 0;
+      if (this.deferred) { this.prepare(); return; }
       this.initialize();
-      if (this.lastOptions) this.draw(performance.now(), this.lastOptions, this.lastMotion);
-      this.notice.hidden = true;
+      this.redraw();
+      if (this.active && !this.gl.isContextLost()) this.notice.hidden = true;
     } catch (e) {
       this.notice.textContent = '光影恢复失败，请刷新。' + String(e);
       this.notice.hidden = false;
@@ -160,7 +169,7 @@ export class WebGLRenderer extends RenderPrograms {
       if (this.gl.isContextLost()) return; // onRestore handles a real loss.
       try {
         this.release(); this.initialize();
-        if (this.lastOptions) this.draw(performance.now(), this.lastOptions, this.lastMotion);
+        this.redraw();
         this.notice.hidden = true;
       } catch (error) {
         this.notice.textContent = '光影恢复失败，请刷新。'+String(error);
@@ -225,20 +234,11 @@ export class WebGLRenderer extends RenderPrograms {
     }
   }
   private initialize() {
-    const g = this.gl;
     this.active = false;
     try {
-      this.rcFailure=null;this.programs = this.createPrograms();
-      const vao = g.createVertexArray();
-      if (!vao) throw new Error('无法分配全屏三角形');
-      this.vao = vao;
-      g.bindVertexArray(vao);
-      g.disable(g.DEPTH_TEST);
-      g.disable(g.BLEND);
-      g.disable(g.SCISSOR_TEST);
-      g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
-      g.activeTexture(g.TEXTURE0);
+      this.rcFailure = null;
+      this.programs = this.createPrograms();
+      this.vao = bindFullscreenTriangle(this.gl);
       this.allocateGraph();
       this.active = true;
       if (this.scienceBytes) this.uploadScience(this.scienceBytes);
@@ -262,6 +262,7 @@ export class WebGLRenderer extends RenderPrograms {
     if (this.vao) g.deleteVertexArray(this.vao);
   }
   dispose() {
+    this.deferred?.cancel();
     this.recoveryDelay.cancel();
     this.timer.dispose(this.gl.isContextLost());
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
@@ -356,11 +357,12 @@ export class WebGLRenderer extends RenderPrograms {
           this.rcDirty = false;
           this.rcBloomDirty = true;
         } catch (error) {
-          disableRcAfterLoss();
+          // A lost device is not evidence that the RC pass itself failed.
+          if (g.isContextLost() || error instanceof RcSubmissionError && error.glCode === g.CONTEXT_LOST_WEBGL) return;
+          disableRcAfterFailure();
           this.timer.cancel();
           this.rcFailure='RC 绘制失败：'+String(error); console.warn(this.rcFailure);
-          if (error instanceof RcSubmissionError &&
-            (error.glCode === g.INVALID_OPERATION || error.glCode === g.CONTEXT_LOST_WEBGL)) {
+          if (error instanceof RcSubmissionError && error.glCode === g.INVALID_OPERATION) {
             this.suspendAfterSubmission();
             return;
           }
@@ -419,7 +421,6 @@ export class WebGLRenderer extends RenderPrograms {
         }
       }
       const caustics=this.optics.render(g,this.width,this.height,this.meta,effective!=='legacy',mode===0 && tier<3);
-      // Canvas backing remains 480×270; CSS handles pixel-perfect enlargement.
       this.use(p.composite, null);
       this.bind(0, this.albedo); this.bind(1, this.meta);
       this.bind(2, targets.history[this.historyIndex].texture);
@@ -443,7 +444,7 @@ export class WebGLRenderer extends RenderPrograms {
       this.lightCurrent = lightPass;
     } catch (error) {
       this.timer.cancel();
-      throw error;
-    } finally { this.timer.endFrame(); }
+      if (!g.isContextLost()) throw error;
+    } finally { if (!g.isContextLost()) this.timer.endFrame(); }
   }
 }

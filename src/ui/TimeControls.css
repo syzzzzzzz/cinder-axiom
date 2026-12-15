@@ -4,3 +4,6 @@
   .playhead,.playhead-tools{flex-wrap:wrap}
   .playhead-tools{justify-content:flex-end}
 }
+/* Photo tools may be used in the lab or explicitly enabled debug mode, never behind a death result. */
+body:not([data-mode=SANDBOX]):not(.debug-open) .camera-clock,
+body:has(#hubDeath:not([hidden])) .camera-clock { display: none !important; }

@@ -19,7 +19,7 @@ export class PhysicalBossStorm {
   bz = 0;
   get bubbles() { return this.chemistry.hydrogenParcels; }
   get shard() { return this.shardY; }
-  constructor() {
+  constructor(private readonly strikeDamage = 16) {
     this.current.setVoltage(14, 43, 32);
     this.ring.magnetic.coilAmplitude = .5;
   }
@@ -88,7 +88,7 @@ export class PhysicalBossStorm {
       }
       const y = Math.floor(this.shardY), hit = 800 >= p.x && 800 < p.x + p.width && y >= p.y && y < p.y + p.height;
       if (hit || M.properties[w.mat[y * w.width + 800]].phase === 'SOLID' || y > 810) {
-        if (hit) p.hurt(16, '感应碎片');
+        if (hit) p.hurt(this.strikeDamage, '感应碎片');
         if (w.mat[(y - 1) * w.width + 800] === M.AIR) s.brush(800, y - 1, 0, M.IRON);
         this.shardY = 0;
         return;

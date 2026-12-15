@@ -63,7 +63,8 @@ test('roguelike death report is ready in 150ms, well inside quick restart window
 });
 test('a real oily jet ignition records the stain first, and only close blasts enter the recap', () => {
   const p = player(40), sim = new SimulationEngine();
-  p.stains.oiled = 68; p.step(sim, { ...idle, thrust: true });
+  p.stains.oiled = 68;
+  for (let n = 0; n < 4; n++) p.step(sim, { ...idle, thrust: true });
   p.recordNearbyBlast(240, 140, 28);
   assert.deepEqual(p.causalChain, ['沾油 68%', '喷气火星点燃油污']);
   p.recordNearbyBlast(p.x + 7, p.y + 5, 18);

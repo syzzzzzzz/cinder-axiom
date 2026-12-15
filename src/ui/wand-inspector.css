@@ -24,3 +24,38 @@
 }
 .wi-stock {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.2rem}
 .wi-stock button {text-align:left;white-space:normal}
+
+/* Keep the danger cue legible on narrow controls and independent of the selected colour. */
+#wandSlots button[data-hazard]:not([data-hazard=""])::before,
+#touch-controls button[data-hazard]:not([data-hazard=""])::before {
+  content: "!"; display: inline-block; border: 1px solid #ffce8c; border-radius: 4px;
+  background: #a92e21; color: #fff0cb; font: 900 12px/15px system-ui, sans-serif;
+  min-width: 15px; margin-right: 4px; text-align: center; pointer-events: none;
+}
+#touch-controls button[data-hazard]:not([data-hazard=""])::before {
+  position: absolute; top: -4px; right: -3px; margin: 0;
+}
+body #touch-controls[data-mining=true][data-mode=play] [data-touch-id=cast]::after {
+  content: "按住 0.2 秒"; display: block; margin-top: 2px; color: #ffd477;
+  font-size: 8px; pointer-events: none;
+}
+
+/* Keep recipe editors in the shrine, leaving only the two actions and room for found gear. */
+body[data-mode=ROGUELIKE] .lab > #wandConsole .wand-edit { display:none; }
+body[data-mode=ROGUELIKE] .lab > #wandConsole .wand-choose { width:100%; justify-content:center; }
+body[data-mode=ROGUELIKE] .lab > #wandConsole .wand-choose .label { display:none; }
+#wandSlots button {
+  position:relative; border:1px solid #596472; color:var(--wand-ink); background:#141c2c;
+  font-size:.83rem; font-weight:650; min-height:37px; padding:.35rem .62rem; border-radius:5px;
+}
+#wandSlots button[aria-pressed=true] {
+  border-color:var(--wand-ink); background:#252d3b; box-shadow:inset 0 -2px var(--wand-ink);
+}
+#wandSlots button:disabled { border-style:dashed; color:#a3b2c5; background:#131927; opacity:.8; }
+#wandSlots .wand-mark {
+  display:inline-block; width:13px; height:12px; vertical-align:-1px; margin-right:5px;
+  background:currentColor; clip-path:polygon(0 85%,48% 37%,38% 23%,100% 0,78% 62%,64% 52%,15% 100%);
+}
+#wandSlots [data-hazard=dig] .wand-mark {
+  clip-path:polygon(0 90%,32% 58%,21% 47%,66% 2%,100% 0,98% 34%,53% 79%,42% 68%,10% 100%);
+}

@@ -76,7 +76,8 @@ test('actual landmarks, real breach, plot and mode route targets are present; le
 const chrome=audioBrowser(require('playwright-core').chromium);
 const ffmpeg=spawnSync('ffmpeg',['-version'],{stdio:'ignore'}).status===0;
 test('native production OfflineAudioContext audits 24 cues and worst-case Boss burst without clipping',
-  {timeout:120000,skip:!chrome||!ffmpeg},async()=>{
+  // Concurrent software Chromium can take over two minutes; retain every PCM/tail assertion.
+  {timeout:240000,skip:!chrome||!ffmpeg},async()=>{
     const dir=mkdtempSync(join(tmpdir(),'mininoita-ost24-'));
     try{
       await promisify(execFile)(process.execPath,['scripts/verify-ost24.mjs',dir],

@@ -27,6 +27,7 @@ export let material = 2;
 export function select(index: number) {
   if (index < 0 || index >= materialButtons.length) return;
   material = Number(materialButtons[index].dataset.m);
+  canvas.dispatchEvent(new Event('brush-material-selected', { bubbles: true }));
   for (let i = 0; i < materialButtons.length; i++)
     materialButtons[i].setAttribute('aria-pressed', String(i === index));
 }

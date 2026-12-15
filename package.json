@@ -1,6 +1,6 @@
 {
-  "name": "mininoita",
-  "version": "2.3.1",
+  "name": "cinder-axiom",
+  "version": "2.3.2-rc.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,8 +11,10 @@
     "build:wasm": "node scripts/phase13-build.mjs --wasm-only",
     "build:fields": "node scripts/phase14-fields-build.mjs --fields-only",
     "build": "tsc --noEmit && node scripts/phase14-fields-build.mjs",
+    "build:release": "tsc --noEmit && node scripts/phase14-fields-build.mjs --strict",
     "preview": "vite preview",
     "test": "tsc -p tsconfig.test.json && node tests/setup.cjs && node --test",
+    "verify:first-hour": "node scripts/verify-first-hour.mjs",
     "verify:puzzles": "tsc -p tsconfig.test.json && node tests/setup.cjs && node scripts/verify-puzzles.cjs",
     "check:hygiene": "node scripts/lint-hygiene.cjs",
     "verify": "node scripts/verify.mjs",

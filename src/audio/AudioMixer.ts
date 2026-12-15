@@ -2,11 +2,15 @@ import { SpaceDSP, type SpaceId } from './SpaceDSP';
 export const dbGain = (db: number) => 10 ** (db / 20);
 export const KICK_DB = -5, IMPACT_DB = -7;
 const key = 'mininoita.audio.v1';
+export const TRACKS = ['bgm', 'sfx', 'ui'] as const;
+export type AudioTrack = typeof TRACKS[number];
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 export class AudioMixer {
   ctx: BaseAudioContext | null = null;
   musicBus: GainNode | null = null;
   sfxBus: GainNode | null = null;
+  uiBus: GainNode | null = null;
+  private readonly silenced = { bgm: false, sfx: false, ui: false };
   sfxWetBus: GainNode | null = null;
   private sfxWetFilter: BiquadFilterNode | null = null;
   musicFilter: BiquadFilterNode | null = null;
@@ -32,12 +36,12 @@ export class AudioMixer {
   private kickEnd = -Infinity;
   private impactEnd = -Infinity;
   private impactStrength = 0;
-  private pulseAt = 0;
   private tension = false;
   private underwater = false;
   private nodes = 0;
   bgmVolume = 0.45;
   sfxVolume = 0.75;
+  uiVolume = 0.55;
   masterVolume = 1;
   muted = false;
   private hz = 18000;
@@ -47,9 +51,10 @@ export class AudioMixer {
     try {
       const s = JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null');
       if (!s) return;
-      for (const k of ['bgmVolume', 'sfxVolume', 'masterVolume'] as const)
+      for (const k of ['bgmVolume', 'sfxVolume', 'uiVolume', 'masterVolume'] as const)
         if (Number.isFinite(s[k])) this[k] = clamp(s[k]);
       this.muted = s.muted === true;
+      for (const bus of TRACKS) this.silenced[bus] = s.silenced?.[bus] === true;
     } catch {
       /* Storage can be blocked in private sessions. */
     }
@@ -70,11 +75,11 @@ export class AudioMixer {
     for (const fn of this.listeners) fn();
   }
   private persist() {
-    const { bgmVolume, sfxVolume, masterVolume, muted } = this;
+    const { bgmVolume, sfxVolume, uiVolume, masterVolume, muted, silenced } = this;
     try {
       globalThis.localStorage?.setItem(
         key,
-        JSON.stringify({ bgmVolume, sfxVolume, masterVolume, muted }),
+        JSON.stringify({ bgmVolume, sfxVolume, uiVolume, masterVolume, muted, silenced }),
       );
     } catch {}
     this.notify();
@@ -85,9 +90,10 @@ export class AudioMixer {
       throw new RangeError('Audit requires an eight-channel offline context');
     if (this.ctx === c) return;
     if (this.ctx) throw new Error('Mixer already attached');
-    this.nodes = 6;
+    this.nodes = 7;
     const music = c.createGain(),
       sfx = c.createGain(),
+      ui = c.createGain(),
       filter = c.createBiquadFilter(),
       duck = c.createGain(),
       master = c.createGain(),
@@ -95,9 +101,13 @@ export class AudioMixer {
     filter.type = 'lowpass';
     filter.Q.value = 0.707;
     filter.frequency.value = Math.min(this.hz, c.sampleRate * 0.49);
-    music.gain.value = this.bgmVolume;
-    sfx.gain.value = this.sfxVolume;
+    music.gain.value = this.trackLevel('bgm');
+    sfx.gain.value = this.trackLevel('sfx');
     master.gain.value = this.muted ? 0 : this.masterVolume;
+    // UI confirmations must not inherit underwater filtering, positional attenuation or room tails.
+    this.uiBus = ui;
+    ui.gain.value = this.trackLevel('ui');
+    ui.connect(master);
     duck.gain.value = 1;
     lim.threshold.value = -3;
     lim.knee.value = 6;
@@ -171,32 +181,42 @@ export class AudioMixer {
   private smooth(p: AudioParam | undefined, v: number) {
     if (p && this.ctx) p.setTargetAtTime(v, this.ctx.currentTime, 0.012);
   }
-  private volume(k: 'bgmVolume' | 'sfxVolume' | 'masterVolume', v: number) {
-    if (!Number.isFinite(v) || this[k] === clamp(v)) return;
-    this[k] = clamp(v);
-    this.smooth(
-      k === 'bgmVolume'
-        ? this.musicBus?.gain
-        : k === 'sfxVolume'
-          ? this.sfxBus?.gain
-          : this.masterBus?.gain,
-      k === 'masterVolume' && this.muted ? 0 : this[k],
-    );
-    if (k === 'sfxVolume') this.smooth(this.sfxWetBus?.gain, this.sfxVolume);
-    if (k === 'bgmVolume') {
-      this.smooth(this.cleanVolume?.gain, this.bgmVolume);
-      this.smooth(this.wetVolume?.gain, this.bgmVolume);
-    }
+  trackMuted(bus: AudioTrack) {
+    return this.silenced[bus];
+  }
+  trackLevel(bus: AudioTrack) {
+    return this.silenced[bus] ? 0 : this[`${bus}Volume`];
+  }
+  private updateTrack(bus: AudioTrack) {
+    const level = this.trackLevel(bus);
+    if (bus === 'bgm') {
+      this.smooth(this.musicBus?.gain, level);
+      this.smooth(this.cleanVolume?.gain, level);
+      this.smooth(this.wetVolume?.gain, level);
+    } else if (bus === 'sfx') {
+      this.smooth(this.sfxBus?.gain, level);
+      this.smooth(this.sfxWetBus?.gain, level);
+    } else this.smooth(this.uiBus?.gain, level);
     this.persist();
   }
-  setBgmVolume(v: number) {
-    this.volume('bgmVolume', v);
+  setTrackMuted(bus: AudioTrack, muted: boolean) {
+    if (this.silenced[bus] === muted) return;
+    this.silenced[bus] = muted;
+    this.updateTrack(bus);
   }
-  setSfxVolume(v: number) {
-    this.volume('sfxVolume', v);
+  setTrackVolume(bus: AudioTrack, v: number) {
+    if (!Number.isFinite(v) || this[`${bus}Volume`] === clamp(v)) return;
+    this[`${bus}Volume`] = clamp(v);
+    this.updateTrack(bus);
   }
+  setBgmVolume(v: number) { this.setTrackVolume('bgm', v); }
+  setSfxVolume(v: number) { this.setTrackVolume('sfx', v); }
+  setUiVolume(v: number) { this.setTrackVolume('ui', v); }
   setMasterVolume(v: number) {
-    this.volume('masterVolume', v);
+    if (!Number.isFinite(v) || this.masterVolume === clamp(v)) return;
+    this.masterVolume = clamp(v);
+    this.smooth(this.masterBus?.gain, this.muted ? 0 : this.masterVolume);
+    this.persist();
   }
   setMuted(v: boolean) {
     if (this.muted === v) return;
@@ -252,13 +272,13 @@ export class AudioMixer {
     sfx.connect(this.ambientFilter);
     this.ambientFilter.connect(master);
     this.sfxWetBus = gain();
-    this.sfxWetBus.gain.value = this.sfxVolume;
+    this.sfxWetBus.gain.value = this.trackLevel('sfx');
     this.sfxWetFilter = lowpass();
     this.sfxWetBus.connect(this.sfxWetFilter);
     this.sfxWetFilter.connect(this.space.input);
     this.subBus = gain();
     this.cleanVolume = gain();
-    this.cleanVolume.gain.value = this.bgmVolume;
+    this.cleanVolume.gain.value = this.trackLevel('bgm');
     this.cleanDuck = gain();
     this.subFilter = lowpass();
     this.subBus.connect(this.cleanVolume);
@@ -268,7 +288,7 @@ export class AudioMixer {
     this.snareWetBus = gain();
     this.glassWetBus = gain();
     this.wetVolume = gain();
-    this.wetVolume.gain.value = this.bgmVolume;
+    this.wetVolume.gain.value = this.trackLevel('bgm');
     this.wetDuck = gain();
     this.wetFilter = lowpass();
     this.snareWetBus.connect(this.wetVolume);
@@ -356,25 +376,23 @@ export class AudioMixer {
     }
   }
   setTension(on: boolean) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.tension === on) return;
     const t = this.ctx.currentTime, p = this.heartbeat?.gain;
-    if (this.tension !== on) {
-      this.tension = on;
-      this.smooth(this.tensionFilter?.frequency, on ? 280 : 15);
-      if (!on && p) {
-        this.hold(p, t);
-        p.setTargetAtTime(0, t, .012);
-      }
-      this.pulseAt = t;
+    this.tension = on;
+    this.smooth(this.tensionFilter?.frequency, on ? 280 : 15);
+    if (!p) return;
+    // Warning on entry only. Staying hurt keeps the filter and visual warning, not a metronome.
+    this.hold(p, t);
+    if (!on) {
+      p.setTargetAtTime(0, t, .012);
+      return;
     }
-    if (!on || !p || t < this.pulseAt) return;
     for (let i = 0; i < 2; i++) {
       const beat = t + i * .16;
       p.setValueAtTime(.0001, beat);
       p.linearRampToValueAtTime(i ? .16 : .23, beat + .012);
       p.exponentialRampToValueAtTime(.0001, beat + .12);
     }
-    this.pulseAt = t + .86;
   }
   triggerExplosionDuck(strength = 1) {
     this.triggerImpactDuck(strength);

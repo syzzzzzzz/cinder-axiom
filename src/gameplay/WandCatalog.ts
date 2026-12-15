@@ -65,6 +65,12 @@ export interface SpellTarget {
   hurt(amount: number, source: string, projectile?: string): void;
 }
 export interface WandSlot {
+  rig?: import("./ModularWeapons").Rig;
+  charge?: number;
+  heat?: number;
+  overheated?: boolean;
+  aliquot?: number;
+  aliquotMaterial?: number;
   program?: readonly import('./WandProgram').ProgramCard[];
   rarity?: 'common' | 'uncommon' | 'rare';
   affix?: import('./WandAffixes').WandAffix;
@@ -133,11 +139,11 @@ export const spells: Record<
   ETHER_BOMB: elemental('ETHER_BOMB', 0.063, 180, 225, 142),
   MUD_GLOB: elemental('MUD_GLOB', 0.059, 150, 115, 72),
   PRISM_BEAM: elemental('PRISM_BEAM', 0, 192, 160, 255),
-  SPARK_BOLT: [4, 8, 5, 0, 180, 172, 220, 255],
+  SPARK_BOLT: [4, 8, 5, 0, 180, 255, 152, 51],
   FIREBALL: [22, 28, 2.9, 0.034, 165, 255, 103, 35],
   WATER_FLASK: [7, 2, 2.9, 0.055, 135, 82, 181, 246],
   OIL_FLASK: [9, 3, 2.9, 0.055, 135, 249, 178, 58],
   ACID_FLASK: [12, 4, 2.9, 0.055, 135, 114, 255, 86],
-  MINING_LASER: [8, 9, 1, 0, 56, 255, 163, 65],
+  MINING_LASER: [8, 9, 1, 0, 56, 61, 231, 255],
   CHAIN_LIGHTNING: [18, 12, 1, 0, 89, 110, 199, 255],
 };

@@ -44,12 +44,11 @@ export class CrucibleHUD {
     const msg=(el:HTMLElement,txt:string)=>{if(el.textContent!==txt) el.textContent=txt;};
     this.shell.update(b.shellHp,b.shellMax);this.core.update(b.hp,b.maxHp);
     msg(this.phase,(b.name ?? '炼金聚合炉心')+' · '+b.phaseText);
-    const state=b.dead?'炉心熄灭 · 中央双门已开启':b.falling?'警告：炉心坠落，撤离正下方！':
+    const state=b.dead?'炉心熄灭 · 出口已开启':b.falling?'警告：炉心坠落，撤离正下方！':
       b.overloadTicks>0?'重摔过载 · 易伤 ×1.8':b.stunTicks>0?'护壳碎裂 · 炉心硬直':
       b.telegraphTicks>0?'蓄力预警 · 立即进入掩体！':'承重锚链 '+b.anchors.filter(a=>!a.broken).length+' / 3';
     msg(this.status,state);
-    const direction=portal==='victory'?'左门 · [E / ↓] 携炼金核心凯旋':
-      portal==='abyss'?'右门 · [E / ↓] 下潜至深度 5':'左门：携核心通关　｜　右门：保留装备进入无限深渊';
+    const direction=portal?'[E / ↓] 开启结算 / 深渊抉择':'从核心门进入后，再选择归档或继续探索';
     msg(this.hint,b.name && b.dead ? '出口已解封 · [E / ↓] 前往圣山' : b.dead ? direction : b.hint ?? tips[b.phase]??'');
     this.root.dataset.warning=String(!b.dead && (b.falling || b.telegraphTicks>0));
   }

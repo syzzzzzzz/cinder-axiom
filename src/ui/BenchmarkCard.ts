@@ -80,7 +80,7 @@ export function makeStressCard(r: StressReport) {
 
 export function reportText(p: HardwareProfile) {
   const tier = p.manualTier ?? p.tier;
-  return '[MiniNoita 硬件标定] 总分 ' + p.totalScore + ' (' + p.grade + ') | 光热 ' + p.gpuScore
+  return '[熔序 / Cinder Axiom 硬件标定] 总分 ' + p.totalScore + ' (' + p.grade + ') | 光热 ' + p.gpuScore
     + ' / 物理 ' + p.cpuScore + ' / 稳态 ' + p.stabilityScore + ' | 档位: ' + tier + ' | ' + diagnosis[p.bottleneck]
     + (p.timingSource === 'raf-proxy' ? ' | rAF 代理估分，非 GPU 实测' : ' | GPU 查询 (480x270 ULTRA)');
 }
@@ -89,7 +89,8 @@ export function stressReportText(r: StressReport) {
   const stages = r.stages
     .map(s => `S${s.level}:${s.avgFps}FPS/${ms(s.gpuSteadyMs)}/${s.throughputMpx}Mpx/s`)
     .join(' | ');
-  return `[MiniNoita 20s 压力测试] 峰值 ${r.peakThroughputMpx} Mpx/s | 均 ${r.avgFps} FPS / 低 ${r.minFps} FPS | ${stages}`;
+  return `[熔序 / Cinder Axiom 20s 压力测试] 峰值 ${r.peakThroughputMpx} Mpx/s` +
+    ` | 均 ${r.avgFps} FPS / 低 ${r.minFps} FPS | ${stages}`;
 }
 
 export async function copyReport(text: string, host: HTMLElement) {

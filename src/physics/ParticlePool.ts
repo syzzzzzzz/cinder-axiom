@@ -1,3 +1,6 @@
+import { FOUNDATION } from '../core/TerrainHardness';
+import type { RigidBodySystem } from './RigidBody2D';
+import { DETACHED } from '../core/Acid';
 import { lightFuel } from '../core/Combustion';
 import type { AtmosphereField } from './AtmosphereField';
 import * as M from '../core/materials';
@@ -78,7 +81,7 @@ export class ParticlePool {
   lift(i: number, vx: number, vy: number) {
     const w = this.world,
       m = w.mat[i];
-    if (m === M.AIR) return false;
+    if (m === M.AIR || (w.flags[i] & FOUNDATION)) return false;
     const x = i % this.world.width,
       y = (i / this.world.width) | 0,
       p = this.slot(x + 0.5, y + 0.5, vx, vy, 100, DEBRIS);
@@ -128,7 +131,7 @@ export class ParticlePool {
     const m = this.world.mat[i];
     return m !== M.AIR && M.phase[m] !== M.GAS;
   }
-  private settle(p: number) {
+  private settle(p: number, rigid?: RigidBodySystem) {
     const w = this.world,
       x = this.x[p] | 0,
       y = this.y[p] | 0;
@@ -138,13 +141,15 @@ export class ParticlePool {
           if (radius && Math.abs(xx - x) !== radius && Math.abs(yy - y) !== radius) continue;
           const i = this.index(xx, yy);
           if (i < 0 || w.mat[i] !== M.AIR) continue;
-          if (w.isBedrock(xx, yy)) continue;
+          if (w.isBedrock(xx, yy) || rigid?.coversGrain(xx, yy)) continue;
           w.set(xx, yy, this.mat[p], true);
           w.moisture[i] = this.moisture[p]; w.acidStrength[i] = this.acid[p]; w.flowDir[i] = this.flowDir[p];
           w.tempFraction[i] = this.fraction[p]; w.phaseHeat[i] = this.phaseHeat[p];
           w.colorRGBA[i] = this.colorRGBA[p];
           w.temp[i] = this.temp[p];
-          w.flags[i] = this.flags[p] | M.MOVED;
+          // A spent ballistic fragment is still a loose grain, not welded scenery.
+          const loose = M.properties[this.mat[p]].loadBearing ? DETACHED : 0;
+          w.flags[i] = this.flags[p] | M.MOVED | loose;
           w.life[i] = this.materialLife[p];
           w.burn[i] = this.burn[p];
           w.lightMetaRGBA[i] = this.light[p];
@@ -156,7 +161,7 @@ export class ParticlePool {
     }
     return false;
   }
-  step() {
+  step(rigid?: RigidBodySystem) {
     let a = 0;
     while (a < this.count) {
       const p = this.active[a],
@@ -247,7 +252,7 @@ export class ParticlePool {
         if (liquid) this.life[p] = Math.min(this.life[p], 3);
       }
       if (!ember && (liquid || this.life[p] === 0 || (hit && Math.abs(vx) + Math.abs(vy) < 0.85))) {
-        if (this.settle(p)) {
+        if (this.settle(p,rigid)) {
           this.freeAt(a, p);
           continue;
         }

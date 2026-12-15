@@ -1,8 +1,11 @@
+import { BELT_SIZE, wandLabel } from '../gameplay/WandBelt';
 import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
 import { castDelayTicks, spells, wandSpread, type WandSlot } from '../gameplay/WandCatalog';
-import type { GroundGear } from '../gameplay/GroundGear';
+import { AFFIX_NAMES } from '../gameplay/WandAffixes';
+import { partTint, type GroundGear } from '../gameplay/GroundGear';
+import { PARTS } from '../gameplay/ModularWeapons';
 import { node } from './WandInspector';
 
 const metrics = (w: WandSlot) => [
@@ -14,8 +17,45 @@ export class GearComparison {
   readonly box=node('section','','wi-compare');
   private key='';
   constructor(mount:HTMLElement) { this.box.id='gearComparison'; this.box.hidden=true; mount.append(this.box); }
-  update(q:GroundGear|undefined,w:WandSlot,gold:number) {
+  private beam(item: WandSlot, w: WandSlot, slots: number) {
+    this.box.dataset.beacon = item.rarity ?? 'common';
+    const grade = item.rarity === 'rare' ? '#ffdb82' : item.rarity === 'uncommon' ? '#94d6ff' : '#f1f6ff';
+    this.box.style.setProperty('--grade', grade);
+    const row = node('p');
+    const stat = (label: string, gain: number) =>
+      node('span', label + (gain > 0 ? '▲' : gain < 0 ? '▼' : '＝'), gain > 0 ? 'wi-gain' : gain < 0 ? 'wi-loss' : '');
+    row.append(stat('回蓝', item.manaRegen - w.manaRegen),
+      stat('射速', castDelayTicks(w) - castDelayTicks(item)), stat('法力', item.manaMax - w.manaMax));
+    const action = slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : w.rig ? '换上遗物 · 保留当前框架' : '替换手中法杖';
+    const name = item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    this.box.replaceChildren(node('strong', name), row, node('div', '[E] ' + action, 'wi-tip'));
+  }
+  update(q: GroundGear | undefined, w: WandSlot, gold: number, slots: number) {
     this.box.hidden=!q;
+    if (q) {
+      this.box.dataset.x = String(q.x);
+      this.box.dataset.y = String(q.y - 10);
+    }
+    if (q?.part) {
+      const part = PARTS[q.part], key = 'part:' + q.part;
+      if (key !== this.key) {
+        this.box.dataset.beacon = 'part';
+        this.box.style.setProperty('--grade', partTint[part.slot]);
+        const rule = part.slot === 'PAYLOAD' ? '野外可快换 · 交互拾取' : '工坊可装配 · 交互拾取';
+        this.box.replaceChildren(node('strong', part.name), node('p', part.hint), node('small', rule));
+        this.key = key;
+      }
+      return;
+    }
+    if (q?.beacon && q.wand) {
+      const key = ['beam', q.wand.name, w.name, slots, w.manaMax, w.manaRegen, castDelayTicks(w)].join();
+      if (key !== this.key) this.beam(q.wand, w, slots);
+      this.key = key;
+      return;
+    }
+    if (this.box.dataset.beacon) {
+      delete this.box.dataset.beacon;
+    }
     if (!q) {this.key='';return;}
     const t=q.wand ?? {...w,projectile:q.spell??w.projectile};
     const inscription=q.wand ? artifactInscription(q.wand) : artifactInscription({projectile:q.spell});
@@ -39,9 +79,13 @@ export class GearComparison {
       if(q.spell) right.append(node('p',SPELL_METADATA[q.spell].summary));
     }
     cols.append(left,right);
-    const action=q.kind==='wand'?'替换当前法杖':'收入背包';
+    const action = q.kind !== 'wand' ? '收入背包' : slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) :
+      w.rig ? '换上遗物 · 保留当前框架' : '替换当前法杖';
     const hint=q.price>gold?'金币不足 · 需要 '+q.price+' 金':'[E] '+action+(q.price?' · '+q.price+' 金':'');
-    this.box.replaceChildren(cols,node('strong',hint,q.price>gold?'wi-loss':'wi-tip'));
+    const brief = node('div', '', 'wi-brief');
+    const desc = q.bottle ? '铁砧灌注 · 5 次施法' : SPELL_METADATA[t.projectile].summary;
+    brief.append(node('strong', name), node('p', desc));
+    this.box.replaceChildren(brief,cols,node('strong',hint,q.price>gold?'wi-loss':'wi-tip'));
     if (inscription) this.box.append(node('p',inscription,'wi-inscription'));
   }
 }

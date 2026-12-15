@@ -1,5 +1,5 @@
 import { ComboPitch } from './SfxDynamics';
-import { priority, sfxBuffer, soundGap, type SfxKind } from './SfxMaterials';
+import { contactGate, priority, sfxBuffer, soundGap, type SfxKind } from './SfxMaterials';
 import { AcousticPath, SpatialVoice } from './AcousticPath';
 import type { GridWorld } from '../core/GridWorld';
 
@@ -10,12 +10,18 @@ export class SfxEmitter {
   readonly path=new AcousticPath();
   private readonly buffers=new Map<string,AudioBuffer>();
   private readonly voices=new Set<Voice>();
+  private earshot = Infinity;
+  private readonly contact = new Map<SfxKind, number>();
   private readonly last=new Map<SfxKind,number>();
   private readonly timers=new Set<ReturnType<typeof setTimeout>>();
   get nodeCount(){return 5*this.voices.size;}
   setWorld(world:GridWorld|null){this.path.world=world;}
-  listener(x:number,y:number,width:number){
+  listener(x:number,y:number,width:number,play=false){
     if(Number.isFinite(x+y+width)&&width>0){this.path.x=x;this.path.y=y;this.path.width=width;}
+    this.earshot = play ? Math.min(196, width * .47) : Infinity;
+  }
+  audible(x?:number,y?:number){
+    return x === undefined || y === undefined || (x-this.path.x)**2 + (y-this.path.y)**2 <= this.earshot**2;
   }
   proximity(x:number,y:number){
     const p=this.path,r2=((x-p.x)**2+(y-p.y)**2)/(p.width*p.width);
@@ -37,11 +43,30 @@ export class SfxEmitter {
     for(const id of preloads)this.cached(c,id,600,false,1);
     for(let i=0;i<4;i++)this.cached(c,'collapse',600,false,i/4);
   }
-  stopLoop(id:SfxKind){for(const v of this.voices)if(v.id===id&&v.src.loop)v.stop();}
+  looping(id:SfxKind){
+    for (const voice of this.voices) if (voice.id === id && voice.src.loop) return true;
+    return false;
+  }
+  stopLoop(id:SfxKind){
+    for (const v of this.voices) if (v.id === id && v.src.loop) {
+      const time = v.src.context.currentTime;
+      v.src.loop = false;
+      v.space.dry.gain.setTargetAtTime(0, time, .012);
+      v.space.wet.gain.setTargetAtTime(0, time, .012);
+      v.src.stop(time + .08);
+    }
+  }
   valveStop(){this.stopLoop('valve');}
   play(c:BaseAudioContext,bus:AudioNode,id:SfxKind,x?:number,y?:number,hz=600,chime=false,
     loop=false,level=1,wetBus?:AudioNode|null,shape=1){
-    const t=c.currentTime,rank=priority(id),m=this.path.sample(x,y);
+    const t = c.currentTime, gate = contactGate(id);
+    if (gate?.onset) {
+      const previous = this.contact.get(id) ?? -Infinity;
+      this.contact.set(id, t);
+      if (t - previous < gate.gap) return false;
+    }
+    const rank=priority(id),m=this.path.sample(x,y);
+    if (gate) m.hz = Math.min(gate.hz, m.hz);
     let count=0,victim:Voice|undefined;
     for(const voice of this.voices){
       if(voice.id===id){
@@ -50,7 +75,7 @@ export class SfxEmitter {
       }
       if(voice.rank<rank && (!victim||voice.rank<victim.rank))victim=voice;
     }
-    if(count>=5||(!chime&&t-(this.last.get(id)??-Infinity)<soundGap(id)))return false;
+    if(count>=(gate?.limit ?? 5)||(!chime&&t-(this.last.get(id)??-Infinity)<soundGap(id)))return false;
     if(this.voices.size>=16){
       if(!victim)return false;
       victim.stop();
@@ -62,7 +87,8 @@ export class SfxEmitter {
     const blastRate=id==='blast'?Math.max(.64,Math.min(1.20,(140-(shape-10)*2.4)/124)):1;
     src.playbackRate.value=blastRate*(pure?1:.95+.10*Math.random());
     const space=new SpatialVoice(c,src,bus,wetBus);
-    space.apply(m,t,level,pure?1:.90+.20*Math.random());
+    if (loop) space.dry.gain.value = space.wet.gain.value = 0;
+    space.apply(m,t,level,pure?1:.90+.20*Math.random(),loop);
     const voice:Voice={src,space,id,rank,stop:()=>{
       if(!this.voices.delete(voice))return;
       src.onended=null;try{src.stop();}catch{/* Already ended. */}
@@ -79,6 +105,7 @@ export class SfxEmitter {
   }
   reset(){
     for(const v of this.voices)v.stop();
-    for(const h of this.timers)clearTimeout(h);this.timers.clear();this.last.clear();this.combo.reset();
+    for(const h of this.timers)clearTimeout(h);
+    this.timers.clear();this.last.clear();this.contact.clear();this.combo.reset();
   }
 }

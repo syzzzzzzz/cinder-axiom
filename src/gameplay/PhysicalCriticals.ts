@@ -29,7 +29,7 @@ export function physicalCritical(s: Surface, hit: PhysicalHit, conductive = s.co
 export function magneticHit(sim: SimulationEngine, x: number, y: number) {
   const field = electromagneticFor(sim.world);
   if (!field) return false;
-  const { rate } = field.magnetic.flux({ x0: x - 2, x1: x + 2, y0: y - 2, y1: y + 2 });
+  const { rate } = field.flux({ x0: x - 2, x1: x + 2, y0: y - 2, y1: y + 2 });
   return Math.abs(rate) > 0.28;
 }
 export function spreadCritical(sim: SimulationEngine, kind: Critical, x: number, y: number) {

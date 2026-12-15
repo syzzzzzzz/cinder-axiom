@@ -70,6 +70,8 @@ export class WindEntrainment {
       if(nx<0||ny<0||nx>=W||ny>=w.height) break;
       if(nx===px && ny===py) continue;
       if(!gasSpace[w.mat[ny*W+nx]]) break;
+      if(mobilePhase[m]!==LIQUID && (sim.grainBlocked(x,y,nx,ny) || (nx!==px && ny!==py &&
+        (sim.grainBlocked(x,y,nx,py) || sim.grainBlocked(x,y,px,ny)))))break;
       if(nx!==px && ny!==py && (!gasSpace[w.mat[py*W+nx]] || !gasSpace[w.mat[ny*W+px]])) break;
       if(w.mat[ny*W+nx]!==AIR && (w.flags[ny*W+nx]&MOVED)) break;
       px=nx;py=ny;

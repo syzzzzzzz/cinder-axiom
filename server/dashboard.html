@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>MiniNoita · 匿名试玩观测台</title>
+<title>熔序 / Cinder Axiom · 匿名试玩观测台</title>
 <style>
 :root{color-scheme:dark;font:16px/1.6 system-ui;background:#101622;color:#dae9f4}
 body{max-width:65rem;margin:auto;padding:2rem}h1,h2{color:#ffd297}small{color:#aabac7}
@@ -7,7 +7,7 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1
 article{background:#1d2939;border-radius:8px;padding:1rem}h2{font-size:1rem;margin-top:0}
 li{font-variant-numeric:tabular-nums}button{padding:.5rem 1rem}
 </style>
-<h1>MiniNoita · 试玩观测台</h1>
+<h1>熔序 / Cinder Axiom · 试玩观测台</h1>
 <p>仅展示本机接收的匿名事件。空样本显示「暂无」；客户端上报不是独立硬件认证。</p>
 <button id="refresh">刷新</button> <small id="status" role="status"></small><main></main>
 <script>
@@ -35,7 +35,7 @@ async function load(){
       Object.entries(p).sort((a,b)=>b[1]-a[1]).map(v=>v.join(' × ')).join('、')));
     card('死亡热点 · 生态:深度',Object.entries(s.deathsByBiomeAndDepth).sort((a,b)=>b[1]-a[1]).map(x=>x.join(' → ')));
     card('击杀归因',['总击杀：'+k.total,'环境：'+pct(k.environmentRate),'破顶：'+pct(k.breachRate),
-      '回燃：'+pct(k.backdraftRate),'破顶和回燃为环境杀的子集，不叠加。']);
+      '回燃：'+pct(k.backdraftRate),'物理连锁：'+pct(k.physicalChainRate),'子类互斥，均已计入环境杀。']);
     card('跑分 · 每类中位数',Object.entries(s.clientReportedGpu).map(([key,g])=>
       key+'：'+g.reports+' 份；GPU '+num(g.medianGpuMs)+' ms ('+g.validGpuSamples+' 份)，CPU '+
       num(g.medianCpuSubmitMs)+' ms'));

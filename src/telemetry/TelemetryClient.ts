@@ -2,7 +2,7 @@
 type Scalar = string | boolean | number | null;
 type Fields = Record<string, Scalar>;
 type Event = Fields & { type: string; sessionId: string; runId: string; at: number };
-export type KillKind = 'direct' | 'environment' | 'breach' | 'backdraft';
+export type KillKind = 'direct' | 'environment' | 'breach' | 'backdraft' | 'physicalChain';
 export interface BenchmarkSample {
   renderer: string;
   hardwareAccelerated: boolean | null;
@@ -25,7 +25,7 @@ const journal = 'mininoita.telemetry.events.v1';
 const biomes = new Set(['MINES', 'FLOODED', 'CORROSIVE', 'FOUNDRY', 'FROZEN_VAULT', 'CRYSTAL_HALL']);
 const picks = new Set(('ACID_FLASK MINING_LASER CHAIN_LIGHTNING WET_CRIT fireWard insulated jetTank lifesteal ' +
   'reservoir quick focus relic OVERHEAT RECOIL BLOOD FOCUS SPARK_BOLT FIREBALL OIL_FLASK WATER_FLASK').split(' '));
-const counters = () => ({ kills: 0, environmentKills: 0, breachKills: 0, backdraftKills: 0 });
+const counters = () => ({ kills: 0, environmentKills: 0, breachKills: 0, backdraftKills: 0, physicalChainKills: 0 });
 const cleanMs = (n: number | null) => typeof n === 'number' && Number.isFinite(n) && n >= 0
   ? Math.round(n * 100) / 100 : null;
 function family(s: string) {
@@ -161,6 +161,7 @@ export class TelemetryClient {
     if (kind !== 'direct') this.stats.environmentKills += count;
     if (kind === 'breach') this.stats.breachKills += count;
     if (kind === 'backdraft') this.stats.backdraftKills += count;
+    if (kind === 'physicalChain') this.stats.physicalChainKills += count;
   }
   pick(id: string, source: 'shrine' | 'cache' = 'shrine') {
     if (!this.run || !picks.has(id)) return;

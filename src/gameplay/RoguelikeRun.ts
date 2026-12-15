@@ -1,8 +1,13 @@
+import { forgeVitality, type ShrineVitality } from './DungeonResourceRewards';
+import { BASE_RIG, PARTS } from './ModularWeapons';
+import { isPart, newToolbox, addPart, type PartsInventory } from './PartsInventory';
+import { choosePart, readPartsArchive } from './PartsCodex';
+import { newAscension } from './Ascension';
+import { grantOpeningRecipe, type OpeningRecipe } from './OpeningRecipe';
 import { AlchemyAnvil } from './AlchemyAnvil';
 import { ELEMENT_IDS } from './ElementSpellStats';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile, type Wands } from './Wands';
-
 import { MUTATOR_IDS } from './Mutators';
 import { BIOME_IDS as biomeIds } from './Biomes';
 type Biome = (typeof biomeIds)[number];
@@ -18,8 +23,8 @@ interface FloorPlan {
   biomeId: Biome;
   mutatorIds: Mutation[];
 }
-type RunState = 'playing' | 'rest' | 'choice' | 'victory' | 'dead';
-type Kind = 'spell' | 'wand' | 'perk';
+type RunState = 'playing' | 'ascend' | 'rest' | 'choice' | 'victory' | 'dead';
+type Kind = 'spell' | 'wand' | 'perk' | 'part';
 export interface RewardCard {
   id: string;
   title: string;
@@ -92,6 +97,9 @@ export class RoguelikeRun {
   }
   seed = '';
   floor = 1;
+  ascension = newAscension();
+  parts?: PartsInventory;
+  workshopVisited = false;
   state: RunState = 'playing';
   gold = 0;
   kills = 0;
@@ -100,12 +108,15 @@ export class RoguelikeRun {
   choices: RewardCard[] = [];
   selected = -1;
   perks = perks();
+  openingRecipe?: OpeningRecipe;
   private chainLoadout = false;
   amplifiers: Amp[] = ['BALANCED'];
   chooseKit(wands: Wands, id: keyof typeof START_KITS) {
     if (this.state !== 'playing' || (id !== 'oil' && id !== 'storm')) return false;
     this.chainLoadout = true;
+    if (this.large) return grantOpeningRecipe(this, wands, id);
     wands.startRunKit(id);
+    wands.ascensions = this.ascension.owned;
     for (const w of wands.slots) {
       if (!this.projectiles.includes(w.projectile)) this.projectiles.push(w.projectile);
       if (!this.modifiers.includes(w.modifier)) this.modifiers.push(w.modifier);
@@ -173,6 +184,7 @@ export class RoguelikeRun {
     this.overrides.set(depth, p);
     this.large = true;
     this.floor = depth;
+    this.workshopVisited = false;
     this.state = 'playing';
     this.selected = -1;
     this.rerollCount = 0;
@@ -185,12 +197,16 @@ export class RoguelikeRun {
     this.debugAssisted = false;
     this.isSandboxed = false;
     this.seed = seed;
+    this.ascension = newAscension();
+    this.workshopVisited = false;
+    this.parts = opts.large ? newToolbox(BASE_RIG) : undefined;
     this.floor = 1;
     this.state = 'playing';
     this.gold = this.kills = this.envKills = this.activeTicks = 0;
     this.choices = [];
     this.selected = -1;
     this.perks = perks();
+    this.openingRecipe = undefined;
     this.chainLoadout = false;
     this.amplifiers = ['BALANCED'];
     this.modifiers = starterMods();
@@ -290,7 +306,7 @@ export class RoguelikeRun {
       [this.choices[i], this.choices[j]] = [this.choices[j], this.choices[i]];
     }
   }
-  reachExit(player: { hp: number }) {
+  reachExit(player: ShrineVitality, modular = false) {
     if (this.state !== 'playing' || player.hp <= 0) return false;
     if (this.floor === 4) {
       this.state = this.large ? 'choice' : 'victory';
@@ -299,10 +315,11 @@ export class RoguelikeRun {
     }
     this.state = 'rest';
     this.anvil.visit();
-    player.hp = Math.min(100, player.hp + 50);
+    forgeVitality(player, modular);
     this.selected = -1;
     this.rerollCount = 0;
-    this.deal();
+    if (modular) this.dealParts();
+    else this.deal();
     return true;
   }
   finishStandard() {
@@ -320,7 +337,23 @@ export class RoguelikeRun {
     this.selected = -1;
     return true;
   }
+  private dealParts() {
+    const box = this.parts ??= newToolbox(BASE_RIG);
+    const used = Object.keys(box.counts).filter(isPart);
+    const known = readPartsArchive().known;
+    const key = hash(this.seed + ':' + this.floor + ':shrine');
+    const a = choosePart(key, known, undefined, false, used);
+    const b = choosePart(key >>> 3, known, 'elite', false, [...used, a]);
+    const cards = ([a,b] as const).map(id => ({
+      id, title: PARTS[id].name, description: PARTS[id].hint, kind: 'part' as const,
+    }));
+    const ward = (Object.keys(perkCards) as (keyof ReturnType<typeof perks>)[]).find(id => !this.perks[id]);
+    this.choices = ward ? [...cards, { id: ward, title: perkCards[ward][0],
+      description: perkCards[ward][1], kind: 'perk' }] : [...cards,
+      { id: 'coins', title: '带上路费', description: '获得 35 枚金币', kind: 'part' }];
+  }
   reroll() {
+    if (this.choices.some(q => q.kind === 'part')) return false;
     if (this.state !== 'rest' || this.selected !== -1 || this.gold < this.rerollCost) return false;
     this.gold -= this.rerollCost;
     this.rerollCount++;
@@ -336,7 +369,10 @@ export class RoguelikeRun {
     )
       return false;
     const { kind, id } = this.choices[index];
-    if (kind === 'spell') {
+    if (kind === 'part') {
+      if (id === 'coins') this.gold += 35;
+      else if (!isPart(id) || !addPart(this.parts ??= newToolbox(BASE_RIG), id)) return false;
+    } else if (kind === 'spell') {
       if (Object.prototype.hasOwnProperty.call(AMPS, id)) this.amplifiers.push(id as Amp);
       else if (id === 'WET_CRIT' || id === 'OIL_PRIMER') this.modifiers.push(id);
       else this.projectiles.push(id as Projectile);
@@ -371,9 +407,9 @@ export class RoguelikeRun {
     this.selected = index;
     return true;
   }
-  equip(wands: Wands, index: number, modifier: string, projectile: string, amp?: string) {
+  equip(wands: Wands, index: number, modifier: string, projectile: string, amp?: string, inWorkshop = false) {
     return (
-      this.state === 'rest' &&
+      (this.state === 'rest' || this.state === 'playing' && inWorkshop) && !wands.slots[index]?.rig &&
       this.modifiers.includes(modifier as Modifier) &&
       this.projectiles.includes(projectile as Projectile) &&
       (amp === undefined || this.amplifiers.includes(amp as Amp)) &&
@@ -384,6 +420,7 @@ export class RoguelikeRun {
   descend() {
     if (this.state !== 'rest' || this.selected === -1) return false;
     this.floor++;
+    this.workshopVisited = false;
     if (!this.debugAssisted) record(this.floor);
     this.state = 'playing';
     this.choices = [];

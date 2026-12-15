@@ -1,8 +1,15 @@
 /** Static public instrument deck. Instrument state, geometry and transport samples live in LabProbes. */
 export const panelMarkup = `
-<header><strong>观测记录</strong><small>CH1–CH4 · 10 模拟秒</small></header>
+<header>
+  <strong>观测记录</strong><small>CH1–CH4 · 10 模拟秒</small>
+  <button type="button" id="probeQuick" aria-pressed="false">＋探针</button>
+  <button type="button" id="probeFold" aria-expanded="false">详情</button>
+  <button type="button" id="probeClose" aria-label="关闭示波器，保留探针">关闭</button>
+</header>
+<output id="probeReading"></output>
 <label class="probe-metric">示波器 <select id="probeChannel"></select></label>
-<canvas id="probeScopeChart" width="320" height="116" aria-label="点、线、框测量曲线"></canvas>
+<div class="probe-chart"><canvas id="probeScopeChart" width="320" height="116" aria-label="点、线、框测量曲线"></canvas>
+<div class="probe-scale"></div></div>
 <div id="probeRoster" aria-label="选择观测通道"></div>
 <output id="probeCaption">尚无观测记录。</output>
 <details id="probeDetails"><summary>全部测量字段</summary><dl id="probeValues"></dl></details>
@@ -27,7 +34,7 @@ export const controlsMarkup = `
 <span id="probeHelp" class="probe-help" aria-live="polite">点探针点击放置；通量线与量热框拖拽两端。</span>`;
 
 export function deliverProbeFile(text:string,format:'json'|'csv',host:HTMLElement) {
-  const file = 'MiniNoita-lab-probes.' + format;
+  const file = 'Cinder-Axiom-lab-probes.' + format;
   let url: string | undefined;
   try {
     if (typeof URL.createObjectURL !== 'function') throw Error('blob URLs unavailable');

@@ -1,0 +1,62 @@
+#dungeonRest {
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 62px;
+}
+#dungeonRest .buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 -8px 8px #171b32bd;
+  background: #171b32;
+  border-top: 1px solid #655586;
+  padding-top: 6px;
+  align-items: center;
+  justify-content: end;
+}
+#dungeonRest .buttons span {
+  margin-right: auto;
+  color: #b7ead6;
+  font-size: 13px;
+}
+#dungeonRest .buttons button, #shrineExtras summary, #shrineForge button {
+  min-height: 42px;
+}
+#shrineExtras summary {
+  padding: 10px 0;
+  color: #cfbfeb;
+  cursor: pointer;
+  font-size: 14px;
+}
+#rewardGrid small {
+  display: block;
+  color: #ffe1a0;
+  margin-bottom: 3px;
+}
+#shrineLoading {
+  border: 1px solid #aa8354;
+  color: #ffe2ad;
+  background: #161a2c;
+  padding: 1.3em 1.8em;
+  border-radius: 8px;
+}
+#shrineLoading::backdrop { background: #090c1bd9; }
+@media (pointer: coarse), (max-height: 540px) {
+  #dungeonRest {
+    position: fixed;
+    touch-action: pan-y;
+    padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right))
+      max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
+  }
+  body:has(#dungeonRest:not([hidden])) { overflow: hidden; }
+  #dungeonRest .dungeon-panel { padding: 9px 12px; }
+  #dungeonRest .dungeon-kicker { display: none; }
+  #dungeonRest h2 { font-size: 18px; margin: 0; }
+  #restNote { font-size: 12px; margin: 3px 0; }
+  #rewardGrid { margin: 6px 0 0; }
+  #rewardGrid button { font-size: 13px; }
+  #dungeonRest .buttons button { font-size: 13px; }
+}
+@media (max-width: 490px) {
+  #rewardGrid { grid-template-columns: 1fr; }
+  #dungeonRest .buttons span { width: 100%; }
+}

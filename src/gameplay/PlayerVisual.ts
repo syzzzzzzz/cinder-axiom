@@ -5,7 +5,7 @@ import { playerPuppet, type PlayerPuppet } from './PlayerPuppet';
 type Ctx=CanvasRenderingContext2D;
 const hitInk=()=>reducedMotion()?'#bf9eab':white;
 const dark='#1f162d',lining='#513f83',violet='#8d72d9',gold='#ffd47d',aqua='#95fff1',white='#ffffff';
-const hues=['',violet,gold,aqua,'#ffe7ae'];
+const hues=['',violet,gold,aqua,'#ffe7ae','#93eaff','#ffad61'];
 const spark=['#ffdc81','#ff8948'];
 
 function bar(c:Ctx,x:number,y:number,w:number,h:number,color:string){
@@ -47,15 +47,23 @@ function boot(c:Ctx,a:PlayerPuppet,p:Player,x:number,y:number,near:boolean){
   bar(c,toe+(p.facing<0?-1:0),foot,2,1,a.flash?hitInk():near?'#ffb765':'#9883d3');
 }
 
-function wandArm(c:Ctx,a:PlayerPuppet,x:number,y:number){
+function wandArm(c:Ctx,a:PlayerPuppet,x:number,y:number,preheat:boolean,frame:number){
   const u=Math.cos(a.angle),v=Math.sin(a.angle),r=4-a.recoil*2;
   const handX=x+u*r,handY=y+v*r;
   const tipX=handX+u*5,tipY=handY+v*5;
   thread(c,x,y,handX,handY,a.flash?hitInk():lining,2);
   thread(c,handX-u,handY-v,tipX,tipY,a.flash?hitInk():'#df9554');
   bar(c,handX,handY,1,1,a.flash?hitInk():gold);
-  bar(c,tipX,tipY,2,2,a.flash?hitInk():aqua);
+  bar(c,tipX,tipY,2,2,a.flash?hitInk():a.gemColor);
   bar(c,tipX+u,tipY+v,1,1,white);
+  // Draw only on the actor canvas: no SPARK material, heat, light-field feedback or blast impulse.
+  if(preheat){
+    const r=2+((frame>>1)%3);
+    bar(c,tipX+r,tipY-1,1,1,'#ffd477');
+    bar(c,tipX-r,tipY+1,1,1,'#ffd477');
+    bar(c,tipX-1,tipY-r,1,1,'#ff9755');
+    bar(c,tipX+1,tipY+r,1,1,'#ff9755');
+  }
 }
 
 function tuck(c:Ctx,p:Player,a:PlayerPuppet){
@@ -67,7 +75,7 @@ function tuck(c:Ctx,p:Player,a:PlayerPuppet){
   bar(c,x+3*Math.cos(t),y+3*Math.sin(t),2,1,a.flash?hitInk():aqua);
 }
 
-export function drawPlayer(c:Ctx,p:Player,frame:number){
+export function drawPlayer(c:Ctx,p:Player,frame:number,preheat=false){
   if(p.dead)return;
   const a=playerPuppet(p),alpha=c.globalAlpha;
   if(p.flashing&&!a.flash&&!p.rolling&&!reducedMotion())c.globalAlpha*=.52;
@@ -95,10 +103,10 @@ export function drawPlayer(c:Ctx,p:Player,frame:number){
     bar(c,x+(dir===1?0:-2),head+2,2,1,a.flash?hitInk():aqua);
     bar(c,x-3,head+4,6,1,a.flash?hitInk():gold);
     bar(c,x-dir*3,head+5,1,2,a.flash?hitInk():'#f59c4c');
-    wandArm(c,a,x,head+5);
+    wandArm(c,a,x,head+5,preheat,frame);
   }
   if(p.stains.burning>0)bar(c,p.x+((frame>>1)%5),p.y-1,1,2,spark[frame&1]);
   else if(p.stains.wet>20)bar(c,p.x+((frame>>3)%5),p.y+12,1,1,aqua);
-  if(p.jetting)bar(c,p.x+2+(frame&1),p.y+11,1,2,spark[frame&1]);
+  if(p.jetting)bar(c,p.x+2+(frame&1),p.y+11,1,2,p.hotJet?spark[frame&1]:aqua);
   c.globalAlpha=alpha;
 }

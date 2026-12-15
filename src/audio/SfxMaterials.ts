@@ -2,16 +2,37 @@
 export type SfxKind = 'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
   'valve'|'discovery'|'wand'|'footstep'|'hit'|'pixel'|'coin'|'heartbeat'|'hitstop'|'dash'|'wood'|'blast'|'chest'|
   'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|'acidBurst'|'inductionHit'|'hydrogenFlash'|
-  'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
+  'rigClick'|'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
 export const duration: Record<SfxKind,number> = {
   breach:.72,backdraft:.62,brittle:.52,chain:.49,kill:.24,cryo:.31,thermite:.46,ether:.28,prism:.49,
   valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
   heartbeat:.34,hitstop:.045,dash:.12,wood:.12,blast:.60,chest:.45,
   stress:.23,collapse:.58,splash:.37,spark:.092,pop:.081,wind:.9,acidBurst:.33,inductionHit:.29,hydrogenFlash:.38,
-  oilWarning:.24,floodWarning:.31,attackWarning:.28,stoneWarning:.42,hissWarning:.37,frostWarning:.36,
+  rigClick:.10,oilWarning:.24,floodWarning:.31,attackWarning:.28,stoneWarning:.42,hissWarning:.37,frostWarning:.36,
 };
-export const soundGap = (id:SfxKind) =>
-  id.endsWith('Warning')?.23:id==='stress'?.16:id==='collapse'?.19:id==='splash'?.14:id==='coin'?.04:.035;
+// Bursty contacts are onset cues, not a retriggering sequencer. Rearm after silence, not every N frames.
+interface Gate { gap: number; limit: number; hz: number; onset?: boolean }
+const contacts: Partial<Record<SfxKind, Gate>> = {
+  spark: { gap: .36, limit: 1, hz: 1450, onset: true },
+  pixel: { gap: .18, limit: 4, hz: 1050, onset: true },
+  pop: { gap: .52, limit: 1, hz: 820, onset: true },
+  wood: { gap: .45, limit: 1, hz: 1150, onset: true },
+  acidBurst: { gap: .55, limit: 1, hz: 1450, onset: true },
+  stress: { gap: .65, limit: 1, hz: 1600, onset: true },
+  collapse: { gap: .32, limit: 2, hz: 3400, onset: true },
+  splash: { gap: .42, limit: 1, hz: 1500, onset: true },
+  cryo: { gap: .44, limit: 1, hz: 2400, onset: true },
+  thermite: { gap: .38, limit: 2, hz: 1700, onset: true },
+  footstep: { gap: .18, limit: 4, hz: 730 },
+  prism: { gap: .24, limit: 2, hz: 2600 },
+  discovery: { gap: 10, limit: 1, hz: 1800 },
+  rigClick: { gap: .3, limit: 1, hz: 1300 },
+  wind: { gap: .24, limit: 1, hz: 970 },
+  valve: { gap: .24, limit: 1, hz: 1600 },
+};
+export const contactGate = (id: SfxKind) => contacts[id];
+export const soundGap = (id: SfxKind) => contacts[id]?.gap ?? (id.endsWith('Warning') ? .23 : id==='coin' ? .04 : .035);
+export const isUiCue = (id: SfxKind) => id === 'discovery' || id === 'rigClick';
 const heavy = ['breach','backdraft','brittle','chain','hitstop','heartbeat','collapse','hydrogenFlash'];
 const distinct = ['kill','discovery','prism','chest','splash'];
 export const priority = (s:SfxKind) => heavy.includes(s)||s.endsWith('Warning')?2:
@@ -77,13 +98,13 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
       case 'thermite':v=.27*hi*dec(t,.27)+.14*lp*dec(t,.26)+.08*dec(t,.18)*sin(t*726+2*sin(t*36));break;
       case 'ether':v=.15*hi*dec(t,.10)+.40*dec(t-.018,.073)*sweep(t-.018,178,37,.13);break;
       case 'prism':v=.18*(bell(t,freq)+bell(t-.018,freq*2)+bell(t-.043,freq*1.5));break;
-      case 'valve':v=(.34*lp+.15*hi)*Math.min(1,t/.033,(duration[id]-t)/.08);break;
+      case 'valve':v=.27*lp+.06*n;break;
       case 'discovery':v=.22*bell(t,freq)+.12*bell(t-.045,freq*1.5);break;
       case 'coin':v=.23*bell(t,freq)+.13*bell(t-.015,freq*1.5);break;
       case 'footstep':v=.33*lp*dec(t,.028)+.15*dec(t,.023)*sin(t*92);break;
       case 'hit':case 'wood':v=.30*n*dec(t,.028)+.35*dec(t,.05)*sweep(t,id==='wood'?240:156,55,.08);break;
       case 'wand':v=.27*dec(t,.055)*sweep(t,1180,280,.1)+.11*hi*dec(t,.04);break;
-      case 'spark':v=.29*hi*dec(t,.012)+.20*dec(t,.042)*sweep(t,3600,730,.044);break;
+      case 'spark':v=.17*lp*dec(t,.056)+.065*dec(t,.042)*sweep(t,740,460,.055);break;
       case 'pop':v=.32*lp*dec(t,.022)+.15*dec(t,.023)*sweep(t,690,160,.038);break;
       case 'acidBurst':
         v=.32*hi*dec(t,.145)*(1+.25*sin(t*34))+.24*lp*dec(t-.058,.066)*sweep(t-.058,260,82,.15);break;
@@ -91,14 +112,16 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
         v=.24*dec(t,.092)*sweep(t,898,196,.18)+.18*bell(t,2269)+.31*hi*dec(t-.026,.039);break;
       case 'hydrogenFlash':
         v=.26*hi*dec(t,.033)+.49*lp*dec(t,.135)+.38*dec(t,.12)*sweep(t,166,38,.27);break;
-      case 'wind':v=.49*lp*(.6+.15*sin(t/.9)+.20*sin(t*3/.9))*Math.min(1,t/.06,(duration[id]-t)/.06);break;
+      case 'wind':v=.35*lp;break;
+      case 'rigClick':
+        v=.35*hi*dec(t,.016)+.24*lp*dec(t-.044,.023)+.16*dec(t-.043,.018)*sin((t-.043)*1360);break;
       case 'oilWarning':v=.20*hi*(dec(t,.023)+dec(t-.095,.041))+.08*bell(t-.05,670);break;
       case 'floodWarning':v=.38*lp*dec(t,.12)+.22*dec(t,.12)*sweep(t,390,122,.28);break;
       case 'attackWarning':v=.24*bell(t,870)+.23*bell(t-.105,1305);break;
       case 'stoneWarning':v=.48*lp*dec(t,.16)+.22*dec(t,.12)*sweep(t,159,63,.19);break;
       case 'hissWarning':v=.21*hi*dec(t,.20)*(.65+.35*sin(t*11));break;
       case 'frostWarning':v=.19*bell(t,1390)+.19*bell(t-.13,2085);break;
-      case 'pixel':v=.20*hi*dec(t,.012)+.09*dec(t,.019)*sin(t*2450);break;
+      case 'pixel':v=.21*lp*dec(t,.032)+.07*dec(t,.033)*sin(t*315);break;
       case 'dash':v=.33*n*dec(t,.075)+.13*dec(t,.06)*sweep(t,2450,330,.12);break;
       case 'stress':
         v=.26*dec(t,.081)*sweep(t,169,91,.17)+.24*hi*dec(t-.031,.023)
@@ -114,7 +137,8 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
       case 'chest':v=.17*(bell(t,freq)+bell(t-.065,freq*2)+bell(t-.13,freq*1.5)+bell(t-.20,freq*3));break;
     }
     if(chime)v+=.22*bell(t-(id==='backdraft'?.09:0),freq);
-    out[i]=Math.tanh(v)*Math.min(1,(len-i)/(c.sampleRate*.009));
+    // Noise beds loop without fading to black every 600/900 ms. Their gain follows the live source.
+    out[i] = Math.tanh(v) * (id === 'wind' || id === 'valve' ? 1 : Math.min(1, (len-i)/(c.sampleRate*.009)));
   }
   return buf;
 }

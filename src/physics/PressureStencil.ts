@@ -28,6 +28,16 @@ export class PressureStencil {
   }
 
   ready(revision: number) { return this.current === revision; }
+  get checkpointReady() { return !this.busy; }
+
+  /** Worker transport is not simulation data. Detach only across a synchronous graph copy. */
+  withCheckpointData<T>(copy: () => T): T {
+    if (this.busy) throw RangeError('PHS3 checkpoint: pressure stencil copy still in flight');
+    const worker = this.worker;
+    this.worker = null;
+    try { return copy(); }
+    finally { this.worker = worker; }
+  }
 
   refresh(mask: Uint8Array, revision: number) {
     if (!this.enabled) return;

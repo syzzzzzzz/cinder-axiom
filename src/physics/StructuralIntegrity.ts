@@ -1,3 +1,4 @@
+import { FOUNDATION } from '../core/TerrainHardness';
 import type { FractureOrigin } from './RigidBody2D';
 import type { GridWorld } from '../core/GridWorld';
 import type { ParticlePool } from './ParticlePool';
@@ -64,7 +65,7 @@ export class StructuralIntegrity {
     else { this.anchors[k >> 3] &= ~mask; this.cut(x,y); this.seed(x,y); }
   }
   private anchored(k: number) {
-    return k >= this.w.size-this.w.width || !!(this.anchors[k>>3] & (1<<(k&7))) ||
+    return !!(this.w.flags[k] & FOUNDATION) || k >= this.w.size-this.w.width || !!(this.anchors[k>>3] & (1<<(k&7))) ||
       this.w.isBedrock(k%this.w.width,(k/this.w.width)|0);
   }
   clear() {

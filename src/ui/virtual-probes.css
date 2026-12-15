@@ -19,7 +19,11 @@ body.counterfactual-open #stage > #probeScope {right:auto;left:.45rem}
 #probeScope header strong {font-size:.9rem} #probeScope header small {font:10px ui-monospace,monospace;color:#9fb8b5}
 .probe-metric {display:flex;align-items:center;gap:8px;font-size:12px}
 #probeChannel {flex:1;min-width:0;height:1.7rem}
-#probeScopeChart {position:static;inset:auto;width:100%;height:116px;margin:.25rem 0;image-rendering:auto}
+#probeScopeChart {position:static;inset:auto;width:100%;height:116px;margin:0;image-rendering:auto}
+.probe-chart {position:relative; margin:.25rem 0}
+.probe-scale {position:absolute;inset:0;pointer-events:none;color:var(--alch-muted);font-variant-numeric:tabular-nums}
+.probe-scale span {position:absolute;white-space:nowrap;text-shadow:var(--alch-shadow)}
+#probeScopeChart[hidden], #probeScopeChart[hidden] + .probe-scale {display:none}
 #probeRoster,.probe-actions {display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
 #probeScope button {min-height:24px;padding:1px 5px;font-size:.7rem}
 #probeCaption,#probeValues {font:11px/1.5 ui-monospace,monospace;color:#c6dad7}
@@ -29,10 +33,58 @@ body.counterfactual-open #stage > #probeScope {right:auto;left:.45rem}
 #probeValues dd {text-align:right;margin:0;color:#ecd6a5}
 .probe-foot {font-size:10px;line-height:1.35;margin:3px 0;color:#a4b4bc}
 #probeExportFallback textarea {display:block;width:100%;height:5rem}
-#probeShapes {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:5}
-#probeShapes text {font:600 5px ui-monospace,monospace;paint-order:stroke;stroke:#18212a;stroke-width:1.4px}
+#probeShapes,#probeLabels {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;z-index:5}
+#probeLabels span {
+  position:absolute; font:600 13px/1.4 var(--alch-font); padding-inline:3px; border-radius:3px;
+  background:var(--alch-glass); text-shadow:var(--alch-shadow);
+}
+#probeQuick,#probeFold,#probeClose,#probeReading {display:none}
+#probeTouchHint {
+  position:absolute;bottom:9px;left:50%;transform:translateX(-50%);z-index:7;
+  padding:5px 9px;border-radius:5px;background:#142031ee;color:#ffe7b6;
+  pointer-events:none;white-space:nowrap;font-size:12px;
+}
 @media(max-width:760px){
   #probeScope {position:relative;inset:auto;width:100%;max-width:100%;max-height:none;border-radius:0}
   #probeControls {padding:.3rem}
   #probeControls .probe-help {flex:1;min-width:8rem}
 }
+
+/* Touch: keep the trace running without covering the right-hand eraser or the tools dock. */
+.touch-enabled #probeScope {
+  padding:4px 6px; overscroll-behavior:contain; background:#12202bea;
+}
+.touch-enabled #probeScope header {
+  position:sticky; top:-4px; z-index:1; background:#12202b; gap:4px; margin:0 0 3px;
+}
+.touch-enabled #probeScope header :is(strong,small) {display:none}
+.touch-enabled #probeScope header button {display:block;flex:1;min-height:36px;font-size:12px}
+.touch-enabled #probeScope #probeQuick {flex:1.45;color:#9ae8d7}
+.touch-enabled #probeScope #probeQuick[aria-pressed=true] {color:#ffe8ab;border-color:#efb272}
+.touch-enabled #probeScope[data-compact=true] > :not(header,#probeReading,.probe-chart) {display:none}
+.touch-enabled #probeScope[data-compact=true] #probeReading {
+  display:block; font:11px/18px ui-monospace,monospace; overflow:hidden;
+  white-space:nowrap; text-overflow:ellipsis; color:#dbf6ed;
+}
+.touch-enabled #probeScope[data-compact=true] .probe-chart {max-height:58px; overflow-y:auto; margin:2px 0 0}
+.touch-enabled #probeScope[data-compact=false] :is(button,select,summary) {min-height:34px}
+@media(orientation:landscape){
+  body.touch-enabled #probeScope {
+    position:fixed; top:calc(56px + var(--play-safe-top)); right:calc(56px + var(--play-safe-right));
+    left:auto; max-height:calc(100dvh - 126px - var(--play-safe-top) - var(--play-safe-bottom));
+    width:min(296px,50vw); border-radius:7px;
+  }
+  body.touch-enabled.counterfactual-open :is(#stage > #probeScope,#probeScope) {
+    left:calc(56px + var(--play-safe-left));right:auto;
+  }
+  body.touch-enabled #probeScope[data-compact=true] {width:min(198px,47vw)}
+}
+
+body #probeScope :is(header,small,button,summary,.probe-metric,select,.probe-scale span,.probe-foot),
+body #probeScope header :is(button,small),
+#probeControls :is(button,label,span,select), #probeDetails, #probeValues, #probeCaption, #probeTouchHint,
+.touch-enabled #probeScope[data-compact=true] #probeReading {
+  font: 500 13px/1.4 var(--alch-font); color: var(--alch-ink);
+}
+#probeScope header strong { font: 650 16px/1.4 var(--alch-font); }
+.touch-enabled #probeScope[data-compact=true] #probeReading { white-space: normal; overflow-wrap: anywhere; }

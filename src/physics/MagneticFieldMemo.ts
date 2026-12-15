@@ -16,6 +16,8 @@ export class MagneticFieldMemo {
     this.signatures = new Float64Array(this.capacity);
   }
 
+  clear() { this.used = this.cursor = 0; }
+
   solve(grid: CoarsePoisson, sweeps: number, omega: number) {
     const { rhs, potential } = grid, n = this.n;
     let fingerprint = 0;

@@ -1,3 +1,4 @@
+import { FOUNDATION } from './TerrainHardness';
 import { properties } from './materials';
 import { GridWorld } from './GridWorld';
 import { DirtyChunkManager } from './DirtyChunkManager';
@@ -44,7 +45,7 @@ export class AcidFragments {
       const k = this.queue[h],
         x = k % W,
         y = (k / W) | 0;
-      if (y === H - 1) return; // bottom of the world is an anchor
+      if (y === H - 1 || (this.w.flags[k] & FOUNDATION)) return;
       if (x > 0) this.push(k - 1);
       if (x + 1 < W) this.push(k + 1);
       if (y > 0) this.push(k - W);

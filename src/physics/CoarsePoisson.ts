@@ -3,6 +3,13 @@ declare const __FIELD_SOLVER__: string | undefined;
 const ABI = 1, LANES = 5;
 type Solve = (nx: number, ny: number, sweeps: number, omega: number) => number;
 let configured: WebAssembly.Module | null | undefined;
+let nativeCalls = 0;
+let browserBytes = 0;
+export function configureFieldWasm(bytes: ArrayBuffer) {
+  configured = new WebAssembly.Module(bytes);
+  browserBytes = bytes.byteLength;
+}
+export const fieldWasmStatus = () => ({ loadedBytes: browserBytes, nativeCalls });
 
 function wasmModule() {
   if (configured !== undefined) return configured;
@@ -75,7 +82,10 @@ export class CoarsePoisson {
     }
     this.sweeps = this.status.includes(1) ? sweeps : 0;
     if (!this.sweeps) return 0;
-    return this.nativeSolve?.(this.nx, this.ny, this.sweeps, omega) ?? this.solveTs(omega);
+    if (!this.nativeSolve) return this.solveTs(omega);
+    const residual = this.nativeSolve(this.nx, this.ny, this.sweeps, omega);
+    nativeCalls++;
+    return residual;
   }
 
   private solveTs(omega: number) {
