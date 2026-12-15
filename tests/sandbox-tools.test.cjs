@@ -1,5 +1,5 @@
 const test=require('node:test'),a=require('node:assert/strict');
-const {RoguelikeRun,readRunRecords}=require('../.test-build/gameplay/RoguelikeRun');
+const {RoguelikeRun}=require('../.test-build/gameplay/RoguelikeRun');const {readRunRecords}=require('../.test-build/gameplay/RunRecords');
 const {SandboxTools,paintWorldLine}=require('../.test-build/game/SandboxTools');
 const {DungeonLab}=require('../.test-build/gameplay/DungeonLab');
 const {WizardLab}=require('../.test-build/gameplay/WizardLab');
