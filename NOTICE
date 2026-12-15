@@ -1,0 +1,25 @@
+熔序 / Cinder Axiom — Third-party notices for 2.3.2-rc.5
+
+The web project declares no npm runtime dependencies. The build and test
+tools below are identified by the license metadata in package-lock.json,
+including optional platform packages. They are not relicensed by LICENSE.
+
+MIT
+  @types/estree, esbuild and @esbuild/*, fdir, fsevents, nanoid,
+  picomatch, postcss, rollup and @rollup/*, tinyglobby, vite
+Apache-2.0
+  playwright-core, typescript
+ISC
+  picocolors
+BSD-3-Clause
+  source-map-js
+
+For the exact versions and integrity hashes see package-lock.json. After
+npm ci, consult each installed package's LICENSE and NOTICE files for the
+full terms, copyright credits and notices for bundled components. Preserve
+the applicable notices when redistributing third-party software.
+
+The thermal and field-solver Rust crates declare no third-party Cargo
+dependencies. Browser, system WebView, SDK and compiler installations are
+external to the source archive. Review their applicable terms separately
+when preparing a platform distribution.

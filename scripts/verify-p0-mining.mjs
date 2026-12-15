@@ -34,10 +34,10 @@ try {
       const advance = ms => page.clock.fastForward(ms);
       await page.goto(server.resolvedUrls.local[0] + '?skipBench=1' + (mobile ? '&touch=1&native=android' : ''));
       await waitForGame(page);
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         const game = window.__GAME_API__;
         game.setLightingBackend('legacy');
-        game.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE' });
+        await game.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE' });
         game.setPaused(false);
       });
       await advance(34);

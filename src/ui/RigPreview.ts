@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import * as M from '../core/materials';
 import { observationCode, type PhysicalEventRing } from '../core/PhysicalObservations';
 import { SimulationEngine } from '../core/SimulationEngine';
@@ -71,7 +72,7 @@ export class RigPreview {
     c.id = 'rig-preview';
     c.width = WIDTH;
     c.height = HEIGHT;
-    c.setAttribute('aria-label', '独立物理试射槽：浅水、浮油、木靶和铁块');
+    c.setAttribute('aria-label', t('独立物理试射槽：浅水、浮油、木靶和铁块'));
     this.measure.id = 'rig-measure';
     this.ctx = c.getContext('2d', { alpha: false })!;
     this.image = this.ctx.createImageData(WIDTH, HEIGHT);
@@ -97,7 +98,7 @@ export class RigPreview {
   private startHold() {
     if (this.held || !this.canBuild() || this.button.disabled) return;
     this.held = performance.now();
-    this.measure.textContent = '预热中 · 按住 0.2 秒';
+    this.measure.textContent = t('预热中 · 按住 0.2 秒');
     this.timer = window.setTimeout(() => this.endHold(), DIG_HOLD_MS + 1);
   }
   private cancelHold() {
@@ -109,7 +110,7 @@ export class RigPreview {
     this.cancelHold();
     if (!start || !this.channel || !this.canBuild() || this.button.disabled) return;
     if (performance.now() - start >= DIG_HOLD_MS) this.fire();
-    else this.measure.textContent = '预热已取消 · 未切削';
+    else this.measure.textContent = t('预热已取消 · 未切削');
   }
 
   stop() {
@@ -131,10 +132,10 @@ export class RigPreview {
     this.wands.slots[0].aliquot = this.aliquot;
     this.sim = makeTrough();
     this.button.disabled = !readyRig(rig) || !this.canBuild();
-    this.button.textContent = this.channel ? '按住试射' : '试射';
+    this.button.textContent = this.channel ? t('按住试射') : t('试射');
     this.peakFire = this.peakCharge = this.hydrogen = this.steam = this.explosions = this.speed = this.peakTemp = 0;
     this.render(this.sim);
-    this.measure.textContent = this.button.disabled ? '装齐四个槽位后试射' : '浅水 · 浮油 · 木靶 · 铁块';
+    this.measure.textContent = this.button.disabled ? t('装齐四个槽位后试射') : t('浅水 · 浮油 · 木靶 · 铁块');
   }
   private fire() {
     if (!this.sim || this.button.disabled || !this.canBuild()) return;
@@ -209,15 +210,15 @@ export class RigPreview {
     data.explosions = String(this.explosions);
     data.flashes = String(this.flashes);
     const readouts: string[] = [];
-    if (this.flashes) readouts.push('氢闪燃 ' + this.flashes + ' 格');
-    if (this.explosions) readouts.push('爆燃 ' + this.explosions + ' 次');
-    if (this.hydrogen) readouts.push('产氢 ' + this.hydrogen + ' 格');
-    if (this.peakCharge) readouts.push('带电 ' + this.peakCharge + ' 格');
-    if (this.peakFire) readouts.push('燃烧 ' + this.peakFire + ' 格');
-    if (this.steam) readouts.push('蒸汽 ' + this.steam + ' 格');
-    if (this.speed) readouts.push('弹速 ' + this.speed.toFixed(1) + ' 格/步');
-    if (this.peakTemp) readouts.push('峰温 ' + this.peakTemp + '°');
-    this.measure.textContent = readouts.slice(0, 2).join(' · ') || '发射中';
+    if (this.flashes) readouts.push(t('氢闪燃 ') + this.flashes + t(' 格'));
+    if (this.explosions) readouts.push(t('爆燃 ') + this.explosions + t(' 次'));
+    if (this.hydrogen) readouts.push(t('产氢 ') + this.hydrogen + t(' 格'));
+    if (this.peakCharge) readouts.push(t('带电 ') + this.peakCharge + t(' 格'));
+    if (this.peakFire) readouts.push(t('燃烧 ') + this.peakFire + t(' 格'));
+    if (this.steam) readouts.push(t('蒸汽 ') + this.steam + t(' 格'));
+    if (this.speed) readouts.push(t('弹速 ') + this.speed.toFixed(1) + t(' 格/步'));
+    if (this.peakTemp) readouts.push(t('峰温 ') + this.peakTemp + '°');
+    this.measure.textContent = readouts.slice(0, 2).join(' · ') || t('发射中');
   }
 
   private glow = (x: number, y: number, r: number, g: number, b: number) => {

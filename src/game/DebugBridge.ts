@@ -95,8 +95,8 @@ declare global {
     };
     __DEBUG_METRICS__: DebugMetrics;
     __GAME_API__: {
-      setMode(mode: GameMode | string): PublicState;
-      startRoguelike(seed?: string, options?: StartRunOptions): PublicState;
+      setMode(mode: GameMode | string): PublicState | Promise<PublicState>;
+      startRoguelike(seed?: string, options?: StartRunOptions): Promise<PublicState>;
       chooseStarter(kit: StarterKitId): boolean;
       jumpToDepth(depth: number, biomeId?: string, mutatorIds?: string[]): PublicState;
       spawnLandmark(id: string): PublicState;
@@ -263,7 +263,7 @@ export function installDebugBridge(
     return true;
   }
   function stepTicks(n: number): PublicState {
-    if (session.pendingStarter) return gameState(session);
+    if (session.pendingStarter || session.loading) return gameState(session);
     if (!Number.isSafeInteger(n) || n < 0 || n > 2000)
       throw new RangeError('步进数量必须是 0–2000 的整数。');
     if (session.isPuzzle() && n > 0) session.puzzle.start();

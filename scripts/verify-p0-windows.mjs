@@ -49,7 +49,7 @@ try{
         api.setLightingBackend('rc');
         const forced=await api.runBootBenchmark(true);
         for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);
-        api.startRoguelike('LOCAL-QA-V220',{biomeId:'MINES'});
+        await api.startRoguelike('LOCAL-QA-V220',{biomeId:'MINES'});
         api.setPaused(true);
         const stepped=api.stepTicks(12);
         for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);

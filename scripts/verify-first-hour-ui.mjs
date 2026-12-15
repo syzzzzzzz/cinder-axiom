@@ -28,10 +28,10 @@ try {
     }
     await page.goto(stage.resolvedUrls.local[0] + '?skipBench=1&touch=1');
     await page.waitForFunction(() => !!window.__GAME_API__);
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
-      api.startRoguelike('FIRST-HOUR-UI', { biomeId: 'CORROSIVE', starterKit: 'oil', chooseKit: false });
+      await api.startRoguelike('FIRST-HOUR-UI', { biomeId: 'CORROSIVE', starterKit: 'oil', chooseKit: false });
       api.setPaused(true);
     });
     await page.waitForFunction(() => {

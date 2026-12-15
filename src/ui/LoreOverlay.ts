@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import type { LoreDirector, LoreMessage } from '../lore/LoreDirector';
 
 const displayMs = 450 + 3200 + 850;
@@ -34,7 +35,7 @@ export class LoreOverlay {
     const top = make('div', 'lore-top', this.root);
     this.entry = make('div', 'lore-entry', top);
     const heading = make('strong', 'lore-entry-title', this.entry);
-    heading.textContent = '出生大厅';
+    heading.textContent = t('出生大厅');
     this.entryDesktop = make('span', 'lore-entry-desktop', this.entry);
     this.entryTouch = make('span', 'lore-entry-touch', this.entry);
     this.note = make('div', 'lore-note', top);
@@ -42,7 +43,7 @@ export class LoreOverlay {
     this.note.setAttribute('aria-live', 'polite');
     this.copy = make('span', 'lore-copy', this.note);
     this.hint = make('span', 'lore-plaque-hint', top);
-    this.hint.textContent = '[E] 辨认铭文';
+    this.hint.textContent = t('[E] 辨认铭文');
     this.plaque = make('aside', 'lore-plaque', this.root);
     this.title = make('strong', 'lore-title', this.plaque);
     this.body = make('p', 'lore-body', this.plaque);
@@ -61,7 +62,7 @@ export class LoreOverlay {
       this.entryStarted = true;
       if (nearSpawn) {
         this.entryDesktop.textContent = this.entryTouch.textContent = hasLesson
-          ? '身后是实验槽，前方是油桶' : '循着暖灯前进';
+          ? t('身后是实验槽，前方是油桶') : t('循着暖灯前进');
         this.entryUntil = now + entryMs;
         this.entry.hidden = false;
         this.entry.dataset.fading = 'false';

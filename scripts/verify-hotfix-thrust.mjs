@@ -21,10 +21,10 @@ const a=require('node:assert/strict');
       await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
       await page.waitForFunction(()=>!!window.__GAME_API__);
       const advance=async n=>{for(let i=0;i<n;i++)await page.clock.fastForward(17);};
-      const idxs=await page.evaluate(WOOD=>{
+      const idxs=await page.evaluate(async WOOD=>{
         const api=window.__GAME_API__;
         api.setLightingBackend('legacy');
-        api.startRoguelike('GRAMMAR-BLIND-14',{biomeId:'MINES',starterKit:'oil'});
+        await api.startRoguelike('GRAMMAR-BLIND-14',{biomeId:'MINES',starterKit:'oil'});
         const {sim,wizard}=window.__MININOITA__,p=wizard.player,w=sim.world;
         const yi=Math.round(p.y+p.height);
         const result=[];

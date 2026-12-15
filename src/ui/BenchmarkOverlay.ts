@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import type { CalibrationLive } from '../perf/BootBenchmark';
 import type { BootTier, HardwareProfile } from '../perf/BootScores';
 import type { StressLive, StressReport } from '../perf/StressBenchmark';
@@ -50,7 +51,7 @@ export class BenchmarkOverlay {
       const parent = document.querySelector(host);
       if (!parent) continue;
       const panel = element('details', '', 'bc-settings');
-      const summary = element('summary', '设置 / 硬件跑分');
+      const summary = element('summary', t('设置 / 硬件跑分'));
       panel.append(summary);
       parent.append(panel);
       this.settingsPanels.push(panel);

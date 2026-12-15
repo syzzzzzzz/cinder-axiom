@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { CATEGORIES, COMPENDIUM, type Category, type Compendium, type Discovery } from '../progression/Compendium';
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
 import type { LoreArchive } from '../lore/LoreArchive';
@@ -49,7 +50,7 @@ export class CompendiumModal {
     (document.getElementById('stage') ?? document.body).append(this.toast);
     for(const id of ['hubRecommend','hubResume']){
       const anchor=document.getElementById(id);
-      const open=button('炼金图鉴 (J)',()=>this.open());open.dataset.openCompendium=id;
+      const open=button(t('炼金图鉴 (J)'),()=>this.open());open.dataset.openCompendium=id;
       if (id === 'hubResume') document.getElementById('pauseFieldTools')?.append(open);
       else anchor?.after(open);
     }

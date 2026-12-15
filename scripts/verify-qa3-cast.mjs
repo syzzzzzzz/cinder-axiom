@@ -28,10 +28,10 @@ try {
       await page.clock.install({ time: start });
       await page.clock.pauseAt(new Date(+start + 1000));
       await page.goto(server.resolvedUrls.local[0] + '?skipBench=1&touch=1&native=android');
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         const game = window.__GAME_API__;
         game.setLightingBackend('legacy');
-        game.startRoguelike('154L-R1K', { starterKit: 'oil' });
+        await game.startRoguelike('154L-R1K', { starterKit: 'oil' });
         game.setPaused(false);
       });
       for (let i = 0; i < 3; i++) await page.clock.fastForward(17);

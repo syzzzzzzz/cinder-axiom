@@ -95,9 +95,9 @@ try{
   assert.match(await clipboard.inputValue(),/MiniNoita 硬件标定.*档位: HIGH/);
   await menu.getByRole('button',{name:'恢复自动推荐'}).click();
   assert.equal(await page.evaluate(()=>window.__GAME_API__.getHardwareProfile().manualLocked),false);
-  await page.evaluate(()=>{
+  await page.evaluate(async ()=>{
     const api=window.__GAME_API__;
-    api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
+    await api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
     // Open pause before the expensive first full-world software frame can monopolize the GPU process.
     document.getElementById('hubPause').click();
     document.querySelector('#hubPauseLayer .bc-settings summary').click();

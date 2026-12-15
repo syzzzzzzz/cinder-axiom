@@ -167,6 +167,7 @@ try {
     assert.equal((await floor()).state,'rest');
     await click('#rewardGrid button:not([disabled])');
     await click('#descendFloor');
+    await page.locator('.floor-loading').waitFor({state:'detached'});
     await page.evaluate(()=>window.__GAME_API__.setPaused(true));
     await step(2);
   }
@@ -240,6 +241,7 @@ try {
   });
   assert.equal((await portal('victory')).state,'choice');
   await click('#enterAbyss');
+    await page.locator('.floor-loading').waitFor({state:'detached'});
   const abyss=await floor();
   assert.equal(abyss.depth,5);assert.equal(abyss.state,'playing');
   assert.deepEqual(errors,[]);

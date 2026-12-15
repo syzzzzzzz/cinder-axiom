@@ -1,3 +1,4 @@
+import { t, term } from '../i18n/messages';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { BIOMES, type BiomeId } from '../gameplay/Biomes';
 import './mobile-field-hud.css';
@@ -10,7 +11,7 @@ export class MobileFieldHUD {
 
   constructor() {
     this.gold.id = 'mobileGold';
-    this.gold.setAttribute('aria-label', '金币');
+    this.gold.setAttribute('aria-label', t('金币'));
     this.gold.hidden = true;
     document.querySelector('#wizardHUD')!.append(this.gold);
     this.depth.id = 'mobileDepthCue';
@@ -29,17 +30,17 @@ export class MobileFieldHUD {
   }
 
   update(d: DungeonLab) {
-    const r = d.run, name = d.boss ? d.layout.title : BIOMES[r.biomeId as BiomeId]?.name || d.layout.title;
+    const r = d.run, name = term(d.boss ? d.layout.title : BIOMES[r.biomeId]?.name || d.layout.title);
     this.gold.hidden = r.state !== 'playing';
     this.tally.hidden = false;
-    const gold = String(r.gold), tally = '第 ' + r.floor + ' 层 · ' + name + ' · 击杀 ' + r.kills +
-      ' · 环境击杀 ' + r.envKills;
+    const gold = String(r.gold), tally = t('第 ') + r.floor + t(' 层 · ') + name + t(' · 击杀 ') + r.kills +
+      t(' · 环境击杀 ') + r.envKills;
     if (this.gold.textContent !== gold) this.gold.textContent = gold;
     if (this.tally.textContent !== tally) this.tally.textContent = tally;
     const mark = r.seed + '/' + r.floor + '/' + name;
     if (mark === this.identity || r.state !== 'playing') return;
     this.identity = mark;
-    this.depth.textContent = '第 ' + r.floor + ' 层 · ' + name;
+    this.depth.textContent = t('第 ') + r.floor + t(' 层 · ') + name;
     this.depth.hidden = true;
     requestAnimationFrame(() => {
       if (this.identity === mark && d.run.state === 'playing') this.depth.hidden = false;

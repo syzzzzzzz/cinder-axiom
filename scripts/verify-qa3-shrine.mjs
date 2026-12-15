@@ -20,9 +20,9 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1&touch=1&native=android');
   await page.waitForFunction(() => !!window.__GAME_API__);
-  const initial = await page.evaluate(() => {
+  const initial = await page.evaluate(async () => {
     const api = window.__GAME_API__;
-    api.startRoguelike('154L-R1K', { starterKit: 'oil' });
+    await api.startRoguelike('154L-R1K', { starterKit: 'oil' });
     api.setPaused(true);
     const d = window.__MININOITA__.dungeon;
     d.run.gold = 43;

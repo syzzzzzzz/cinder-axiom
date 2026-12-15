@@ -1,5 +1,5 @@
 /** Delays only an ambiguous kick. Movement, aim, jump and dash stay immediate. */
-export const COMBAT_CHORD_MS = 100;
+export const COMBAT_CHORD_MS = 60;
 export type Strike = 'AirSlam' | 'DashKick' | 'KeyF';
 
 export class CombatChord {
@@ -12,7 +12,7 @@ export class CombatChord {
     if (until === null) return;
     // Air slam beats the sweep when an intentional down gesture is held in the air.
     const strike = now <= until && airborne && down ? 'AirSlam' : now <= until && dashing ? 'DashKick' :
-      now >= until ? 'KeyF' : undefined;
+      !airborne || now >= until ? 'KeyF' : undefined;
     if (strike) this.clear();
     return strike;
   }

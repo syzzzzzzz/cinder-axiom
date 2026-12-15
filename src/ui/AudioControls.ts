@@ -1,14 +1,15 @@
+import { t, term } from '../i18n/messages';
 import { AudioMixer, audioMixer } from '../audio/AudioMixer';
 import './audio-tracks.css';
 import { mountCuePicker, type CueActions } from './MusicCuePicker';
 const readouts=new Set<HTMLElement>();
 let readout='';
-const titles:Record<string,string>={mines:'矿道战歌',frozen_crystal:'霜晶回声',
-  boss_crucible:'炼金聚合炉心',sanctum:'圣山休整'};
+const titles:Record<string,string>={mines:t('矿道战歌'),frozen_crystal:t('霜晶回声'),
+  boss_crucible:t('炼金聚合炉心'),sanctum:t('圣山休整')};
 export function setAudioReadout(trackName:string,bpm:number,layer:number|string,source:string, cueTitle?:string){
   const level=typeof layer==='number' ? 'L'+Math.max(0,Math.min(3,Math.round(layer))) : layer;
   const tempo=Number.isFinite(bpm)?Math.round(bpm):'—';
-  const next=(cueTitle??titles[trackName]??trackName)+' · '+tempo+' BPM · '+level+' · '+source;
+  const next=term(cueTitle??titles[trackName]??trackName)+' · '+tempo+' BPM · '+level+' · '+source;
   if(readout===next)return;
   readout=next;for(const e of readouts)e.textContent=next;
 }
@@ -23,13 +24,13 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
     const panel = document.createElement('div');
     panel.className = 'mix-panel';
     const info=document.createElement('output');
-    info.dataset.audioReadout=id;info.setAttribute('aria-label','当前背景音乐');
-    info.textContent=readout || '等待播放 · Synth Engine';
+    info.dataset.audioReadout=id;info.setAttribute('aria-label',t('当前背景音乐'));
+    info.textContent=readout || t('等待播放 · Synth Engine');
     readouts.add(info);panel.append(info);
     for (const [name, label] of [
-      ['bgm', '背景音乐'],
-      ['sfx', '物理与战斗音效'],
-      ['ui', '界面提示音'],
+      ['bgm', t('背景音乐')],
+      ['sfx', t('物理与战斗音效')],
+      ['ui', t('界面提示音')],
     ] as const) {
       const row = document.createElement('label'),
         input = document.createElement('input'),
@@ -45,7 +46,7 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
       line.className = 'mix-track';
       toggle.type = 'button';
       toggle.dataset.trackMute = name;
-      toggle.setAttribute('aria-label', label + '静音');
+      toggle.setAttribute('aria-label', label + t('静音'));
       toggle.addEventListener('click', () => {
         void m.unlock();
         m.setTrackMuted(name, !m.trackMuted(name));
@@ -63,7 +64,7 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
       sync.push(() => {
         const val = m[`${name}Volume`], off = m.trackMuted(name);
         toggle.setAttribute('aria-pressed', String(off));
-        toggle.textContent = off ? '恢复' : '静音';
+        toggle.textContent = off ? t('恢复') : t('静音');
         input.value = String(Math.round(val * 100));
         out.value = input.value + '%';
       });
@@ -81,7 +82,7 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
     );
     sync.push(() => {
       mute.setAttribute('aria-pressed', String(m.muted));
-      mute.textContent = m.muted ? '取消静音 · M' : '全部静音 · M';
+      mute.textContent = m.muted ? t('取消静音 · M') : t('全部静音 · M');
     });
     if (cues && id !== 'hud') mountCuePicker(panel, id, cues, signal);
     host.append(panel);
@@ -123,7 +124,7 @@ export function bindAudioControls(m: AudioMixer = audioMixer, cues?: CueActions)
       { signal },
     );
     sync.push(() => {
-      legacy.textContent = m.muted ? '取消静音' : '静音';
+      legacy.textContent = m.muted ? t('取消静音') : t('静音');
       legacy.setAttribute('aria-pressed', String(m.muted));
     });
   }

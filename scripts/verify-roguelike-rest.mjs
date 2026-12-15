@@ -17,11 +17,11 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/?skipBench=1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>!!window.__GAME_API__?.startRoguelike);
-  const result=await page.evaluate((traceWake)=>{
+  const result=await page.evaluate(async (traceWake)=>{
     const api=window.__GAME_API__,sim=window.__MININOITA__.sim;
     api.setAdaptiveQuality('highest');
     api.setLightingBackend('legacy');
-    const before=api.startRoguelike('LOCAL-QA-V220',{biomeId:'MINES'});
+    const before=await api.startRoguelike('LOCAL-QA-V220',{biomeId:'MINES'});
     api.setPaused(true);
     const samples=[];
     for(let t=0;t<360;t++){

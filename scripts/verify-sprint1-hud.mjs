@@ -130,9 +130,9 @@ async function profile(browser, url, width, height, mobile) {
     await page.clock.pauseAt(new Date(+t0 + 1000));
     await page.goto(url + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
     await page.waitForFunction(() => !!window.__GAME_API__);
-    await page.evaluate(s => {
+    await page.evaluate(async s => {
       const api = window.__GAME_API__;
-      api.startRoguelike(s, { chooseKit: true });
+      await api.startRoguelike(s, { chooseKit: true });
     }, seed);
     await tap('#runKitPicker [data-starter-kit=oil]');
     for (let i = 0; i < 7; i++) await page.clock.fastForward(34);

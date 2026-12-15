@@ -20,9 +20,9 @@ try {
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/?skipBench=1');
   await page.locator('[data-page="sandbox"]').click();
   await page.waitForFunction(()=>window.__DEBUG_METRICS__?.audio.state==='running');
-  await page.evaluate(()=>{
+  await page.evaluate(async ()=>{
     const a=window.__GAME_API__;
-    a.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
+    await a.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
     a.setPaused(false);
     window.__MININOITA__.dungeon.enemies.audioTargets.length=0;
   });

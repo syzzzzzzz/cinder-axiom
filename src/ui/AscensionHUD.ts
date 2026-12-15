@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { ascensionCard, ESSENCE_CAP, takeAscension } from '../gameplay/Ascension';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { node } from './WandInspector';
@@ -19,15 +20,15 @@ export class AscensionHUD {
     this.bar.id = 'essence-bar';
     this.bar.hidden = true;
     this.meter.max = ESSENCE_CAP;
-    this.meter.setAttribute('aria-label', '炼金精粹');
-    this.bar.append(node('span', '升华'), this.meter, this.count);
+    this.meter.setAttribute('aria-label', t('炼金精粹'));
+    this.bar.append(node('span', t('升华')), this.meter, this.count);
     document.getElementById('playerHp')!.closest('.stat')!.after(this.bar);
     const dialog = this.dialog;
     dialog.id = 'ascension-choice';
-    dialog.setAttribute('aria-label', '炼金升华 · 三选一');
+    dialog.setAttribute('aria-label', t('炼金升华 · 三选一'));
     dialog.oncancel = e => e.preventDefault();
-    dialog.append(node('small', '精粹已满　 /　 战斗暂停'), node('h2', '炼金升华'), this.row,
-      node('p', '点击或按 1 / 2 / 3 选择一项，立即生效'));
+    dialog.append(node('small', t('精粹已满　 /　 战斗暂停')), node('h2', t('炼金升华')), this.row,
+      node('p', t('点击或按 1 / 2 / 3 选择一项，立即生效')));
     document.body.append(dialog);
     // Only register a capturing listener for the lifetime of this choice, before normal wand keys.
     dialog.addEventListener('close', () => {
@@ -80,7 +81,7 @@ export class AscensionHUD {
       button.dataset.power = id;
       const glyph = node('b', marks[id]);
       glyph.setAttribute('aria-hidden', 'true');
-      const tier = id === 'portable-welder' ? '传说' : '0' + (i + 1);
+      const tier = id === 'portable-welder' ? t('传说') : '0' + (i + 1);
       button.append(node('small', tier), glyph, node('strong', item.title), node('span', item.description));
       button.onclick = () => this.pick(i);
       this.row.append(button);

@@ -22,9 +22,9 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
   await page.locator('[data-page="sandbox"]').click();
   await page.waitForFunction(() => window.__DEBUG_METRICS__?.audio.state === 'running');
-  const plaque = await page.evaluate(seed => {
+  const plaque = await page.evaluate(async seed => {
     const api = window.__GAME_API__;
-    api.startRoguelike(seed, { biomeId: 'MINES', starterKit: 'oil' });
+    await api.startRoguelike(seed, { biomeId: 'MINES', starterKit: 'oil' });
     const d = window.__MININOITA__.dungeon, q = d.tower.plaque, p = d.wizard.player;
     if (!q || q.biome !== 'MINES' || d.run.seed !== seed || !d.tower.validation.valid) throw Error('Bad route');
     p.x = q.x - 29 - p.width / 2;

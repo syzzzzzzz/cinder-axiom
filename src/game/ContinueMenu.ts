@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { dungeonSaveStore } from './DungeonSaveStore';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 
@@ -24,8 +25,8 @@ export function bindContinueMenu(
     button.hidden = true;
     if (!isMenu()) return;
     const { status: state } = store;
-    note(state === 'unavailable' ? '此浏览器暂时无法使用本地存档。'
-      : state === 'error' ? '本地存档读写失败。' : '');
+    note(state === 'unavailable' ? t('此浏览器暂时无法使用本地存档。')
+      : state === 'error' ? t('本地存档读写失败。') : '');
     if (state !== 'ready') return;
     checking = true;
     status.dataset.saveState = 'checking';
@@ -41,7 +42,7 @@ export function bindContinueMenu(
     } catch (error) {
       status.dataset.saveState = 'invalid';
       status.dataset.saveError = error instanceof Error ? error.message : String(error);
-      if (!disposed && isMenu()) note('存档不可恢复，原存档仍保留。');
+      if (!disposed && isMenu()) note(t('存档不可恢复，原存档仍保留。'));
     } finally { checking = false; }
   };
   const unsubscribe = store.subscribe(() => { void refresh(); });
@@ -52,7 +53,7 @@ export function bindContinueMenu(
     if (!verified || busy || disposed || !isMenu()) return;
     const bytes = verified;
     busy = button.disabled = hub.inert = true;
-    note('正在读取本机存档…');
+    note(t('正在读取本机存档…'));
     try {
       await Promise.resolve();
       if (disposed || !isMenu()) return;
@@ -61,7 +62,7 @@ export function bindContinueMenu(
     } catch {
       verified = undefined;
       button.hidden = true;
-      note('无法恢复这份存档，可能已损坏或版本不兼容。原存档已保留。');
+      note(t('无法恢复这份存档，可能已损坏或版本不兼容。原存档已保留。'));
     } finally { busy = button.disabled = hub.inert = false; }
   };
   button.addEventListener('click', resume);

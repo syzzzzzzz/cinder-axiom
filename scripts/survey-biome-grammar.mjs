@@ -7,7 +7,7 @@ export async function captureBiome({biome,seed,strictSilhouette=false}) {
   const {naturalBasinReadings}=await import('/src/gameplay/NaturalFluids.ts');
   const api=window.__GAME_API__;
   api.setLightingBackend('legacy');
-  api.startRoguelike(seed,{biomeId:biome});
+  await api.startRoguelike(seed,{biomeId:biome});
   api.setPaused(true);
   const {dungeon,sim}=window.__MININOITA__, tower=dungeon.tower, w=sim.world;
   if(w.width!==1600 || w.height!==960 || tower.biomeId!==biome || !tower.grammar || !tower.validation?.valid)

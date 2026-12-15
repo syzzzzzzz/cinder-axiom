@@ -1,3 +1,4 @@
+import { t, term } from '../i18n/messages';
 import { MobileFieldHUD } from './MobileFieldHUD';
 import { isModular, nearbyStation } from '../gameplay/DungeonRigging';
 import type { RiggingDock } from './RiggingDock';
@@ -25,11 +26,11 @@ function say(el: HTMLElement, value: string) {
 function option(el: HTMLSelectElement, value: string, label: string) {
   const o = document.createElement('option');
   o.value = value;
-  o.textContent = label;
+  o.textContent = term(label);
   el.append(o);
 }
 function mutations(ids: readonly string[]) {
-  return ids.map((i) => MUTATOR_NAMES[i as keyof typeof MUTATOR_NAMES] || i);
+  return ids.map((i) => term(MUTATOR_NAMES[i as keyof typeof MUTATOR_NAMES] || i));
 }
 export class DungeonHUD {
   private readonly mobile = new MobileFieldHUD();
@@ -101,15 +102,15 @@ export class DungeonHUD {
     this.tools.id = 'shrineExtras';
     this.tools.hidden = true;
     this.forge.box.before(this.tools);
-    this.tools.append(node('summary', '可选 · 商人 / 铁砧 / 法杖换装'), this.forge.box, this.equip);
+    this.tools.append(node('summary', t('可选 · 商人 / 铁砧 / 法杖换装')), this.forge.box, this.equip);
     this.footer.setAttribute('role', 'status');
     this.reroll.before(this.footer);
-    this.shrineRig = control('圣山工坊 · 改装 / 图鉴 / 配方', openRigging);
+    this.shrineRig = control(t('圣山工坊 · 改装 / 图鉴 / 配方'), openRigging);
     this.shrineRig.id = 'shrineRigging';
     this.tools.before(this.shrineRig);
     this.shrineRig.hidden = true;
     this.loading.id = 'shrineLoading';
-    this.loading.setAttribute('aria-label', '正在下潜');
+    this.loading.setAttribute('aria-label', t('正在下潜'));
     this.loading.oncancel = event => event.preventDefault();
     document.body.append(this.loading);
     this.sandboxBadge.id = 'runSandboxBadge';
@@ -134,7 +135,7 @@ export class DungeonHUD {
       if (!matchMedia('(pointer: coarse), (max-height: 540px)').matches) return down();
       // Paint before the synchronous tower factory begins. Keep repeated taps off the next floor.
       const selection = run.choices;
-      say(this.loading, '正在生成第 ' + (run.floor + 1) + ' 层 · ' + BIOMES[run.nextPlan().biomeId].name);
+      say(this.loading, t('正在生成第 ') + (run.floor + 1) + t(' 层 · ') + term(BIOMES[run.nextPlan().biomeId].name));
       this.loading.showModal();
       requestAnimationFrame(() => requestAnimationFrame(() => {
         try {
@@ -162,7 +163,7 @@ export class DungeonHUD {
       jm = get<HTMLSelectElement>('jumpMutator');
     option(jb, '', '种子默认');
     option(jm, '', '种子默认');
-    option(jm, 'none', '无异变');
+    option(jm, 'none', t('无异变'));
     for (const id of BIOME_IDS) {
       option(this.biome, id, BIOMES[id].name);
       option(jb, id, BIOMES[id].name);
@@ -173,15 +174,15 @@ export class DungeonHUD {
         box = document.createElement('input');
       box.type = 'checkbox';
       box.value = id;
-      label.append(box, ' ' + MUTATOR_NAMES[id]);
+      label.append(box, ' ' + term(MUTATOR_NAMES[id]));
       checks.append(label);
-      option(jm, id, MUTATOR_NAMES[id]);
+      option(jm, id, term(MUTATOR_NAMES[id]));
     }
     get('jumpBtn').onclick = () => {
       try {
         const depth = get<HTMLInputElement>('jumpDepth').valueAsNumber;
         jump(depth, jb.value || undefined, jm.value === 'none' ? [] : jm.value ? [jm.value] : undefined);
-        say(get('jumpStatus'), '已到 Depth ' + depth + ' · ' + this.lab.layout.title);
+        say(get('jumpStatus'), t('已到 Depth ') + depth + ' · ' + this.lab.layout.title);
       } catch (e) {
         say(get('jumpStatus'), e instanceof Error ? e.message : String(e));
       }
@@ -255,19 +256,19 @@ export class DungeonHUD {
       this.floor,
       depth +
         ' · ' +
-        (this.lab.boss ? this.lab.layout.title : BIOMES[id]?.name || this.lab.layout.title) +
+        term(this.lab.boss ? this.lab.layout.title : BIOMES[id]?.name || this.lab.layout.title) +
         (terms.length ? ' [' + terms.join(' / ') + ']' : ''),
     );
     const climate=this.lab.sim.world.depthGradient, player=this.lab.wizard.player;
     if(climate) {
       const y=Math.max(0,Math.min(climate.temperature.length-1,Math.floor(player.y+3)));
       const oxygen=Math.round(100*this.lab.sim.atmosphere.oxygenAt(player.x+3,y));
-      const warning=oxygen<35?' · 缺氧！':'';
-      say(this.gradient,'深度 '+r.floor+' · 地温 '+Math.round(climate.temperature[y])+'°C · 氧 '+oxygen
-        +'% · 压 '+climate.pressure[y].toFixed(1)+' atm'+warning);
+      const warning=oxygen<35?t(' · 缺氧！'):'';
+      say(this.gradient,t('深度 ')+r.floor+t(' · 地温 ')+Math.round(climate.temperature[y])+t('°C · 氧 ')+oxygen
+        +t('% · 压 ')+climate.pressure[y].toFixed(1)+' atm'+warning);
     } else say(this.gradient,'');
     this.mobile.update(this.lab);
-    say(this.tally, '金币 ' + r.gold + ' · 击杀 ' + r.kills + ' · 环境击杀 ' + r.envKills);
+    say(this.tally, t('金币 ') + r.gold + t(' · 击杀 ') + r.kills + t(' · 环境击杀 ') + r.envKills);
     const w=this.lab.wizard.wands;
     this.ascension.update(this.lab);
     const nearby = this.lab.gear.nearby;
@@ -282,15 +283,15 @@ export class DungeonHUD {
       !local && !tracking && !vault && !station;
     say(
       this.portal,
-      bossPortal ? r.floor === 4 ? '接触炼金核心，选择去向 · E / ↓' : '战后出口 · E / ↓' :
+      bossPortal ? r.floor === 4 ? t('接触炼金核心，选择去向 · E / ↓') : t('战后出口 · E / ↓') :
       this.lab.overExit
         ? r.floor === 4
-          ? '拾取炼金核心 · E / ↓'
-          : r.floor === 3 && this.lab.large ? '进入法拉第牢笼 · E / ↓' : '进入圣山 · E / ↓'
+          ? t('拾取炼金核心 · E / ↓')
+          : r.floor === 3 && this.lab.large ? t('进入法拉第牢笼 · E / ↓') : t('进入圣山 · E / ↓')
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
-          : this.lab.chestNearby >= 0 ? '打开宝箱 · E / ↓'
-          : vault ? '密库 · 布置样品' : station ? station.name + ' · 交互' : contract?.prompt ?? '',
+          : this.lab.chestNearby >= 0 ? t('打开宝箱 · E / ↓')
+          : vault ? t('密库 · 布置样品') : station ? term(station.name) + t(' · 交互') : contract?.prompt ?? '',
     );
     if (nearby?.beacon || key === 'ascend') this.portal.hidden = true;
     if (this.lastState !== key) {
@@ -303,9 +304,9 @@ export class DungeonHUD {
     const selected = r.choices[r.selected], modular = isModular(this.lab);
     this.reroll.disabled = !!selected || r.gold < r.rerollCost;
     this.reroll.hidden = !!selected || modular;
-    say(this.reroll, '刷新 · ' + r.rerollCost + ' 金');
-    say(this.footer, selected ? '✓ 已领取 · ' + selected.title : '免费奖励 · 三选一');
-    say(this.onward, selected ? '进入第 ' + (r.floor + 1) + ' 层 →' : '↑ 选一份奖励');
+    say(this.reroll, t('刷新 · ') + r.rerollCost + t(' 金'));
+    say(this.footer, selected ? t('✓ 已领取 · ') + selected.title : t('免费奖励 · 三选一'));
+    say(this.onward, selected ? t('进入第 ') + (r.floor + 1) + t(' 层 →') : t('↑ 选一份奖励'));
   }
   refresh() {
     if (!this.current) return;
@@ -341,24 +342,24 @@ export class DungeonHUD {
       const next = r.nextPlan(),
         terms = mutations(next.mutatorIds);
       const preview =
-        '下一层：' +
-        (BIOMES[next.biomeId as BiomeId]?.name || '未知') +
-        (terms.length ? ' · ' + terms.join(' / ') : ' · 无异变') +
+        t('下一层：') +
+        term(BIOMES[next.biomeId as BiomeId]?.name || t('未知')) +
+        (terms.length ? ' · ' + terms.join(' / ') : t(' · 无异变')) +
         '。';
-      say(this.title, r.selected < 0 ? '圣山 · 免费奖励三选一' : '圣山 · 已准备好下潜');
+      say(this.title, r.selected < 0 ? t('圣山 · 免费奖励三选一') : t('圣山 · 已准备好下潜'));
       say(
         this.note,
-        preview + (this.lab.wizard.wands.slots[0]?.rig ? '熔炉重铸：生命上限 +8，恢复半条生命。' : '') +
-          (r.selected < 0 ? '点一张卡领取，无需购物或换装。' : '可直接进入下一层。'),
+        preview + (this.lab.wizard.wands.slots[0]?.rig ? t('熔炉重铸：生命上限 +8，恢复半条生命。') : '') +
+          (r.selected < 0 ? t('点一张卡领取，无需购物或换装。') : t('可直接进入下一层。')),
       );
       for (const [i, choice] of r.choices.entries()) {
         const b = document.createElement('button');
         b.type = 'button';
         b.disabled = r.selected >= 0;
         b.setAttribute('aria-pressed', String(r.selected === i));
-        const benefit = choice.kind === 'part' ? '收入零件箱' : choice.kind === 'spell' ? '解锁 · 可换装' :
-          choice.kind === 'perk' ? '被动 · 自动生效' : '强化当前杖';
-        b.append(node('small', r.selected === i ? '✓ 已领取' : benefit), choice.title);
+        const benefit = choice.kind === 'part' ? t('收入零件箱') : choice.kind === 'spell' ? t('解锁 · 可换装') :
+          choice.kind === 'perk' ? t('被动 · 自动生效') : t('强化当前杖');
+        b.append(node('small', r.selected === i ? t('✓ 已领取') : benefit), choice.title);
         const details = document.createElement('span');
         details.textContent = choice.description;
         b.append(details);
@@ -372,24 +373,24 @@ export class DungeonHUD {
       }
       this.updateActions();
     } else if (choice) {
-      say(this.title, '炉心已熄灭 · 选择去向');
-      say(this.note, '可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。');
+      say(this.title, t('炉心已熄灭 · 选择去向'));
+      say(this.note, t('可携核心凯旋，也可保留全部金币、法杖和天赋，从 Depth 5 继续。'));
     } else if (!closed) {
       const v = r.summary(),
         m = Math.floor(v.seconds / 60),
         s = String(v.seconds % 60).padStart(2, '0');
-      say(this.title, r.state === 'victory' ? '携核心凯旋' : '探险结束 · Depth ' + r.floor);
+      say(this.title, r.state === 'victory' ? t('携核心凯旋') : t('探险结束 · Depth ') + r.floor);
       say(
         this.note,
-        '耗时 ' +
+        t('耗时 ') +
           m +
           ':' +
           s +
-          ' · 种子 ' +
+          t(' · 种子 ') +
           v.seed +
-          ' · 击杀 ' +
+          t(' · 击杀 ') +
           v.kills +
-          ' · 环境杀 ' +
+          t(' · 环境杀 ') +
           Math.round(v.envRatio * 100) +
           '%',
       );

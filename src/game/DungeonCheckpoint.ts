@@ -1,7 +1,7 @@
 import { livingResources, validLivingResources } from '../gameplay/LivingResources';
 import { isModular, toolbox } from '../gameplay/DungeonRigging';
 import { mayAssemble, validateToolbox } from '../gameplay/PartsInventory';
-import { decodeKernelLane, encodeKernelLane } from './DungeonKernelCompression';
+import { decodeKernelLane } from './DungeonKernelCompression';
 import { deathJournal } from '../gameplay/EnemyDeaths';
 import { reinforceDungeon } from '../gameplay/DungeonFoundations';
 import { reinforceVaultFrame } from '../gameplay/PhysicalVaultFixtures';
@@ -20,17 +20,15 @@ import { bindCritical } from '../gameplay/EnemyPhysicalContact';
 import type { LoreCheckpoint } from '../lore/LoreDirector';
 import { LoreDirector } from '../lore/LoreDirector';
 import { Wands, type SpellTarget } from '../gameplay/Wands';
-import { decodeSnapshot, encodeSnapshot } from '../sim-core/SnapshotCodec';
-import { loadCheckpoint, saveCheckpoint } from './SimulationCheckpoint';
+import { decodeSnapshot } from '../sim-core/SnapshotCodec';
+import { loadCheckpoint, captureCheckpoint } from './SimulationCheckpoint';
 import { packDungeonGraph, unpackDungeonGraph } from './DungeonStateGraph';
 import { dungeonSaveTypes } from './DungeonSaveTypes';
 import { DungeonActorWake } from './DungeonActorWake';
 import type { GameStructures } from './GameStructures';
 import type { StartRunOptions } from './GameTypes';
 
-const KERNEL = 0x5501, HOST = 0x5502, LANES = 0x5503;
-const sections = [KERNEL, HOST, LANES];
-const VERSION = 1;
+import { encodeDungeonFrame, sections, VERSION } from './DungeonFrameEncoding';
 type WandsState = ReturnType<Wands['exportRuntime']>;
 type Pocket = ReturnType<typeof pocketBottleState>;
 type DiscoveryIds = import('../progression/DiscoverySignals').DiscoveryId[];
@@ -68,7 +66,7 @@ export interface DungeonSaveInput {
   requestedIgnition: boolean;
 }
 
-export async function storeDungeonFrame(input: DungeonSaveInput, quiescentWorker = false) {
+export function captureDungeonFrame(input: DungeonSaveInput, quiescentWorker = false) {
   const d = input.dungeon, sim = d.sim, w = sim.world, tick = sim.ticks;
   insist(d.layout && d.run.state === 'playing' && !d.wizard.player.dead, 'live dungeon required');
   const host: FullHost = {
@@ -79,10 +77,12 @@ export async function storeDungeonFrame(input: DungeonSaveInput, quiescentWorker
     discoveries: input.discoveries, paused: input.paused, requestedIgnition: input.requestedIgnition,
   };
   const graph = packDungeonGraph(host, dungeonSaveTypes, { sim, w });
-  const kernel = await encodeKernelLane(await saveCheckpoint(sim, input.structures, {}, true, quiescentWorker));
-  return encodeSnapshot({ width: w.width, height: w.height, tick, inputSequence: 0, materialVersion: VERSION,
-    sections: [{ id: KERNEL, bytes: kernel }, { id: HOST, bytes: graph.descriptor },
-      { id: LANES, bytes: graph.data }] });
+  const kernel = captureCheckpoint(sim, input.structures, {}, true, quiescentWorker);
+  return { kernel, graph, width: w.width, height: w.height, tick };
+}
+
+export async function storeDungeonFrame(input: DungeonSaveInput, quiescentWorker = false) {
+  return encodeDungeonFrame(captureDungeonFrame(input, quiescentWorker));
 }
 
 export async function restoreDungeonFrame(bytes: Uint8Array) {

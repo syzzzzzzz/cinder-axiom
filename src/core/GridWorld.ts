@@ -91,7 +91,26 @@ export class GridWorld {
     this.crystalOptics = false;
     this.bgColorRGBA.fill(0);
     this.tempNext.fill(0);
-    for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) this.set(x, y, AIR);
+    if (this.placementWitness || this.materialPopulationMask) {
+      for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) this.set(x, y, AIR);
+      return;
+    }
+    // Equivalent to painting fresh air, including the per-pixel deterministic albedo.
+    this.chunks?.wakeRect(0, 0, this.width - 1, this.height - 1);
+    this.mat.fill(AIR);
+    this.flags.fill(0);
+    this.life.fill(aging[AIR]);
+    this.moisture.fill(0);
+    this.acidStrength.fill(0);
+    this.flowDir.fill(0);
+    this.temp.fill(startTemperature[AIR]);
+    this.tempFraction.fill(0);
+    this.phaseHeat.fill(0);
+    this.burn.fill(0);
+    this.charge.fill(0);
+    this.lightMetaRGBA.fill(meta(AIR));
+    for (let y = 0, i = 0; y < this.height; y++)
+      for (let x = 0; x < this.width; x++) this.colorRGBA[i++] = color(AIR, x, y);
   }
   set(x: number, y: number, m: number, localReaction = false) {
     if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;

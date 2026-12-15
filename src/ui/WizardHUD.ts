@@ -1,3 +1,5 @@
+import { rigLabel } from '../i18n/rig';
+import { t, term } from '../i18n/messages';
 import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
 import './living-resources.css';
 import { BELT_SIZE } from '../gameplay/WandBelt';
@@ -22,7 +24,7 @@ function addOptions<K extends string>(
   for (const k of choices) {
     const opt = document.createElement('option');
     opt.value = k;
-    opt.textContent = labels[k];
+    opt.textContent = term(labels[k]);
     el.append(opt);
   }
 }
@@ -69,7 +71,7 @@ export class WizardHUD {
     addOptions(this.projectiles, ALL_PROJECTILES, PROJECTILE_NAMES);
     this.amp.id = 'ampSlot';
     this.ampLabel.htmlFor = this.amp.id;
-    this.ampLabel.textContent = '③ 增幅';
+    this.ampLabel.textContent = t('③ 增幅');
     this.projectiles.after(this.ampLabel, this.amp);
     addOptions(this.amp, Object.keys(AMPS) as Amp[], AMPS);
     const row = get('wandSlots');
@@ -142,8 +144,8 @@ export class WizardHUD {
     this.program.show(this.run?.state === 'rest' && !slot.rig);
     this.ampLabel.hidden = this.amp.hidden = !this.run;
     const triggerLabel = this.modifiers.labels?.[0], carrierLabel = this.projectiles.labels?.[0];
-    if (triggerLabel) say(triggerLabel, this.run ? '① 触发' : '修饰符');
-    if (carrierLabel) say(carrierLabel, this.run ? '② 载体' : '投射物');
+    if (triggerLabel) say(triggerLabel, this.run ? t('① 触发') : t('修饰符'));
+    if (carrierLabel) say(carrierLabel, this.run ? t('② 载体') : t('投射物'));
     this.amp.value = slot.amplifier;
     this.amp.disabled = this.run?.state !== 'rest';
     for (const o of this.amp.options) o.disabled = !this.run?.amplifiers.includes(o.value as Amp);
@@ -162,44 +164,44 @@ export class WizardHUD {
         a = w.slots[i];
       b.hidden = !a && (!this.run || !!slot.rig);
       if (!a) {
-        b.title = '拾取新法杖后装入这里';
+        b.title = t('拾取新法杖后装入这里');
         b.setAttribute('aria-pressed', 'false');
         continue;
       }
       b.setAttribute('aria-pressed', String(i === w.selected));
-      b.title = a.rig ? a.name + ' · 电容 ' + RIG_CAPACITY + ' · 入水冷却' :
+      b.title = a.rig ? rigLabel(a.rig, a.name) + t(' · 电容 ') + RIG_CAPACITY + t(' · 入水冷却') :
         MODIFIER_NAMES[a.modifier] +
         ' ＋ ' +
         PROJECTILE_NAMES[a.projectile] +
         (this.run ? ' → ' + AMPS[a.amplifier] : '') +
-        '｜施放 ' +
+        t('｜施放 ') +
         castDelayTicks(a) +
-        ' 帧，充能 ' +
+        t(' 帧，充能 ') +
         a.rechargeTime +
-        ' 帧，法力 ' +
+        t(' 帧，法力 ') +
         a.manaMax +
-        '，回魔 ' +
+        t('，回魔 ') +
         a.manaRegen +
-        '/秒，散射 ' +
+        t('/秒，散射 ') +
         wandSpread(a) +
         '°';
     }
     say(
       this.stats,
-      slot.rig ? '耗能 ' + w.manaCost() + ' · 借火热 / 导电充能 · 液体散热' : '耗魔 ' +
+      slot.rig ? t('耗能 ') + w.manaCost() + t(' · 借火热 / 导电充能 · 液体散热') : t('耗魔 ') +
         w.manaCost() +
-        ' · 施放 ' +
+        t(' · 施放 ') +
         castDelayTicks(slot) +
-        ' 帧 · 充能 ' +
+        t(' 帧 · 充能 ') +
         (slot.amplifier === 'BLOOD' ? Math.ceil(slot.rechargeTime / 2) : slot.rechargeTime) +
-        ' 帧 · 回魔 ' +
+        t(' 帧 · 回魔 ') +
         slot.manaRegen +
-        '/秒 · 散射 ' +
+        t('/秒 · 散射 ') +
         wandSpread(slot) +
         '°',
     );
     this.paint.setAttribute('aria-pressed', String(lab.paint));
-    say(this.paint, lab.paint ? '切回法杖' : '切到画笔');
+    say(this.paint, lab.paint ? t('切回法杖') : t('切到画笔'));
     this.update();
   }
   private stain(el: HTMLElement, label: string, value: number) {
@@ -224,7 +226,7 @@ export class WizardHUD {
       if (b.getAttribute('aria-pressed') !== selected) b.setAttribute('aria-pressed', selected);
       updateWandWarning(b, wand, i);
       const count = wand?.infusion?.remaining;
-      const text=count ? '灌注 ×'+count : '';
+      const text=count ? t('灌注 ×')+count : '';
       if (b.dataset.infusion !== text) b.dataset.infusion=text;
     });
     this.panel.dataset.x = player.x.toFixed(1);
@@ -236,8 +238,8 @@ export class WizardHUD {
     this.stat(this.hp, this.hpText, player.hp, player.maxHp,
       live ? Math.ceil(player.hp) + '/' + player.maxHp : undefined);
     if (live) {
-      this.hp.title = '生命 ' + this.hpText.textContent + ' · 可抢救 ' + Math.ceil(r.wound) +
-        ' · 水膜 ' + Math.ceil(r.film) + ' · 铁壳 ' + Math.ceil(r.shell);
+      this.hp.title = t('生命 ') + this.hpText.textContent + t(' · 可抢救 ') + Math.ceil(r.wound) +
+        t(' · 水膜 ') + Math.ceil(r.film) + t(' · 铁壳 ') + Math.ceil(r.shell);
     }
     this.wound.style.left = (player.hp / player.maxHp * 100) + '%';
     this.wound.style.width = (r.wound / player.maxHp * 100) + '%';
@@ -245,42 +247,42 @@ export class WizardHUD {
     this.armor.dataset.shell = String(r.shell > 0);
     this.pressure.hidden = !live;
     this.pressure.value = Math.round(r.pressure);
-    this.pressure.title = '气压囊 ' + this.pressure.value + '% · 蒸汽与上升风补充';
+    this.pressure.title = t('气压囊 ') + this.pressure.value + t('% · 蒸汽与上升风补充');
     this.heat.hidden = !rig;
     this.heat.value = Math.round(slot.heat ?? 0);
-    this.heat.title = '热容 ' + this.heat.value + '%' + (slot.overheated ? ' · 过载停机' : '');
-    say(this.energyLabel, rig ? '蓄能' : '法力');
+    this.heat.title = t('热容 ') + this.heat.value + '%' + (slot.overheated ? t(' · 过载停机') : '');
+    say(this.energyLabel, rig ? t('蓄能') : t('法力'));
     this.stat(this.stamina, this.staminaText, player.stamina, player.staminaMax);
     const energy = rig ? rigCharge(slot) : slot.mana;
     const energyLabel = rig ? Math.round(energy) + '·' + this.heat.value + '%' : undefined;
     this.stat(this.mana, this.manaText, energy, rig ? RIG_CAPACITY : slot.manaMax, energyLabel);
-    this.stain(this.wet, '湿', player.stains.wet);
-    this.stain(this.oil, '油', player.stains.oiled);
-    this.stain(this.acid, '酸', player.stains.corroded);
-    this.stain(this.fire, '火', player.stains.burning);
+    this.stain(this.wet, t('湿'), player.stains.wet);
+    this.stain(this.oil, t('油'), player.stains.oiled);
+    this.stain(this.acid, t('酸'), player.stains.corroded);
+    this.stain(this.fire, t('火'), player.stains.burning);
     say(
       this.target,
       target.hp > 0
-        ? '试炼靶 ' +
+        ? t('试炼靶 ') +
             Math.ceil(target.hp) +
-            ' HP · 湿 ' +
+            t(' HP · 湿 ') +
             Math.round(target.wet) +
             '%' +
             (target.lastHit ? ' · ' + target.lastHit : '')
-        : '试炼靶已击倒',
+        : t('试炼靶已击倒'),
     );
     say(
       this.message,
-      player.cursedVulnerable ? '诅咒易伤 ×2 · ' + Math.ceil(player.cursedVulnerable / 60) + 's' :
+      player.cursedVulnerable ? t('诅咒易伤 ×2 · ') + Math.ceil(player.cursedVulnerable / 60) + 's' :
       player.stains.stunTicks
-        ? '电击麻痹'
+        ? t('电击麻痹')
         : this.lab.paint
-          ? '画笔模式'
+          ? t('画笔模式')
           : player.stains.burning > 0
-            ? '着火了，找水池！'
+            ? t('着火了，找水池！')
             : '',
     );
     this.death.hidden = this.panel.hidden || !!this.run || !player.dead;
-    if (player.dead) say(this.cause, '伤害来源：' + (player.lastDamageSource || '未知'));
+    if (player.dead) say(this.cause, t('伤害来源：') + (player.lastDamageSource || t('未知')));
   }
 }

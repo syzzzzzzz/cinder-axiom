@@ -1,5 +1,6 @@
 import { displayShaderSources, fullscreenSource } from './RenderPrograms';
 import { cascadeShaderSources } from './RadianceCascades';
+import photometer from './shaders/probe_photometer.frag?raw';
 import { afterPaint, discardWarmPrograms, warmPrograms } from './ShaderWarmup';
 import { rcRecoveryBlock } from './RcCompatibility';
 import type { GL } from './GLPasses';
@@ -39,7 +40,7 @@ export class DeferredPipeline {
       if (!valid()) return;
       const sources = gl.getExtension('EXT_color_buffer_float') && !rcRecoveryBlock()
         ? [...displayShaderSources, ...cascadeShaderSources] : displayShaderSources;
-      await warmPrograms(gl, fullscreenSource, sources, valid);
+      await warmPrograms(gl, fullscreenSource, [...sources, photometer], valid);
       if (!valid()) return;
       initialize();
       draw();

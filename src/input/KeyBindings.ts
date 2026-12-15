@@ -35,7 +35,7 @@ export function formatBinding(value: string) {
 }
 const storageKey = 'cinder.controls.v1';
 type Prefs = Pick<Storage, 'getItem' | 'setItem'>;
-export type Held = 'left' | 'right' | 'thrust' | 'cast' | 'dive';
+export type Held = 'left' | 'right' | 'thrust' | 'cast' | 'dive' | 'roll';
 
 export class KeyBindings {
   private values = { ...defaults };

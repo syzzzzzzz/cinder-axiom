@@ -56,9 +56,9 @@ try {
     ...window.consentAudit,
     journal: localStorage.getItem('mininoita.telemetry.events.v1'),
   }));
-  const round = () => page.evaluate(() => {
+  const round = () => page.evaluate(async () => {
     const api = window.__GAME_API__;
-    api.startRoguelike('GRAMMAR-BLIND-14', { recordPlaytest: true, starterKit: 'oil', biomeId: 'MINES' });
+    await api.startRoguelike('GRAMMAR-BLIND-14', { recordPlaytest: true, starterKit: 'oil', biomeId: 'MINES' });
     api.setMode('MENU');
   });
   const empty = { calls: [], aborted: [], canceled: [], journal: null };

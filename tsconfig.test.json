@@ -24,6 +24,8 @@
     "src/physics/**/*.ts",
     "src/audio/**/*.ts",
     "src/render/LightField.ts",
+    "src/render/ShaderWarmup.ts",
+    "src/i18n/**/*.ts",
     "src/render/LightDiscoveries.ts",
     "src/ui/LabOptics.ts",
     "src/render/GpuProfiler.ts",

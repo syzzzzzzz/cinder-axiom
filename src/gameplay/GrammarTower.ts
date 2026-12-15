@@ -45,8 +45,20 @@ function stands(g:GrammarCanvas) {
   for(let i=out.length-1;i>0;i--){const j=Math.floor(g.rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
   return out;
 }
-export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,biome:BiomeId,
-  mutators:readonly string[],art:boolean,fallback?:string):Draft {
+export type FloorStage = 'terrain' | 'route' | 'art' | 'fixtures' | 'validation' | 'vault' | 'finish';
+export function completeFloor<T>(steps: Generator<FloorStage, T>): T {
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+export function stampGrammarTower(...args: Parameters<typeof grammarSteps>) {
+  return completeFloor(grammarSteps(...args));
+}
+
+export function* grammarSteps(sim:SimulationEngine,seed:string,depth:number,biome:BiomeId,
+  mutators:readonly string[],art:boolean,fallback?:string): Generator<FloorStage, Draft> {
+  yield 'terrain';
   sim.resize(1600,960);
   const g=new GrammarCanvas(seed+'|'+biome),cfg=BIOME_GRAMMAR[biome];
   const route=planLandmarkFirst(g,biome);
@@ -68,8 +80,10 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
   const rect=(x:number,y:number,width:number,height:number,m:number)=>{
     for(let j=y;j<y+height;j++)for(let i=x;i<x+width;i++)w.set(i,j,m);
   };
+  yield 'terrain';
   const surge=mutators.includes('CRUDE_SURGE');
   for(let y=0;y<60;y++) for(let x=0;x<100;x++){
+    if (x === 0 && y && y % 15 === 0) yield 'terrain';
     const k=g.tiles[y][x],px=x*16,py=y*16,cell=point({x,y});
     let m=palette[k];
     if(x<2||x>=98||y<3||y>=57)m=M.OBSIDIAN;
@@ -113,8 +127,10 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
     s.chamber,s.wall,...out.entities,...out.chests,...g.devices,out.exit,
     {x:spawn.x-100,y:spawn.y-100,width:200,height:200},...out.weakPoints.map(v=>({...v,height:88}))];
   if (depth === 1) avoid.push(cutOpeningWalk(w, out, placed));
+  yield 'route';
   const landingWalk=finishTerminalWalk(w,out,s);
   avoid.push(runway, ...landingWalk);
+  yield 'route';
   const apron = groundExit(w,out);
   if (apron) avoid.push(apron);
   if(art){
@@ -130,9 +146,12 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
           avoid.push({x:x*16,y:y*16,width:16,height:16});
       }
     }
+    yield 'art';
     paintDungeonBackdrop(w,rooms,biome,seed);
     decorateLandmark(w,landmark,biome);
+    yield 'art';
     paintDungeonMasonry(w,biome);
+    yield 'fixtures';
     out.fixtures=decorateDungeon(w,rooms,biome,{seed,surge,avoid,backdropAlreadyPainted:true});
     appendCanopyLamps(w,biome,out.fixtures);
   }
@@ -148,11 +167,13 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
     const i=(s.wall.y+y)*1600+s.wall.x+((y>>2)%4);w.colorRGBA[i]=0xff514951;
   }
   for(let x=1;x<=38;x++)w.bgColorRGBA[(s.wall.y+18+(x>21?4:0))*1600+s.wall.x-x]=0xff335776;
+  yield 'route';
   groundExit(w,out);
   reinforceDungeon(w, out);
   registerOneWayPlatforms(w,out.oneWayPlatforms);
   sim.dirty.curr.rect(0,0,1599,959);sim.changed=true;
   if(placed){
+    yield 'validation';
     let accessible=false;
     const validation=validateDungeonMap(w,out,poses=>{accessible=reachableRoom(placed,poses);});
     // A branch can leave the exit reachable but split the common air return behind a vent.
@@ -165,7 +186,7 @@ export function stampGrammarTower(sim:SimulationEngine,seed:string,depth:number,
       const failed=Object.keys(validation).filter(key=>validation[key as keyof typeof validation]===false);
       const why=!accessible?'unreachable':split?'split return':unsupported?'unsupported pool':failed.join(',');
       const reason=placed.id+': '+why;
-      return stampGrammarTower(sim,seed,depth,biome,mutators,art,reason);
+      return yield* grammarSteps(sim,seed,depth,biome,mutators,art,reason);
     }
     out.blueprintIds.push(placed.id);
     out.blueprintPlacement=placed;

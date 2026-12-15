@@ -14,9 +14,9 @@ try {
   const desktop = await browser.newPage({viewport:{width:1280,height:720}});
   await desktop.goto(launch.resolvedUrls.local[0] + '?skipBench=1');
   await desktop.waitForFunction(() => window.__GAME_API__);
-  report.fields = await desktop.evaluate(() => {
+  report.fields = await desktop.evaluate(async () => {
     const api = window.__GAME_API__;
-    api.startRoguelike('AUDIT-PLAIN', {chooseKit:true, biomeId:'CORROSIVE'});
+    await api.startRoguelike('AUDIT-PLAIN', {chooseKit:true, biomeId:'CORROSIVE'});
     api.chooseStarter('storm');
     api.setPaused(true);
     const d = window.__MININOITA__.dungeon, s = d.sim, w=s.world, p=d.wizard.player;
@@ -101,9 +101,9 @@ try {
   const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
   await phone.goto(launch.resolvedUrls.local[0] + '?native=android&touch=1&skipBench=1');
   await phone.waitForFunction(() => window.__GAME_API__);
-  await phone.evaluate(() => {
+  await phone.evaluate(async () => {
     const api=window.__GAME_API__;
-    api.startRoguelike('AUDIT-PLAIN',{chooseKit:true,biomeId:'CORROSIVE'});api.chooseStarter('storm');
+    await api.startRoguelike('AUDIT-PLAIN',{chooseKit:true,biomeId:'CORROSIVE'});api.chooseStarter('storm');
   });
   report.portrait=await phone.evaluate(() => {
     const w=document.querySelector('#world'), bounds=w.getBoundingClientRect();

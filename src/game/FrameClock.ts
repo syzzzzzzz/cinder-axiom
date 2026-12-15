@@ -1,4 +1,8 @@
 export const FIXED_STEP_MS = 1000 / 60;
+/** The decorative menu runs at 20 Hz and never queues a burst of missed ticks. */
+export function menuDelta(ms: number) {
+  return Math.min(3 * FIXED_STEP_MS, Math.max(0, ms)) / 3;
+}
 /** Snap coarsened 60 Hz rAF deltas (within +/-1.5 ms) to exact 1-tick cadence to prevent 0-1-2 beat judder. */
 export function snapDisplayDelta(deltaMs: number, timeScale: number) {
   return timeScale === 1 && deltaMs >= FIXED_STEP_MS - 1.5 && deltaMs <= FIXED_STEP_MS + 1.5

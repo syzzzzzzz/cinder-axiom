@@ -31,10 +31,10 @@ try {
   const url = server.resolvedUrls.local[0] + '?skipBench=1&touch=1';
   await page.goto(url);
   await page.waitForFunction(() => !!window.__GAME_API__);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
-    api.startRoguelike('GRAMMAR-BLIND-14', { biomeId: 'MINES', starterKit: 'oil' });
+    await api.startRoguelike('GRAMMAR-BLIND-14', { biomeId: 'MINES', starterKit: 'oil' });
     api.setPaused(false);
   });
   const button = page.locator('#hubPauseLayer #qaBug');

@@ -61,9 +61,9 @@ async function run(browser, width, height) {
       casts: w.wands.casts, tap: w.fireTap, grounded: p.grounded, sandboxed: d.run.isSandboxed,
       controls: document.querySelector('#touch-controls').dataset.mode };
   });
-  const plaque = await page.evaluate(seed => {
+  const plaque = await page.evaluate(async seed => {
     const api = window.__GAME_API__;
-    api.startRoguelike(seed, { biomeId: 'MINES', starterKit: 'oil' });
+    await api.startRoguelike(seed, { biomeId: 'MINES', starterKit: 'oil' });
     const d = window.__MININOITA__.dungeon, q = d.tower.plaque, p = d.wizard.player;
     if (!q || q.biome !== 'MINES' || !d.tower.validation.valid) throw Error('Invalid generated landing');
     // Only initial placement; no AI, archive, interaction or movement flags touched.

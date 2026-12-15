@@ -43,7 +43,7 @@ try {
       const { drawSurveyLabels } = await import('/scripts/survey-labels.mjs');
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
-      api.startRoguelike(seed, { biomeId: biome });
+      await api.startRoguelike(seed, { biomeId: biome });
       if (boss) api.jumpToBoss();
       else api.spawnLandmark(id);
       api.setPaused(true);

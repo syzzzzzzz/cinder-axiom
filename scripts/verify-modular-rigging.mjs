@@ -67,10 +67,10 @@ async function play(ctx, mobile, issues, url) {
   const launch = async () => {
     await page.goto(url + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
     await page.waitForFunction(() => !!window.__GAME_API__);
-    await page.evaluate(seed => {
+    await page.evaluate(async seed => {
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
-      api.startRoguelike(seed, { biomeId: 'CORROSIVE', starterKit: 'oil' });
+      await api.startRoguelike(seed, { biomeId: 'CORROSIVE', starterKit: 'oil' });
       api.setPaused(false);
     }, seed);
     await step(3);

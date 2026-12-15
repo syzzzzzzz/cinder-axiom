@@ -40,10 +40,10 @@ try {
     await page.goto(serverUrl + '?skipBench=1');
     await page.waitForFunction(() => !!window.__GAME_API__);
     const start = async () => {
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         const api = window.__GAME_API__;
         api.setLightingBackend('legacy');
-        api.startRoguelike('GRAMMAR-BLIND-14', { biomeId: 'MINES', starterKit: 'oil' });
+        await api.startRoguelike('GRAMMAR-BLIND-14', { biomeId: 'MINES', starterKit: 'oil' });
         api.setPaused(false);
       });
       await page.clock.fastForward(17);

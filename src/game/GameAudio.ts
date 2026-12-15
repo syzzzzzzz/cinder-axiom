@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { bindSensory, type SensoryKind } from './SensoryDirector';
 import { HYDROGEN } from '../core/materials';
 import { observationCode, type PhysicalEventRing } from '../core/PhysicalObservations';
@@ -123,13 +124,13 @@ export function createGameAudio(session: GameSession) {
     if (!soundStatus) return;
     let label =
       sound.state === 'running'
-        ? '声音已启用'
+        ? t('声音已启用')
         : sound.state === 'unavailable'
-          ? '当前浏览器不支持声音'
+          ? t('当前浏览器不支持声音')
           : sound.state === 'suspended'
-            ? '点一下启用声音'
-            : '首次交互后启用声音';
-    if (sound.mixer.muted) label = '已静音';
+            ? t('点一下启用声音')
+            : t('首次交互后启用声音');
+    if (sound.mixer.muted) label = t('已静音');
     if (soundStatus.textContent !== label) soundStatus.textContent = label;
     soundStatus.dataset.events = String(sound.renderedEvents);
     const track = sound.music;

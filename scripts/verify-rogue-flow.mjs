@@ -26,10 +26,10 @@ try {
   await waitForGame(page);
   const seed = process.env.FLOW_SEED || 'AUDIT-PLAIN';
   const biome = process.env.FLOW_BIOME || 'CORROSIVE';
-  await page.evaluate(({ seed, biome }) => {
+  await page.evaluate(async ({ seed, biome }) => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
-    api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
+    await api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
     api.setPaused(false);
   }, { seed, biome });
   const step = async (count = 1) => {
@@ -303,10 +303,10 @@ async function checkHandset(browser, url, seed, biome) {
   try {
     await page.goto(url + '?skipBench=1&touch=1&native=android');
     await waitForGame(page);
-    await page.evaluate(({ seed, biome }) => {
+    await page.evaluate(async ({ seed, biome }) => {
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
-      api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
+      await api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
       api.setPaused(false);
     }, { seed, biome });
     const belt = page.locator('#touch-controls [data-touch-id=wand2]');

@@ -12,6 +12,7 @@ export type StartRunOptions = {
   mutatorIds?: readonly string[];
 };
 export type PublicState = {
+  loading: boolean;
   mode: GameMode;
   viewport: { x: number; y: number; width: number; height: number };
   worldWidth: number;

@@ -81,14 +81,15 @@ export class DungeonLab {
       generateTower,
     public cathedralFactory?: typeof generateBossCathedral,
   ) {}
-  start(seed: string, options?: StartOptions) {
+  start(seed: string, options?: StartOptions) { this.prepareStart(seed, options)(); }
+  prepareStart(seed: string, options?: StartOptions) {
     this.breachKills = this.backdraftKills = this.chainKills = 0;
     this.large = !!options;
     this.wizard.reset();
     this.run.start(seed.trim().slice(0, 48) || DEFAULT_DUNGEON_SEED, options);
     if (this.large) this.wizard.wands.startRigKit();
     else this.run.chooseKit(this.wizard.wands, 'oil');
-    this.load(false);
+    return (prepared?: TowerLayout) => this.load(false, false, undefined, true, false, prepared);
   }
   private ensureLargeRun() {
     if (!this.large) {
@@ -122,28 +123,23 @@ export class DungeonLab {
     return true;
   }
   finishStandard() { return this.run.finishStandard(); }
-  enterAbyss() {
+  enterAbyss(prepared?: TowerLayout) {
     if (!this.run.enterAbyss()) return false;
     if (this.boss?.dead && this.run.floor === 5) emitDiscovery(this.sim.world,'D10');
-    this.load(true);
+    this.load(true, false, undefined, true, false, prepared);
     return true;
   }
-  private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test, annex = false) {
+  private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test, annex = false,
+    prepared?: TowerLayout) {
     this.biomeContraptions?.dispose(); this.discoveries.floor(keepHealth);
     const p = this.wizard.player, health = p.hp, capacity = p.maxHp, curse = p.cursedVulnerable;
     if (this.large) {
       const sideHall = annex || openBoss && this.run.floor !== 3 && physicalBossDepth(this.run.floor);
-      const t=sideHall ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
+      const t = prepared ?? (sideHall ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
         !test && this.run.floor === 4 && this.cathedralFactory ?
         this.cathedralFactory(this.sim,this.run.seed) : this.towerFactory(
-        this.sim,
-        this.run.seed,
-        this.run.floor,
-        this.run.biomeId as BiomeId,
-        this.run.mutatorIds,
-        true,
-        fixture,
-      );
+          this.sim, this.run.seed, this.run.floor, this.run.biomeId as BiomeId, this.run.mutatorIds, true, fixture,
+        ));
       this.tower = this.layout = t; this.sim.enableWorldElectromagnetism();
       this.effects = applyMutators(
         this.sim,
@@ -255,9 +251,9 @@ export class DungeonLab {
     if (ok) this.perks();
     return ok;
   }
-  descend() {
+  descend(prepared?: TowerLayout) {
     if (!this.run.descend()) return false;
-    this.load(true);
+    this.load(true, false, undefined, true, false, prepared);
     return true;
   }
   step() {

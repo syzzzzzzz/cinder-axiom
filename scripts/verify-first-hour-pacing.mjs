@@ -28,9 +28,9 @@ try {
   });
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
   await page.waitForFunction(() => !!window.__GAME_API__);
-  const opening = await page.evaluate(() => {
+  const opening = await page.evaluate(async () => {
     const api = window.__GAME_API__;
-    api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
+    await api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
     api.setPaused(false);
     const d = window.__MININOITA__.dungeon, p = d.wizard.player, start = d.tower.chests.at(-1);
     return { spawn: [p.x, p.y], maxHp:p.maxHp, cache: [start.x, start.y], threats: d.enemies.audioTargets.slice(-2)

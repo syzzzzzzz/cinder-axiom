@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { worldLabel } from '../ui/WorldLettering';
 import { MUTATOR_NAMES } from './Mutators';
 import { BIOMES } from './Biomes';
@@ -12,16 +13,16 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
     const player = d.wizard.player;
     const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
     if (valve && !d.overExit && d.chestNearby < 0) {
-      const text = valve.d.kind === 'sluice' ? '放水泄压' : valve.on ? '关闭风阀' : '开启风阀';
+      const text = valve.d.kind === 'sluice' ? t('放水泄压') : valve.on ? t('关闭风阀') : t('开启风阀');
       worldLabel(c, '[E / ↓] ' + text, valve.d.x, valve.d.y - 13, 'action', '#dbbdff');
     }
     if (!d.boss && (d.overExit || d.chestNearby >= 0)) {
       const p = d.wizard.player,
         l = d.overExit
           ? d.run.floor === 4
-            ? '[E / ↓] 拾取炼金核心'
-            : d.large && d.run.floor === 3 ? '[E / ↓] 进入法拉第牢笼' : '[E / ↓] 进入圣山'
-          : '[E / ↓] 打开宝箱',
+            ? t('[E / ↓] 拾取炼金核心')
+            : d.large && d.run.floor === 3 ? t('[E / ↓] 进入法拉第牢笼') : t('[E / ↓] 进入圣山')
+          : t('[E / ↓] 打开宝箱'),
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),
         py = Math.max(oy + 15, p.y - 9);
       worldLabel(c, l, px, py, 'action', '#dbbdff');

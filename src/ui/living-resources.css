@@ -15,7 +15,9 @@ body #wizardHUD[data-living=true] .stat output { text-align: end; }
 }
 #recoverableWound {
   height: 6px; top: calc(50% - 3px);
-  background: repeating-linear-gradient(120deg,#a4444e 0 2px,#54242e 2px 4px);
+  /* Keep the first damage frame cheap on GPU rasterizers, even for a subpixel wound. */
+  background: #b64b58;
+  box-sizing: border-box; border-bottom: 2px solid #702631;
 }
 #outerArmor { top: calc(50% + 4px); left: 0; height: 2px; background: #a7e8ea; }
 #outerArmor[data-shell=true] { background: #d3b67c; }

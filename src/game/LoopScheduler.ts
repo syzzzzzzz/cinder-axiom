@@ -8,7 +8,7 @@ import type { SceneEvents } from './SceneEvents';
 import type { RuntimeActions } from './RuntimeActions';
 import * as ui from '../ui/HUD';
 
-import { snapDisplayDelta, type FrameClock } from './FrameClock';
+import { menuDelta, snapDisplayDelta, type FrameClock } from './FrameClock';
 import type { PerformanceRuntime } from './PerformanceRuntime';
 import type { RunTelemetry } from './RunTelemetry';
 /** Advances at most five fixed simulation ticks per displayed frame, keeping hit-stop/death time independent of the GPU. */
@@ -53,6 +53,15 @@ export function createLoopScheduler(
     );
   }
   function frame(now: number) {
+    if (session.loading) {
+      // An unfinished floor has no playable actors. Never step, draw or catch up its loading time.
+      primed = false;
+      last = fpsAt = now;
+      frames = 0;
+      clock.reset();
+      requestAnimationFrame(frame);
+      return;
+    }
     updateInput?.();
     telemetry.sync();
     // The benchmark owns a different world and context; don't render the current game underneath.
@@ -84,7 +93,10 @@ export function createLoopScheduler(
     const rate = session.isMenu() ? 1 : session.timeScale;
     const bossAge = session.isDungeon() ? session.dungeon.enemies.deaths.bossAge : -1;
     const effRate = reducedMotion() ? rate : rate * (juice?.deathScale ?? 1) * (bossAge >= 0 && bossAge < 9 ? .25 : 1);
-    clock.advance(snapDisplayDelta(delta, effRate), effRate, shouldStop, sampleTick);
+    // Skipped generation frames are not a backlog of game time.
+    const playableDelta = !primed && session.isDungeon() ? Math.min(delta, 1000 / 60) : delta;
+    const stepDelta = session.isMenu() ? menuDelta(delta) : snapDisplayDelta(playableDelta, effRate);
+    clock.advance(stepDelta, effRate, shouldStop, sampleTick);
     const drawStart = performance.now();
     view.render(now, delta, tickBefore, hud);
     session.lore.frame(now);

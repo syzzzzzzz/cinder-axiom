@@ -61,9 +61,9 @@ try{
 
   await page.goto(url);
   await page.waitForFunction(()=>!!window.__GAME_API__);
-  await page.evaluate(()=>{
+  await page.evaluate(async ()=>{
     window.__GAME_API__.setLightingBackend('legacy');
-    window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
+    await window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
     const d=window.__MININOITA__.dungeon,q=d.tower.plaque,p=d.wizard.player;
     d.enemies.audioTargets.length=0;
     if(!q)throw Error('Expected map-validated traversable plaque landing.');
@@ -135,8 +135,8 @@ try{
 
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('#world').isVisible(),true);
-  await page.evaluate(()=>{
-    window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
+  await page.evaluate(async ()=>{
+    await window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
   });
   await arm('cast');
   const portrait=await onScreen(390,844);
@@ -146,8 +146,8 @@ try{
   await desktop.goto(url);
   await desktop.waitForFunction(()=>!!window.__GAME_API__);
   assert.equal(await desktop.locator('#touch-controls').isVisible(),false);
-  await desktop.evaluate(()=>{
-    window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
+  await desktop.evaluate(async ()=>{
+    await window.__GAME_API__.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES',chooseKit:false});
     const d=window.__MININOITA__.dungeon,q=d.tower.plaque,p=d.wizard.player;
     d.enemies.audioTargets.length=0;
     p.x=q.x-p.width/2;p.y=q.y-p.height/2;p.vx=p.vy=0;p.immunity=10000;

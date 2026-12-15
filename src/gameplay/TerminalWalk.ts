@@ -1,6 +1,6 @@
 import type { GridWorld } from '../core/GridWorld';
 import { AIR,STONE } from '../core/materials';
-import { terminalLandings } from './MapValidator';
+import { terminalLandings, terminalSurvey } from './MapValidator';
 import { dressExitApron, exitApron, exitLanding, portalAtLanding } from './DungeonLandings';
 import type { TowerLayout,TowerRect } from './TowerGen';
 
@@ -12,7 +12,8 @@ const overlaps=(a:TowerRect,b:TowerRect)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<
  * The treasury must meet an accessible walk at a real landing; never waive the closed/open door tests. */
 export function finishTerminalWalk(w:GridWorld,d:TowerLayout,s:Annex){
   const l=d.landmark!,walks:TowerRect[]=[];
-  const poses=terminalLandings(w,d.spawn,d.oneWayPlatforms,d.exit);
+  const survey = terminalSurvey(w,d.spawn,d.oneWayPlatforms);
+  const poses = survey(d.exit);
   const inLandmark=(p:Point)=>p.x>=l.x&&p.x<l.x+l.width&&p.y>=l.y&&p.y<l.y+l.height+16;
   const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
   if(poses.length){
@@ -21,7 +22,7 @@ export function finishTerminalWalk(w:GridWorld,d:TowerLayout,s:Annex){
     if(q){d.exit.x=q.x;d.exit.y=q.y-6;}
   }
   const face={x:s.wall.x-8,y:s.wall.y+s.wall.height-7};
-  const inaccessible=terminalLandings(w,d.spawn,d.oneWayPlatforms,face);
+  const inaccessible = survey(face);
   if(!inaccessible.length)return walks;
   const forbidden:TowerRect[]=[...d.pools,...d.weakPoints.map(p=>({...p,height:100})),
     ...d.enemies.map(e=>({...e,width:16,height:16})),...d.chests.map(e=>({...e,width:4,height:4})),

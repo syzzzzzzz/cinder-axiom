@@ -103,6 +103,11 @@ async function scenario(browser, dist, kind) {
       assert.equal(report.pointer.pending, 'preparing', 'actual tap handled while the render graph is pending');
       assert.ok(report.opened < report.firstPresented, 'menu responds before first completed signal from RC');
       assert.equal(report.init, 'ready');
+      assert.equal(report.link.length, 13, 'display, cascades and probe, with no extra links');
+      if (kind === 'native' && process.env.BOOT_D3D11 === '1') {
+        assert.equal(report.extension, true, 'hardware gate requires the actual KHR extension');
+        assert.ok(report.polls.some(p => p.done), 'KHR must finish before first presentation');
+      }
       if (kind === 'fallback') {
         assert.equal(report.extension, false);
         assert.equal(report.polls.length, 0);
@@ -156,7 +161,8 @@ async function withoutWebGL(dist) {
 }
 
 const browser = await chromium.launch({ executablePath: tools.audioBrowser(chromium),
-  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  args: process.env.BOOT_D3D11 === '1' ? ['--use-angle=d3d11', '--enable-webgl', '--ignore-gpu-blocklist'] :
+    ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const scenarios = [];
   if (before) scenarios.push(await scenario(browser, before, 'baseline'));

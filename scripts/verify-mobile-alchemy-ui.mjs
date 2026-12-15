@@ -78,9 +78,9 @@ try {
       await page.addInitScript(() => localStorage.setItem('cinder.onboarding.v1','done'));
       await page.goto(url+'?skipBench=1'+(mobile?'&native=android&touch=1':''));
       await page.waitForFunction(()=>!!window.__GAME_API__);
-      await page.evaluate(()=>{
+      await page.evaluate(async ()=>{
         const a=window.__GAME_API__;
-        a.startRoguelike('AUDIT-PLAIN',{biomeId:'CORROSIVE',chooseKit:true});
+        await a.startRoguelike('AUDIT-PLAIN',{biomeId:'CORROSIVE',chooseKit:true});
       });
       const loadout = await heading(page,'#runKitPicker');
       await press('#runKitPicker [data-starter-kit=oil]');

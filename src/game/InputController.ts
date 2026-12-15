@@ -264,6 +264,7 @@ export function createInputController(
   bindTimeControls(session, stepOnce, actions.toggle);
   ui.step.onclick = stepOnce;
   window.addEventListener('keydown', (e) => {
+    if (session.loading) return;
     if (session.qaOpen || session.benchmarkActive || hud.riggingBench.visible) return;
     const editing =
       e.target instanceof HTMLElement &&

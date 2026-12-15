@@ -45,9 +45,9 @@ try {
     await page.keyboard.press('Shift');
     await page.waitForFunction(() => window.mixer.state === 'running');
     for (const biomeId of hasTouch ? ['CORROSIVE'] : ['MENU','CORROSIVE','FROZEN_VAULT']) {
-      if (biomeId !== 'MENU') await page.evaluate(biomeId => {
+      if (biomeId !== 'MENU') await page.evaluate(async biomeId => {
         const api = window.__GAME_API__;
-        api.startRoguelike('AUDIT-PLAIN', {biomeId,starterKit:'oil'});
+        await api.startRoguelike('AUDIT-PLAIN', {biomeId,starterKit:'oil'});
         api.setPaused(false);
       },biomeId);
       if (hasTouch) continue;

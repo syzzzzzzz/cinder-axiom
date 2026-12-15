@@ -19,10 +19,10 @@ try{
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port);
   await page.waitForFunction(()=>!!window.__GAME_API__?.getMapValidationReport,null,{timeout:60000});
-  const opened=await page.evaluate(()=>{
+  const opened=await page.evaluate(async ()=>{
     const a=window.__GAME_API__;
     a.setLightingBackend('legacy');
-    const state=a.startRoguelike('MACRO-9A-QA',{biomeId:'MINES'});
+    const state=await a.startRoguelike('MACRO-9A-QA',{biomeId:'MINES'});
     a.setPaused(true);
     return {state,validation:a.getMapValidationReport()};
   });

@@ -9,6 +9,7 @@ export function gameState(session: GameSession): PublicState {
     t = session.isDungeon() ? session.dungeon.tower : null;
   return {
     paused: session.paused,
+    loading: !!session.loading,
     waitingForStarter: session.pendingStarter,
     ticks: session.sim.ticks,
     showcase: session.showcaseId && getShowcase(session.showcaseId)

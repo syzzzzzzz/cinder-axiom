@@ -82,6 +82,7 @@ try{
   });
   await page.screenshot({path:join(dir,'7d-shrine-build.png'),timeout:90000});
   await page.locator('#descendFloor').click({force:true,timeout:60000});
+  await page.locator('.floor-loading').waitFor({state:'detached'});
   assert.equal((await api('getState')).depth,2);
 
   const incident=await page.evaluate(()=>{

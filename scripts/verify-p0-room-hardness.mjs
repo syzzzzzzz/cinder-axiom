@@ -24,10 +24,10 @@ try {
   await page.clock.pauseAt(new Date(+start + 1000));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
   await waitForGame(page);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
-    api.startRoguelike('P0-ROOM-FIXTURE', { biomeId: 'MINES' });
+    await api.startRoguelike('P0-ROOM-FIXTURE', { biomeId: 'MINES' });
     api.setPaused(false);
   });
   await page.clock.fastForward(280);

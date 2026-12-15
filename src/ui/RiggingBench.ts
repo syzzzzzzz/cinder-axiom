@@ -1,3 +1,5 @@
+import { rigLabel } from '../i18n/rig';
+import { t, term } from '../i18n/messages';
 import { PARTS, SLOTS, readyRig, rigStats, type PartId, type Rig, type RigSlot } from '../gameplay/ModularWeapons';
 import { control, node } from './WandInspector';
 import { dismissOnBackdrop } from './MobileDismiss';
@@ -21,8 +23,8 @@ export interface RiggingController {
 }
 
 type Page = 'shop' | 'relics' | 'recipes' | 'codex';
-const labels = { CHASSIS: '膛体', PAYLOAD: '弹仓', FIELD_MOD: '场域', COUPLER: '触发阀' };
-const tabs = { shop: '改装', relics: '遗物法杖', recipes: '配方', codex: '图鉴' };
+const labels = { CHASSIS: t('膛体'), PAYLOAD: t('弹仓'), FIELD_MOD: t('场域'), COUPLER: t('触发阀') };
+const tabs = { shop: t('改装'), relics: t('遗物法杖'), recipes: t('配方'), codex: t('图鉴') };
 const short = (v: number) => Number(v.toFixed(2)).toString();
 const caution = (id: PartId) => id === 'drill' || id === 'acid' ? '⚠ ' : '';
 const symbols: Record<PartId, string> = {
@@ -76,7 +78,7 @@ export class RiggingBench {
   private info = node('div', '', 'rig-stats');
   private feedback = node('output', '', 'rig-feedback');
   private code = node('input');
-  private save = action('save', '保存配方', () => this.store());
+  private save = action('save', t('保存配方'), () => this.store());
   private view = node('div', '', 'rig-library');
   private preview: RigPreview;
   private current: Page = 'shop';
@@ -92,9 +94,9 @@ export class RiggingBench {
     const name = node('form', '', 'rig-name'), range = node('div', '', 'rig-range');
     this.preview.onTrial = rig => this.ctl.onTrial?.(this.frame, rig);
     this.code.id = 'rig-recipe-name';
-    this.code.placeholder = '配方名（可留空）';
+    this.code.placeholder = t('配方名（可留空）');
     this.code.maxLength = 24;
-    this.code.setAttribute('aria-label', '个人配方名');
+    this.code.setAttribute('aria-label', t('个人配方名'));
     this.code.autocomplete = 'off';
     name.onsubmit = e => { e.preventDefault(); this.store(); };
     name.append(this.code, this.save);
@@ -105,9 +107,9 @@ export class RiggingBench {
     for (const page of (ctl.relics ? ['shop','relics','recipes','codex'] : ['shop','recipes','codex']) as Page[]) {
       this.nav.append(action(page, tabs[page], () => this.show(page)));
     }
-    head.append(node('h2', '炼金装配台'), this.nav, action('close', '返回', () => this.close()));
+    head.append(node('h2', t('炼金装配台')), this.nav, action('close', t('返回'), () => this.close()));
     d.id = 'rigging-bench';
-    d.setAttribute('aria-label', '炼金装配台');
+    d.setAttribute('aria-label', t('炼金装配台'));
     d.append(head, this.workspace, this.view, this.feedback);
     d.oncancel = e => { e.preventDefault(); this.close(); };
     d.onclose = () => { if (!d.open) this.preview.stop(); };
@@ -166,7 +168,7 @@ export class RiggingBench {
   private mount() {
     const rig = this.ctl.equipped(this.frame);
     this.frames.replaceChildren();
-    for (const [i, label] of ['主框架', '备用框架'].entries()) {
+    for (const [i, label] of [t('主框架'), t('备用框架')].entries()) {
       const b = control(label, () => {
         this.frame = i;
         this.filter = undefined;
@@ -185,12 +187,12 @@ export class RiggingBench {
       });
       choose.dataset.slot = slot;
       choose.dataset.mounted = id ?? '';
-      choose.append(icon(id), node('span', labels[slot]), node('strong', id ? caution(id) + p!.name : '空槽'));
-      if (p) choose.title = p.hint;
+      choose.append(icon(id), node('span', labels[slot]), node('strong', id ? caution(id) + term(p!.name) : t('空槽')));
+      if (p) choose.title = term(p.hint);
       row.append(choose);
       if (id) {
         const b = action('unmount', '−', () => this.fit(slot, null));
-        b.setAttribute('aria-label', '卸下' + PARTS[id].name);
+        b.setAttribute('aria-label', t('卸下') + term(PARTS[id].name));
         row.append(b);
       }
       this.sockets.append(row);
@@ -199,17 +201,17 @@ export class RiggingBench {
     const data = rigStats(rig), tank = this.ctl.aliquot?.(this.frame) ?? 0;
     this.info.replaceChildren();
     if (readyRig(rig)) {
-      const velocity = rig.CHASSIS === 'prism' || rig.CHASSIS === 'drill' ? '射线' : short(data.speed);
-      for (const [key, v] of [['耗能', data.energy], ['发热', data.heat],
-        ['后坐', short(data.recoil)], ['弹速', velocity]]) {
+      const velocity = rig.CHASSIS === 'prism' || rig.CHASSIS === 'drill' ? t('射线') : short(data.speed);
+      for (const [key, v] of [[t('耗能'), data.energy], [t('发热'), data.heat],
+        [t('后坐'), short(data.recoil)], [t('弹速'), velocity]]) {
         const chip = node('span', key + ' ');
         chip.append(node('b', String(v)));
         this.info.append(chip);
       }
-    } else this.info.append(node('span', '空槽需补齐 · 选择右侧同类零件'));
-    this.feedback.textContent = tank ? '已灌装 ' + tank + ' 格 · 用尽后可换仓' :
-      data.danger ? '⚠ ' + (rig.CHASSIS === 'drill' ? '钻束须按住 0.2 秒才破岩' : '酸液会腐蚀岩壁') :
-      '点零件装入对应槽位 · 试射不消耗局内资源';
+    } else this.info.append(node('span', t('空槽需补齐 · 选择右侧同类零件')));
+    this.feedback.textContent = tank ? t('已灌装 ') + tank + t(' 格 · 用尽后可换仓') :
+      data.danger ? '⚠ ' + (rig.CHASSIS === 'drill' ? t('钻束须按住 0.2 秒才破岩') : t('酸液会腐蚀岩壁')) :
+      t('点零件装入对应槽位 · 试射不消耗局内资源');
     this.preview.set(rig, tank);
     this.save.disabled = !data.ready;
   }
@@ -227,8 +229,8 @@ export class RiggingBench {
       }
     }
     const heading = node('div', '', 'rig-box-title');
-    heading.append(node('strong', '零件工具箱 · ' + spares.length));
-    if (this.filter) heading.append(action('all', '全部', () => { this.filter = undefined; this.tools(); }));
+    heading.append(node('strong', t('零件工具箱 · ') + spares.length));
+    if (this.filter) heading.append(action('all', t('全部'), () => { this.filter = undefined; this.tools(); }));
     this.items.replaceChildren();
     for (const id of new Set(spares)) {
       const part = PARTS[id];
@@ -236,17 +238,17 @@ export class RiggingBench {
       const b = control('', () => this.fit(part.slot, id));
       b.dataset.part = id;
       b.dataset.kind = part.slot;
-      const n = spares.filter(p => p === id).length, legend = caution(id) + part.name + (n > 1 ? ' ×' + n : '');
-      b.append(icon(id), node('strong', legend), node('small', part.hint));
-      b.title = '耗能 ' + part.energy + ' · 发热 ' + part.heat + ' · 后坐 ' + part.recoil + ' · 弹速 ' + part.speed;
+      const n = spares.filter(p => p === id).length, legend = caution(id) + term(part.name) + (n > 1 ? ' ×' + n : '');
+      b.append(icon(id), node('strong', legend), node('small', term(part.hint)));
+      b.title = t('耗能 ') + part.energy + t(' · 发热 ') + part.heat + t(' · 后坐 ') + part.recoil + t(' · 弹速 ') + part.speed;
       this.items.append(b);
     }
     if (!this.items.childElementCount) {
-      this.items.append(node('p', this.filter ? '没有空闲' + labels[this.filter] : '收集据点、精英或密库掉落的零件'));
+      this.items.append(node('p', this.filter ? t('没有空闲') + labels[this.filter] : t('收集据点、精英或密库掉落的零件')));
     }
     if (!this.filter && spares.length > 0 && spares.length <= 2) {
       const hint = node('div', '', 'rig-guide');
-      hint.append(node('strong', '野外可快换弹仓'), node('small', '清理据点收集新零件，带进圣山永久登记。'));
+      hint.append(node('strong', t('野外可快换弹仓')), node('small', t('清理据点收集新零件，带进圣山永久登记。')));
       this.items.append(hint);
     }
     this.box.replaceChildren(heading, this.items);
@@ -254,31 +256,31 @@ export class RiggingBench {
 
   private fit(slot: RigSlot, id: PartId | null) {
     if (!this.ctl.canBuild() || !this.ctl.change(this.frame, slot, id)) {
-      this.feedback.textContent = '暂时不能装配 · 请检查灌装余量和工坊范围';
+      this.feedback.textContent = t('暂时不能装配 · 请检查灌装余量和工坊范围');
       return;
     }
     this.filter = undefined;
     this.refresh();
-    if (id) this.feedback.textContent = caution(id) + PARTS[id].name + ' · ' + PARTS[id].hint;
+    if (id) this.feedback.textContent = caution(id) + term(PARTS[id].name) + ' · ' + term(PARTS[id].hint);
   }
 
   private store() {
     if (!this.visible || this.current !== 'shop' || this.save.disabled || !this.ctl.canBuild()) return;
     const rig = this.ctl.equipped(this.frame);
-    const name = this.code.value.trim() || rigStats(rig).name + ' · ' + PARTS[rig.COUPLER!].name;
+    const name = this.code.value.trim() || rigLabel(rig, rigStats(rig).name) + ' · ' + term(PARTS[rig.COUPLER!].name);
     if (!this.ctl.save(this.frame, name)) {
-      this.feedback.textContent = '未能保存 · 请检查名称、配方数量或本地存储';
+      this.feedback.textContent = t('未能保存 · 请检查名称、配方数量或本地存储');
       return;
     }
     this.code.value = name;
-    this.feedback.textContent = '已保存「' + name + '」 · 在配方页一键装配';
+    this.feedback.textContent = t('已保存「') + name + t('」 · 在配方页一键装配');
   }
 
   private recipeList() {
     const list = this.ctl.recipes(), other = this.ctl.equipped(1 - this.frame);
-    const owned = this.ctl.parts(), label = this.frame === 0 ? '主框架' : '备用框架';
-    this.view.append(node('h3', '私人配方库 · ' + list.length + ' / 24'));
-    if (!list.length) this.view.append(node('p', '在改装页装齐零件，给喜欢的组合取个名字。'));
+    const owned = this.ctl.parts(), label = this.frame === 0 ? t('主框架') : t('备用框架');
+    this.view.append(node('h3', t('私人配方库 · ') + list.length + ' / 24'));
+    if (!list.length) this.view.append(node('p', t('在改装页装齐零件，给喜欢的组合取个名字。')));
     for (const { name, rig } of list) {
       const parts = SLOTS.map(k => rig[k]!);
       const need = parts.filter(id => {
@@ -286,21 +288,21 @@ export class RiggingBench {
         return owned.filter(q => id === q).length <= used;
       });
       const row = node('div', '', 'rig-recipe'), text = node('div');
-      const button = control('装入' + label, () => {
+      const button = control(t('装入') + label, () => {
         if (this.ctl.canBuild() && this.ctl.apply(this.frame, name)) {
           this.filter = undefined;
           this.show('shop');
-          this.feedback.textContent = '已装配「' + name + '」';
-        } else this.feedback.textContent = '未装配 · 请先用完已灌装的弹仓或收集缺少的零件';
+          this.feedback.textContent = t('已装配「') + name + t('」');
+        } else this.feedback.textContent = t('未装配 · 请先用完已灌装的弹仓或收集缺少的零件');
       });
       button.dataset.apply = name;
       button.disabled = need.length !== 0;
-      text.append(node('strong', name), node('small', parts.map(id => PARTS[id].name).join(' / ')));
-      if (need.length) text.append(node('em', '待收集或卸下：' + need.map(id => PARTS[id].name).join('、')));
+      text.append(node('strong', name), node('small', parts.map(id => term(PARTS[id].name)).join(' / ')));
+      if (need.length) text.append(node('em', t('待收集或卸下：') + need.map(id => term(PARTS[id].name)).join(t('、'))));
       row.append(text, button);
       this.view.append(row);
     }
-    this.feedback.textContent = '配方保存在本机 · 只记搭配，不复制零件';
+    this.feedback.textContent = t('配方保存在本机 · 只记搭配，不复制零件');
   }
 
   private codex() {
@@ -312,11 +314,11 @@ export class RiggingBench {
       const card = node('div');
       card.dataset.known = String(found);
       card.dataset.kind = part.slot;
-      card.append(icon(part.id), node('strong', found ? part.name : '未登记 · ' + labels[part.slot]),
-        node('small', found ? part.hint : this.ctl.clue(part.id)));
+      card.append(icon(part.id), node('strong', found ? term(part.name) : t('未登记 · ') + labels[part.slot]),
+        node('small', found ? term(part.hint) : term(this.ctl.clue(part.id))));
       grid.append(card);
     }
-    this.view.append(node('h3', '零件图鉴 · ' + known + ' / ' + parts.length), grid);
-    this.feedback.textContent = '新零件带进圣山后永久登记，后续对局也可掉落';
+    this.view.append(node('h3', t('零件图鉴 · ') + known + ' / ' + parts.length), grid);
+    this.feedback.textContent = t('新零件带进圣山后永久登记，后续对局也可掉落');
   }
 }

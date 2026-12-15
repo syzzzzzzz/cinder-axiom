@@ -1,3 +1,4 @@
+import { t, term } from '../i18n/messages';
 import type { StarterKitId } from '../game/GameTypes';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
 import { PROJECTILE_NAMES } from '../gameplay/WandCatalog';
@@ -20,8 +21,8 @@ const symbols: Record<StarterKitId,string> = {
   PRISM_ARCANIST: 'M14 4 22 13 14 24 6 13Zm0 0v20M6 13h16',
 };
 const descriptions = {
-  DEMOLITIONIST: '长按破岩牵引铁屑', CRYO_ARCHITECT: '喷凝胶冻结浅水',
-  BACKDRAFT_PYRO: '臼炮铺油延时点燃', PRISM_ARCANIST: '棱光分束涡流加热',
+  DEMOLITIONIST: t('长按破岩牵引铁屑'), CRYO_ARCHITECT: t('喷凝胶冻结浅水'),
+  BACKDRAFT_PYRO: t('臼炮铺油延时点燃'), PRISM_ARCANIST: t('棱光分束涡流加热'),
 };
 
 export class RunKitPicker {
@@ -38,7 +39,7 @@ export class RunKitPicker {
     const d = this.dialog;
     d.id = 'runKitPicker';
     d.setAttribute('aria-labelledby', 'starterTitle');
-    const title = node('h2', '带什么下潜？');
+    const title = node('h2', t('带什么下潜？'));
     title.id = 'starterTitle';
     const card = (id: StarterKitId, title: string, note: string) => {
       const button = node('button');
@@ -54,15 +55,15 @@ export class RunKitPicker {
       button.onclick = () => pick(id, this.recipe.value || undefined);
       return button;
     };
-    this.choices.append(card('oil', '油匠', '带油瓶泼油点火'), card('storm', '潮汐', '带液氮冻水架桥'),
-      card('RANDOM', '随机职业', '种子决定主手配装'));
-    this.more.append(node('summary', '选择特色职业'));
+    this.choices.append(card('oil', t('油匠'), t('带油瓶泼油点火')), card('storm', t('潮汐'), t('带液氮冻水架桥')),
+      card('RANDOM', t('随机职业'), t('种子决定主手配装')));
+    this.more.append(node('summary', t('选择特色职业')));
     ARCHETYPE_IDS.forEach((id, i) => {
-      const def = ARCHETYPES[id], button = card(id, def.name, descriptions[id]);
+      const def = ARCHETYPES[id], button = card(id, term(def.name), descriptions[id]);
       this.cards.push((count, boss) => {
         button.disabled = !isArchetypeUnlocked(id, count, boss);
-        button.title = button.disabled ? '需解锁 ' + def.count + ' 条图鉴' +
-          (id === 'PRISM_ARCANIST' ? '或击败炉心' : '') : def.hint;
+        button.title = button.disabled ? t('需解锁 ') + def.count + t(' 条图鉴') +
+          (id === 'PRISM_ARCANIST' ? t('或击败炉心') : '') : def.hint;
       });
       this.groups[i >> 1].append(button);
     });
@@ -72,12 +73,12 @@ export class RunKitPicker {
     this.page.type = 'button';
     this.page.onclick = () => this.selectPage(!this.second);
     this.more.append(...this.groups, this.page);
-    const label = node('label', '额外配方', 'starter-alternative');
+    const label = node('label', t('额外配方'), 'starter-alternative');
     this.recipe.id = 'starterPayload';
-    this.recipe.add(new Option('不带额外配方', ''));
-    for (const id of ELEMENT_IDS) this.recipe.add(new Option(PROJECTILE_NAMES[id], id));
+    this.recipe.add(new Option(t('不带额外配方'), ''));
+    for (const id of ELEMENT_IDS) this.recipe.add(new Option(term(PROJECTILE_NAMES[id]), id));
     label.append(this.recipe);
-    const cancel = node('button', '返回', 'starter-back');
+    const cancel = node('button', t('返回'), 'starter-back');
     cancel.type = 'button'; cancel.onclick = back;
     d.append(title, this.choices, this.more, label, cancel);
     d.addEventListener('keydown', event => event.stopPropagation());
@@ -89,7 +90,7 @@ export class RunKitPicker {
     this.choices.hidden = this.more.open;
     this.groups[0].hidden = second;
     this.groups[1].hidden = !second;
-    this.page.textContent = second ? '上一组职业' : '下一组职业';
+    this.page.textContent = second ? t('上一组职业') : t('下一组职业');
   }
   show(count = 0, boss = false) {
     this.cards.forEach(update => update(count, boss));

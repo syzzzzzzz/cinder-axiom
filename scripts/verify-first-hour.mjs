@@ -142,11 +142,11 @@ async function fastTicks(page, ticks) {
   await frame(page, 2);
 }
 async function start(page, seed, biome, override) {
-  return page.evaluate(({ seed, biome, override }) => {
+  return page.evaluate(async ({ seed, biome, override }) => {
     const api = window.__GAME_API__;
     // Exercise actual game WebGL2, but don't make software renderer timing a gameplay acceptance criterion.
     api.setLightingBackend('legacy');
-    api.startRoguelike(seed, { starterKit: 'oil', chooseKit: false, ...(override ? { biomeId: biome } : {}) });
+    await api.startRoguelike(seed, { starterKit: 'oil', chooseKit: false, ...(override ? { biomeId: biome } : {}) });
     return window.firstHour.attach();
   }, { seed, biome, override });
 }

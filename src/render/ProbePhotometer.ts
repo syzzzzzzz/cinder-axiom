@@ -26,6 +26,12 @@ export class ProbePhotometer extends GLPasses {
   private epoch = 0;
   private readonly bytes = new Uint8Array(BUFFER_SIZE);
   private readonly uv = new Float32Array(PINS * 2);
+  // Consume the warm program before the pool closes. Failure only disables optional probe readings.
+  static prepare(gl: GL) {
+    try { return new ProbePhotometer(gl); }
+    catch { return null; }
+  }
+
   constructor(gl: GL) {
     super(); this.gl = gl;
     const v = this.shader(gl.VERTEX_SHADER, fullscreen, 'photometer vertex');

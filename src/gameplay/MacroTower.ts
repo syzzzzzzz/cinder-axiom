@@ -3,7 +3,7 @@ import type { SimulationEngine } from '../core/SimulationEngine';
 import type { BiomeId } from './Biomes';
 import { createMacroLayout } from './MacroLayout';
 import { stampMacroTower } from './MacroStamp';
-import { stampGrammarTower,attachGrammarRewards } from './GrammarTower';
+import { completeFloor, grammarSteps, attachGrammarRewards } from './GrammarTower';
 import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlacement';
 import { placeDeepWorkshop } from './EncounterPlacement';
 import { stockFirstDepth } from './FirstDepthPacing';
@@ -12,7 +12,11 @@ import { installMainlinePressure } from './MainlinePressure';
 import { chooseLandmarkPlaque } from '../lore/LandmarkPlaque';
 
 /** Real game map factory. No player is placed in a draft that did not pass the physical validator. */
-export function generateMacroTower(sim: SimulationEngine, seed: string, depth: number, biome: BiomeId,
+export function generateMacroTower(...args: Parameters<typeof macroSteps>) {
+  return completeFloor(macroSteps(...args));
+}
+
+export function* macroSteps(sim: SimulationEngine, seed: string, depth: number, biome: BiomeId,
   mutators: readonly string[] = [], withArt = true, landmarkId?: LandmarkId) {
   let failed = '';
   for (let i = 0; i < 12; i++) {
@@ -20,15 +24,19 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
     // Explicit legacy fixture ids reproduce archived comparisons. Ordinary play always uses biome grammar.
     const draft = landmarkId ? stampMacroTower(sim,
       createMacroLayout(key, biome, landmarkId === 'DISTILLATION_TOWER' ? 2 : 1),
-      depth, biome, mutators, withArt, landmarkId) : stampGrammarTower(sim,key,depth,biome,mutators,withArt);
+      depth, biome, mutators, withArt, landmarkId) :
+      yield* grammarSteps(sim,key,depth,biome,mutators,withArt);
+    yield 'validation' as const;
     let poses:readonly {x:number;y:number}[]=[];
     let walk: typeof poses = [];
     const record = (p: typeof poses, route: typeof poses) => { poses = p; walk = route; };
     let validation = validateDungeonMap(sim.world,draft,record);
     if (validation.valid && !landmarkId && draft.grammar) {
+      yield 'vault' as const;
       const vault = placeDungeonVault(sim.world, draft, poses, key);
       if (vault) {
         draft.vault = vault;
+        yield 'validation' as const;
         validation = validateDungeonMap(sim.world, draft, record);
         if (validation.valid && !reachableVaultEntrance(poses, vault)) {
           failed = 'side-vault entrance unreachable';
@@ -37,6 +45,7 @@ export function generateMacroTower(sim: SimulationEngine, seed: string, depth: n
       }
     }
     if (validation.valid) {
+      yield 'finish' as const;
       if(draft.grammar)attachGrammarRewards(sim.world,draft,poses);
       if (!landmarkId && !stockFirstDepth(sim.world, draft, poses, walk)) {
         failed = 'inaccessible encounter patrol';

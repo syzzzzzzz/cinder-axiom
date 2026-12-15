@@ -104,9 +104,9 @@ async function exercise(browser, tier) {
     await page.clock.install({ time: initial });
     await page.clock.pauseAt(new Date(+initial + 1000));
     await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
-    await page.evaluate(seed => {
+    await page.evaluate(async seed => {
       const api = window.__GAME_API__, d = window.__MININOITA__.dungeon;
-      api.startRoguelike(seed, { starterKit: 'oil' });
+      await api.startRoguelike(seed, { starterKit: 'oil' });
       api.jumpToDepth(8);
       if (d.run.seed !== seed || d.run.floor !== 8) throw new Error('Wrong matched scenario');
       api.setLightingBackend('auto');

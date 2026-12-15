@@ -18,6 +18,15 @@ npm run dev
 - **存档**：地牢续玩经过完整模拟快照和宿主状态恢复，不把重放输入或重新生成地图当作继续游戏。核态格式与诊断命令见 [PHS3 说明](docs/PHASE-13-COLD-CHECKPOINT.md)。
 - **资源**：[活态生命、气囊、热容与弹仓](docs/LIVING-RESOURCES.md)列出了取材规则及其适用场景。
 
+## 2.3.2-rc.5 试玩
+
+从选项切换到 English，或使用 `?lang=en` 打开英语界面。切换时重新载入页面，默认简体中文。
+当前覆盖主菜单、主要 HUD、装配台和常用提示，剧情与部分实验室文本保留中文。
+地面 F 和按住 Shift 后的 F 立即结算。空中按 F 再按 ↓ 有 60 ms 组合窗口。详见[输入验收](docs/INPUT-CHORDS-PLAYTEST.md)。
+
+浏览器脚本须等待 `await window.__GAME_API__.startRoguelike(seed, options)`。
+生成中可读取 `getState().loading`。性能复测见 [rc.5 说明](docs/RELEASE-2.3.2.md)。
+
 ## 源码索引
 
 | 入口 | 职责 |
@@ -43,6 +52,12 @@ npm run build
 
 `npm test` 的实际通过数以本次终端输出为准。装本机 Chromium 或执行 `npx playwright-core install chromium`；
 已有安装可用 `CHROMIUM_PATH` 指定。正式发行要实际测试 `dist`，从签名 APK 解出的资源也可用同一批浏览器脚本复验。软件 WebGL2 结果不等于显卡性能，也不等于 Android 手机安装、声音或真机帧率证明。
+
+复现发行流程请使用 Linux CI（Ubuntu 24.04、Node.js 24、Rust 和 `rustup target add wasm32-unknown-unknown`）。
+Windows 缺少该工具链时可使用普通构建的 TypeScript 后备，严格发行构建必须有 Rust 目标。
+在未提供 Linux EGL/GLES 环境的 Windows 主机上，三项原生帧缓冲读回测试会跳过，须由具备环境的主机补测。
+
+原创内容保留现有权利。参见 [LICENSE](LICENSE) 与[第三方许可清单](NOTICE)。
 
 ## 正式发行与测试包不得混用
 

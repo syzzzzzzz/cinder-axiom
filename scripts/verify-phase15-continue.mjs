@@ -18,10 +18,10 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.resolvedUrls.local[0] + '?skipBench=1');
   await page.waitForFunction(() => !!window.__GAME_API__);
-  const expected = await page.evaluate(() => {
+  const expected = await page.evaluate(async () => {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
-    api.startRoguelike('PHASE15-BROWSER-COLD', { chooseKit: false, biomeId: 'MINES' });
+    await api.startRoguelike('PHASE15-BROWSER-COLD', { chooseKit: false, biomeId: 'MINES' });
     api.setPaused(true);
     const d = window.__MININOITA__.dungeon;
     d.run.gold = 43;

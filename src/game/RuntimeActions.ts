@@ -13,10 +13,10 @@ export interface RuntimeActions {
   togglePuzzle(): void;
   resetPuzzle(): void;
   demoPuzzle(): void;
-  startRoguelike(seed?: string, options?: StartRunOptions): PublicState;
+  startRoguelike(seed?: string, options?: StartRunOptions): Promise<PublicState>;
   loadPreset(id: string | number): PublicState;
   resumeGame(): void;
-  restartMode(): PublicState;
+  restartMode(): PublicState | Promise<PublicState>;
   enterMenu(): PublicState;
   showPauseMenu(): void;
   toggleRunMutator(id: string): void;
@@ -24,7 +24,7 @@ export interface RuntimeActions {
   tick(): void;
   transition(next: GameMode): void;
   showWorldState(): void;
-  setMode(request: string): PublicState;
+  setMode(request: string): PublicState | Promise<PublicState>;
   leavePuzzle(): void;
   loadLab(): void;
   tryIgnition(): void;

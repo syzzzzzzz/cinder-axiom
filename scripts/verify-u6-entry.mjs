@@ -72,7 +72,7 @@ try {
     async function live() {
       for (let n = 0; n < 100; n++) {
         if (await page.evaluate(() => document.body.dataset.mode==='ROGUELIKE' &&
-          window.__MININOITA__.dungeon.run.state==='playing' && !document.querySelector('#runKitPicker').open)) return;
+          !document.querySelector('.floor-loading') && window.__MININOITA__.dungeon.run.state==='playing' && !document.querySelector('#runKitPicker').open)) return;
         await page.clock.fastForward(1);
         await page.waitForTimeout(65);
       }

@@ -54,11 +54,12 @@ export class ElectricField {
     if (isPort[from] || isPort[to]) { this.changed = true; return; }
     if (sigma[from] === sigma[to] && !(this.overlay.size && (from === AIR || to === AIR))) return;
     const { width, index } = this, x = i % width;
-    if (index[i] || x && index[i - 1] || x < width - 1 && index[i + 1] || index[i - width] || index[i + width])
+    if (index[i] || x && index[i - 1] || x < width - 1 && index[i + 1] ||
+        i >= width && index[i - width] || i + width < index.length && index[i + width])
       this.changed = true;
     // A submerged pair of EMF electrodes can become live outside the former component.
     if (!this.changed && this.emf.size && (this.emf.has(i * 2) || this.emf.has(i * 2 + 1) ||
-        x && this.emf.has((i - 1) * 2) || this.emf.has((i - width) * 2 + 1))) this.changed = true;
+        x && this.emf.has((i - 1) * 2) || i >= width && this.emf.has((i - width) * 2 + 1))) this.changed = true;
   }
   get isPowered() { return this.powered; }
   get backend() { return this.stencil?.coarse.backend ?? 'ts'; }

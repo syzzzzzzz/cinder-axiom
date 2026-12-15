@@ -21,9 +21,9 @@ try {
   await page.waitForFunction(() => Boolean(window.__GAME_API__));
   await page.locator('[data-page="sandbox"]').click();
   await page.waitForFunction(() => window.__DEBUG_METRICS__.audio.state === 'running');
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const a = window.__GAME_API__;
-    a.startRoguelike('audio-empty-cast', { large: true, chooseKit: false, biomeId: 'MINES' });
+    await a.startRoguelike('audio-empty-cast', { large: true, chooseKit: false, biomeId: 'MINES' });
     // Remove all actors in this otherwise ordinary Mine starting room to isolate a wand cast.
     window.__MININOITA__.dungeon.enemies.audioTargets.length = 0;
   });

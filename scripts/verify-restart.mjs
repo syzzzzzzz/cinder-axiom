@@ -16,8 +16,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
   await page.waitForFunction(() => Boolean(window.__GAME_API__));
-  const samples = await page.evaluate(() => {
-    window.__GAME_API__.startRoguelike('FAIR-QA', { starterKit: 'storm' });
+  const samples = await page.evaluate(async () => {
+    await window.__GAME_API__.startRoguelike('FAIR-QA', { starterKit: 'storm' });
     const dungeon = window.__MININOITA__.dungeon;
     return [true, false].map((shiftKey) => {
       const seed = dungeon.run.seed;

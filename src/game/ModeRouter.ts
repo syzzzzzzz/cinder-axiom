@@ -72,6 +72,7 @@ export function createModeRouter(
     hud.hub.setRecords(r.bestAbyssDepth, r.cleanWins);
   }
   function transition(next: GameMode) {
+    session.loading = false;
     beforeTransition();
     hud.onboarding.stop();
     actions.stopInput();
@@ -167,7 +168,7 @@ export function createModeRouter(
     }
     return session.debugBar;
   }
-  function setMode(request: string): PublicState {
+  function setMode(request: string) {
     switch (request.toUpperCase()) {
       case 'MENU':
         return enterMenu();

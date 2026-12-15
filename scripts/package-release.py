@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 KEEP = ("src", "tests", "scripts", "public", "server", "deploy", "android", "crates", "docs", ".github", "artifacts")
-TOP = (".gitignore", "README.md", "ANDROID-PLAYTEST.md", "index.html", "collapse.html",
+TOP = (".gitignore", "LICENSE", "NOTICE", "README.md", "ANDROID-PLAYTEST.md", "index.html", "collapse.html",
        "package.json", "package-lock.json", "tsconfig.json", "tsconfig.test.json", "vite.config.ts")
 SKIP_DIRS = {"target", "__pycache__", "node_modules", ".git", ".android-signing", "data"}
 SKIP_SUFFIXES = {".apk", ".aab", ".jks", ".keystore", ".p12", ".pfx", ".phs3", ".zip", ".pyc", ".log"}
@@ -88,7 +88,7 @@ def package(args, command):
         "scope": "archive and byte integrity" if not proof else "archive, byte integrity and supplied release evidence"
     }
     src_files = committed_source()
-    required_source = {"android/build_apk.py", "android/flavors/qa/QaFileBridge.java",
+    required_source = {"LICENSE", "NOTICE", "android/build_apk.py", "android/flavors/qa/QaFileBridge.java",
                        "android/flavors/qa/FlavorHooks.java", "android/flavors/release/FlavorHooks.java",
                        "crates/thermal/Cargo.toml", "crates/field-solver/Cargo.toml", "vite.config.ts"}
     missing = required_source.difference(n for n, _ in src_files)

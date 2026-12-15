@@ -17,8 +17,7 @@ type Format = 'RGBA16F' | 'RGBA8';
 /** The simulation and GPU share only the two CPU byte buffers. Input row 0 is game-top;
  * intermediate FBOs follow GL's bottom-origin convention and are never CPU-read back. */
 export class WebGLRenderer extends RenderPrograms {
-  private meter?: ProbePhotometer;
-  private meterUnavailable = false;
+  private meter?: ProbePhotometer | null;
   private drawSerial = 0; private meteredFrame = 0;
   private lightCurrent = false;
   private hasPins = false; private nextScienceLight = 0;
@@ -26,7 +25,7 @@ export class WebGLRenderer extends RenderPrograms {
     sourceTick = tick) {
     this.hasPins = pins.length > 0;
     if (!this.hasPins && !this.meter?.pending) return;
-    if (!this.active || this.gl.isContextLost() || this.meterUnavailable) return;
+    if (!this.active || this.gl.isContextLost() || this.meter === null) return;
     try {
       if (pins.length && !this.meter) this.meter = new ProbePhotometer(this.gl);
       this.meter?.poll(tick, accept);
@@ -40,7 +39,7 @@ export class WebGLRenderer extends RenderPrograms {
       this.meter.submit(pins, sourceTick, this.drawSerial, ox, oy, this.width, this.height,
         legacy, this.rc?.photometricTexture ?? legacy, b === 'rc' ? 1 : b === 'split' ? 2 : 0, this.split);
     } catch {
-      this.meter?.dispose(); this.meter = undefined; this.meterUnavailable = true;
+      this.meter?.dispose(); this.meter = null;
     }
   }
   readonly optics=new OpticalBenchPass();
@@ -132,7 +131,7 @@ export class WebGLRenderer extends RenderPrograms {
     this.deferred?.cancel();
     this.recoveryDelay.cancel();
     this.canvas.dataset.lightingBackend = 'lost';
-    this.meter = undefined; this.meterUnavailable = false;
+    this.meter = undefined;
     this.optics.release(true);
     this.timer.dispose(true);
     this.active = false;
@@ -219,7 +218,6 @@ export class WebGLRenderer extends RenderPrograms {
     this.historyIndex = 0;
     this.invalidate();
     if (this.gl.isContextLost() || !this.active) return;
-    this.meter?.dispose(); this.meter = undefined;
     this.optics.release();
     this.rc?.dispose();
     this.rcBloom = null; this.rc = this.rcTexture = null;
@@ -238,6 +236,7 @@ export class WebGLRenderer extends RenderPrograms {
     try {
       this.rcFailure = null;
       this.programs = this.createPrograms();
+      if (this.deferred) this.meter = ProbePhotometer.prepare(this.gl);
       this.vao = bindFullscreenTriangle(this.gl);
       this.allocateGraph();
       this.active = true;

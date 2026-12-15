@@ -3,20 +3,43 @@ const assert = require('node:assert/strict');
 const { CombatChord, COMBAT_CHORD_MS } = require('../.test-build/input/CombatChord');
 const { TouchState } = require('../.test-build/input/TouchState');
 
-test('hold down then kick, or add downward input at 80ms, both request exactly one airborne slam', () => {
+test('ground kicks and held dash resolve exactly once on the press frame', () => {
+  const chord = new CombatChord();
+  for (const [air, down, dash, expected] of [
+    [false, false, false, 'KeyF'], [false, true, false, 'KeyF'],
+    [false, false, true, 'DashKick'], [true, false, true, 'DashKick'],
+  ]) {
+    chord.pressKick(100);
+    assert.equal(chord.resolve(100, air, down, dash), expected);
+    assert.equal(chord.resolve(200, air, down, dash), undefined);
+  }
+});
+test('only an airborne kick waits up to 60 ms, landing settles it immediately', () => {
+  const chord = new CombatChord();
+  assert.equal(COMBAT_CHORD_MS, 60);
+  chord.pressKick(0);
+  assert.equal(chord.resolve(0, true, false, false), undefined);
+  assert.equal(chord.resolve(59, true, false, false), undefined);
+  assert.equal(chord.resolve(60, true, true, false), 'AirSlam');
+  chord.pressKick(100);
+  assert.equal(chord.resolve(160, true, false, false), 'KeyF');
+  chord.pressKick(200);
+  assert.equal(chord.resolve(215, false, false, false), 'KeyF');
+});
+test('hold down then kick, or add downward input at 50ms, both request exactly one airborne slam', () => {
   const chord = new CombatChord();
   chord.pressKick(0);
   assert.equal(chord.resolve(0, true, true, false), 'AirSlam');
   assert.equal(chord.resolve(1, true, true, false), undefined);
   chord.pressKick(1000);
-  assert.equal(chord.resolve(1050, true, false, false), undefined);
-  assert.equal(chord.resolve(1080, true, true, false), 'AirSlam');
-  assert.equal(chord.resolve(1081, true, true, false), undefined);
+  assert.equal(chord.resolve(1040, true, false, false), undefined);
+  assert.equal(chord.resolve(1050, true, true, false), 'AirSlam');
+  assert.equal(chord.resolve(1051, true, true, false), undefined);
 });
 test('a mid-roll walkable kick is a sweep; expired, repeated and focus-cancelled input is deterministic', () => {
   const chord = new CombatChord();
   chord.pressKick(0);
-  assert.equal(chord.resolve(80, false, false, true), 'DashKick');
+  assert.equal(chord.resolve(0, false, false, true), 'DashKick');
   chord.pressKick(200);
   chord.pressKick(280);
   assert.equal(chord.resolve(200 + COMBAT_CHORD_MS, false, true, false), 'KeyF');

@@ -8,7 +8,7 @@ const { BASE_RIG } = require('../.test-build/gameplay/ModularWeapons');
 const { RELOAD_TICKS, addPart } = require('../.test-build/gameplay/PartsInventory');
 const C = require('../.test-build/gameplay/PartsCodex');
 const R = require('../.test-build/gameplay/DungeonRigging');
-const { storeDungeonFrame, restoreDungeonFrame } = require('../.test-build/game/DungeonCheckpoint');
+const { storeDungeonFrame, captureDungeonFrame, restoreDungeonFrame } = require('../.test-build/game/DungeonCheckpoint');
 const { LoreDirector } = require('../.test-build/lore/LoreDirector');
 const { DungeonActorWake } = require('../.test-build/game/DungeonActorWake');
 const { GameStructures } = require('../.test-build/game/GameStructures');
@@ -129,4 +129,27 @@ test('PHS3 restores in-flight cartridge swap, ground part identity, ownership an
   assert.deepEqual(restored.gear.items.at(-1),d.gear.items.at(-1));
   for (let i=9;i<RELOAD_TICKS;i++) R.stepRigging(restored);
   assert.equal(restored.wizard.wands.slots[0].rig.PAYLOAD,'oil');
+});
+
+test('a transferred autosave owns its buffers and encodes exactly the captured tick', async () => {
+  const { encodeDungeonFrame } = require('../.test-build/game/DungeonFrameEncoding');
+  const d = lab(), g = new GameStructures(d.sim), lore = new LoreDirector();
+  lore.startRun(d.run.seed);
+  g.bind(true);
+  const input = { dungeon:d, structures:g, actorWake:new DungeonActorWake(), lore:lore.checkpoint(), options:{},
+    discoveries:[], paused:false, requestedIgnition:false };
+  const expected = await storeDungeonFrame(input);
+  const frame = captureDungeonFrame(input, true);
+  const transfer = frame.kernel.sections.map(s => s.bytes.buffer);
+  transfer.push(frame.graph.descriptor.buffer, frame.graph.data.buffer);
+  const copy = structuredClone(frame, { transfer });
+  assert.equal(frame.graph.descriptor.byteLength, 0);
+  assert.equal(d.sim.world.mat.length, d.sim.world.size);
+  d.sim.world.set(32, 42, M.WATER);
+  d.sim.step();
+  const actual = await encodeDungeonFrame(copy);
+  assert.deepEqual(actual, expected);
+  const restored = await restoreDungeonFrame(actual);
+  assert.equal(restored.sim.ticks, d.sim.ticks - 1);
+  assert.equal(restored.sim.world.mat[42 * restored.sim.world.width + 32], M.AIR);
 });

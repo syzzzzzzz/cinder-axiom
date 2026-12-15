@@ -40,8 +40,14 @@ export class SfxEmitter {
     return buffer;
   }
   warm(c:BaseAudioContext){
-    for(const id of preloads)this.cached(c,id,600,false,1);
-    for(let i=0;i<4;i++)this.cached(c,'collapse',600,false,i/4);
+    // Keep the first trusted input responsive. A sound used before its turn is still cached on demand.
+    let i = 0;
+    const prepare = () => {
+      if (i < preloads.length) this.cached(c, preloads[i], 600, false, 1);
+      else this.cached(c, 'collapse', 600, false, (i - preloads.length) / 4);
+      if (++i < preloads.length + 4) setTimeout(prepare, 16);
+    };
+    setTimeout(prepare, 0);
   }
   looping(id:SfxKind){
     for (const voice of this.voices) if (voice.id === id && voice.src.loop) return true;

@@ -26,9 +26,9 @@ try {
     } finally {a.dispose();b.dispose();}
   });
   assert.deepEqual(isolated,{accepted:1,ready:true,exact:true});
-  const ui=await page.evaluate(()=>{
+  const ui=await page.evaluate(async ()=>{
     const api=window.__GAME_API__;
-    api.startRoguelike('PHASE-12A-LIVE',{biomeId:'MINES'});
+    await api.startRoguelike('PHASE-12A-LIVE',{biomeId:'MINES'});
     api.setPaused(true);
     const eco=api.setAdaptiveQuality('eco');
     const best=api.setAdaptiveQuality('highest');

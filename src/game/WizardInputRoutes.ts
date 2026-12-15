@@ -33,7 +33,7 @@ export function createWizardInputRoutes(
     if (!down) {
       const held = bindings.release(token);
       if (held === 'cast') session.wizard.casting = pad.casting || session.brush.pointer >= 0;
-      else if (held) session.wizard.input[held] = held === 'thrust' && pad.thrust;
+      else if (held && held !== 'roll') session.wizard.input[held] = held === 'thrust' && pad.thrust;
       return;
     }
     if (session.qaOpen || session.benchmarkActive || !wizardPlaying() || hud.riggingBench.visible ||
@@ -42,8 +42,9 @@ export function createWizardInputRoutes(
     if (!loot && session.lore.key(code, false)) return;
     if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused) {
       if (code === 'KeyF') {
-        combatChord.pressKick(performance.now());
-        resolveCombat();
+        const now = performance.now();
+        combatChord.pressKick(now);
+        resolveCombat(now);
         return;
       }
       if (DungeonCombat.handle(session.dungeon, code)) return;
@@ -51,6 +52,7 @@ export function createWizardInputRoutes(
     if (session.isDungeon() && (code === 'ShiftLeft' || code === 'ShiftRight')) {
       if (!hud.hub.drawerOpen) {
         if (session.paused) actions.toggle();
+        bindings.press(token, 'roll');
         session.dungeon.triggerDash();
         resolveCombat();
       }
@@ -58,7 +60,9 @@ export function createWizardInputRoutes(
     }
     if (session.isDungeon() && (code === 'KeyE' || code === 'KeyS' || code === 'ArrowDown')) {
       const d = session.dungeon;
-      if (d.overExit || d.chestNearby >= 0 || d.nearContract || (code === 'KeyE' &&
+      // An airborne down gesture belongs to movement even inside a chest or exit radius.
+      const interact = code === 'KeyE' || d.wizard.player.grounded;
+      if ((interact && (d.overExit || d.chestNearby >= 0 || d.nearContract)) || (code === 'KeyE' &&
           (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
             d.biomeContraptions?.nearPressure(d.wizard.player.x + 3, d.wizard.player.y + 6)))) {
         actions.enterPortal();
@@ -89,8 +93,12 @@ export function createWizardInputRoutes(
       return;
     }
     const player = session.wizard.player;
-    const action = combatChord.resolve(now, !player.grounded, bindings.down('dive'), player.rolling);
-    if (action) DungeonCombat.handle(session.dungeon, action);
+    const dash = player.rolling || bindings.down('roll');
+    const action = combatChord.resolve(now, !player.grounded, bindings.down('dive'), dash);
+    if (action && !DungeonCombat.handle(session.dungeon, action) && action === 'DashKick' && !player.rolling) {
+      // A held modifier can outlast the roll. A dash on cooldown still permits an ordinary kick.
+      DungeonCombat.handle(session.dungeon, 'KeyF');
+    }
   }
   return { playing: wizardPlaying, route: routeWizard, resolveCombat, clear: () => combatChord.clear() };
 }

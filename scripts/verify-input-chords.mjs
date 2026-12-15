@@ -138,7 +138,13 @@ async function mobileProfile(browser, url) {
     tag('LANDED', landing);
     const airborne = await until(page, 'clearance for airborne chord', s => !s.grounded && s.y < landing.y - 5, 20);
     await touch('touchMove', [down, jump, aim]);
-    const aimingDown = await state(page);
+    // Chrome may coalesce the move until the next compositor frame. Keep game time frozen.
+    let aimingDown = await state(page);
+    for (let i = 0; !aimingDown.held.down && i < 30; i++) {
+      await page.waitForTimeout(16);
+      aimingDown = await state(page);
+    }
+    assert.equal(aimingDown.tick, airborne.tick);
     assert.ok(aimingDown.held.down && aimingDown.held.cast && aimingDown.held.thrust, JSON.stringify(aimingDown));
     await touch('touchStart', [down, jump, aim, interact]);
     const slammed = await state(page);
@@ -186,7 +192,52 @@ async function mobileProfile(browser, url) {
   } finally { await context.close(); }
 }
 
+async function defaultKicks(browser, url) {
+  const { context, page, errors } = await launch(browser, url, false);
+  try {
+    // The virtual clock is paused. No frame, timeout or keyup can rescue a delayed press.
+    const before = await state(page);
+    await page.keyboard.down('f');
+    const ground = await state(page);
+    assert.equal(ground.tick, before.tick);
+    assert.ok(ground.kicking && !ground.rolling);
+    await page.keyboard.up('f');
+    await advance(page, 22);
+    await page.keyboard.down('Shift');
+    const dash = await state(page);
+    await page.keyboard.down('f');
+    const sweep = await state(page);
+    assert.equal(sweep.tick, dash.tick);
+    assert.ok(dash.rolling && !dash.kicking && sweep.kicking && sweep.rolling);
+    await page.keyboard.up('f');
+    await page.keyboard.up('Shift');
+    await advance(page, 24);
+    await until(page, 'settled after dash', s => s.grounded);
+    await page.keyboard.down('w');
+    await until(page, 'jump before slam', s => !s.grounded && s.vy < 0);
+    await page.keyboard.up('w');
+    await page.keyboard.down('f');
+    const pending = await state(page);
+    assert.ok(!pending.kicking && !pending.diving);
+    await page.clock.fastForward(40);
+    // This seeded jump crosses a chest. An interaction must not swallow the down gesture.
+    const nearby = () => page.evaluate(() => window.__MININOITA__.dungeon.chestNearby);
+    const chest = await nearby();
+    assert.ok(chest >= 0);
+    await page.keyboard.down('ArrowDown');
+    assert.equal(await nearby(), chest);
+    const slam = await state(page);
+    assert.ok(slam.diving && !slam.kicking, JSON.stringify({ pending, slam }));
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('f');
+    assert.deepEqual(errors, []);
+    return { groundTick: ground.tick, sweepTick: sweep.tick, slamDelayMs: 40 };
+  } finally { await context.close(); }
+}
+
 async function desktopProfile(browser, url) {
+  const defaults = await defaultKicks(browser, url);
+  tag('DEFAULT_KICKS', defaults);
   const { context, page, errors } = await launch(browser, url, false);
   try {
     tag('DESKTOP_BASE', await state(page));
@@ -252,7 +303,7 @@ async function desktopProfile(browser, url) {
     assert.equal(await bind.locator('select[data-bind=cast]').inputValue(), cast);
     assert.equal(await bind.locator('select[data-bind=slam]').inputValue(), slam);
     assert.deepEqual(errors, []);
-    const result = { width: 1280, height: 720, seed, cast, slam, base, shot, released, airborne, slammed, errors };
+    const result = { width: 1280, height: 720, seed, defaults, cast, slam, base, shot, released, airborne, slammed, errors };
     tag('DESKTOP_PASS', result);
     return result;
   } finally { await context.close(); }

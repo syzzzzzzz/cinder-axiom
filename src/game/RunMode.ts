@@ -1,3 +1,5 @@
+import { t } from '../i18n/messages';
+import { prepareFloor } from './PrepareFloor';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 import type { GameSession } from './GameSession';
@@ -20,7 +22,7 @@ import { RunKitPicker } from '../ui/RunKitPicker';
 import type { RunTelemetry } from './RunTelemetry';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
 import type { LandmarkId } from '../gameplay/Landmarks';
-const runHint = '沿提灯向前探索；靠近可互动的物件时会显示提示。';
+const runHint = t('沿提灯向前探索；靠近可互动的物件时会显示提示。');
 /** Validates run plans and owns dungeon entry, portals, ambient light and debug jumps. */
 export function createRunMode(
   session: GameSession,
@@ -37,13 +39,13 @@ export function createRunMode(
     closeStarter(); if (session.paused) actions.toggle();
   });
   const hall=document.createElement('button');
-  hall.type='button'; hall.id='reselectArchetype'; hall.textContent='更换职业'; hall.hidden=true;
+  hall.type='button'; hall.id='reselectArchetype'; hall.textContent=t('更换职业'); hall.hidden=true;
   const bottle=document.createElement('button');
-  bottle.type='button'; bottle.id='throwPocketBottle'; bottle.textContent='投出随身瓶';
-  bottle.title='向最近的准星方向掷出元素瓶；也可保留至圣山浸染法杖。';
+  bottle.type='button'; bottle.id='throwPocketBottle'; bottle.textContent=t('投出随身瓶');
+  bottle.title=t('向最近的准星方向掷出元素瓶；也可保留至圣山浸染法杖。');
   bottle.onclick=()=>{
     if (!session.isDungeon() || session.paused || session.pendingStarter) return;
-    if (!throwPocketBottle(session.dungeon)) hud.hint.textContent='没有可投掷的元素瓶，或瓶口被地形挡住。';
+    if (!throwPocketBottle(session.dungeon)) hud.hint.textContent=t('没有可投掷的元素瓶，或瓶口被地形挡住。');
   };
   ui.get('dungeonBar').append(hall,bottle);
   hall.onclick=()=>{
@@ -172,15 +174,15 @@ export function createRunMode(
     hud.wizardHUD.visible(true);
     hud.wizardHUD.setRun(frame.d.run);
     hud.dungeonHUD.visible(true);
-    ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：已继续存档');
-    hud.labRun.textContent = '开始下潜';
+    ui.canvas.setAttribute('aria-label', t('肉鸽地牢画布：已继续存档'));
+    hud.labRun.textContent = t('开始下潜');
     hud.extra.hidden = true;
     events.clearTotals();
     enterDepth(true);
     protectEntry();
     return true;
   }
-  function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): PublicState {
+  async function startRoguelike(seed = DEFAULT_DUNGEON_SEED, options: StartRunOptions = {}): Promise<PublicState> {
     if (typeof seed !== 'string') throw new TypeError('种子须为文本。');
     validatePlan(options.biomeId, options.mutatorIds);
     if (options.starterKit && isArchetype(options.starterKit) &&
@@ -196,11 +198,20 @@ export function createRunMode(
     session.runOptions = { ...options };
     session.runDiscoveries.clear();
     hud.preset.value = '8';
-    session.dungeon.start(seed, {
+    const install = session.dungeon.prepareStart(seed, {
       ...options,
       large: true,
       direct: options.direct ?? options.abyss ?? false,
     });
+    try {
+      const floor = await prepareFloor(session);
+      if (!floor) return gameState(session);
+      install(floor);
+    } catch (error) {
+      actions.enterMenu();
+      hud.hint.textContent = String(error);
+      throw error;
+    }
     session.pendingStarter = !!options.chooseKit;
     if (!session.pendingStarter && (options.starterKit || options.starterPayload))
       applyKit(options.starterKit ?? 'oil', options.starterPayload);
@@ -209,15 +220,15 @@ export function createRunMode(
     hud.wizardHUD.visible(true);
     hud.wizardHUD.setRun(session.dungeon.run);
     hud.dungeonHUD.visible(true);
-    ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：移动、喷气和施法');
-    hud.labRun.textContent = '开始下潜';
+    ui.canvas.setAttribute('aria-label', t('肉鸽地牢画布：移动、喷气和施法'));
+    hud.labRun.textContent = t('开始下潜');
     hud.extra.hidden = true;
     events.clearTotals();
     enterDepth();
     if (session.pendingStarter) picker.show(session.compendium.count,session.compendium.bossDefeated);
     else { protectEntry(); telemetry.begin(); }
     ui.get('controlHelp').textContent =
-      'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
+      t('A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音');
     actions.showWorldState();
     return gameState(session);
   }
@@ -245,13 +256,13 @@ export function createRunMode(
       session.dungeon.run.start(session.lastSeed);
       session.lore.start(session.lastSeed);
       session.runOptions = { large: true };
-      hud.labRun.textContent = '开始下潜';
+      hud.labRun.textContent = t('开始下潜');
       hud.extra.hidden = true;
       events.clearTotals();
       hud.dungeonHUD.seed.value = session.lastSeed;
-      ui.canvas.setAttribute('aria-label', '肉鸽地牢画布：移动、喷气和施法');
+      ui.canvas.setAttribute('aria-label', t('肉鸽地牢画布：移动、喷气和施法'));
       ui.get('controlHelp').textContent =
-        'A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音';
+        t('A/D 移动 · W / 空格喷气 · Shift 翻滚 · E / ↓ 交互 · Tab 沙盒 · Esc 暂停 · M 静音');
     }
     hud.preset.value = '8';
     if (cathedral) session.dungeon.jumpToBoss();

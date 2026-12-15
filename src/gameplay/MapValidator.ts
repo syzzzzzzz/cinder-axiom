@@ -40,6 +40,8 @@ export interface MapValidationReport {
 const T = 16, W = 6, H = 12;
 const hard = (m: number) => m !== AIR && m !== SPARK && (phase[m] === SOLID || phase[m] === POWDER);
 
+const obstacle = Uint8Array.from({ length: 256 }, (_, m) => Number(hard(m)));
+
 // A node is a standing 6x12 player, not an air tile. Airborne samples may NOT reset a jump or jet budget.
 // Top-left AABB occupancy queries are exact against raster solids, including obstacles smaller than one tile.
 class Navigator {
@@ -77,7 +79,7 @@ class Navigator {
     for (let y = 0, i = 0; y < height; y++) {
       let line = 0;
       for (let x = 0; x < width; x++, i++) {
-        if (!this.boards[i] && hard(mat[i])) line++;
+        if (!this.boards[i]) line += obstacle[mat[i]];
         const q = (y + 1) * this.stride + x + 1;
         this.mask[q] = this.mask[q - this.stride] + line;
       }
@@ -85,6 +87,10 @@ class Navigator {
     this.floors = Array.from({ length: Math.floor(width / T) }, (_, col) => {
       const x = col * T + 8, land: number[] = [];
       for (let y = H; y < height; y++) {
+        const s = this.stride, i = (y + 1) * s + x - 3, mask = this.mask;
+        // The row above a foot must be clear. Skip interior rock before the full AABB query.
+        if (mask[i-s+W] - mask[i-s] !== mask[i-2*s+W] - mask[i-2*s]) continue;
+        if (!this.platformRows.has(y) && mask[i+W] - mask[i] === mask[i-s+W] - mask[i-s]) continue;
         if (!this.clear(x, y)) continue;
         for (let a = x - 3; a < x + 3; a++) {
           const i = y * width + a;
@@ -141,9 +147,11 @@ class Navigator {
     for (const climb of [0, 3*T, 5*T]) {
       if (y-b > climb) continue;
       const top = Math.min(y-climb, b);
+      // The final vertical descent is identical for all three crest choices.
+      if (!this.segment(a,top,a,b)) continue;
       for (const fraction of [0, 0.5, 1]) {
         const mid = Math.round(x + (a-x)*fraction);
-        if (this.segment(x,y,mid,top) && this.segment(mid,top,a,top) && this.segment(a,top,a,b)) return true;
+        if (this.segment(x,y,mid,top) && this.segment(mid,top,a,top)) return true;
       }
     }
     return false;
@@ -319,8 +327,11 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
 export { binaryBiomeTiles, computeBiomeMorphometrics } from './BiomeMorphometrics';
 
 /** Sample the real actor's reachable landings before furnishing a new terminal threshold. */
-export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point,all = false){
+export function terminalSurvey(w:GridWorld,spawn:Point,boards:Rect[]){
   const nav=new Navigator(w,boards);
   nav.run(spawn);
-  return !all && nav.near(target) ? [] : nav.positions;
+  return (target: Point, all = false) => !all && nav.near(target) ? [] : nav.positions;
+}
+export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point,all = false){
+  return terminalSurvey(w,spawn,boards)(target,all);
 }

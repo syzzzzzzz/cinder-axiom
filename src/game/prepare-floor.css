@@ -1,0 +1,13 @@
+.floor-loading {
+  width: min(21rem, 84vw);
+  padding: 1.4rem;
+  color: #ffdda8;
+  background: #181e28;
+  border: 1px solid #946a42;
+  border-radius: .6rem;
+  box-shadow: 0 1rem 4rem #0008;
+}
+.floor-loading::backdrop { background: #0a101bd9; }
+.floor-loading small { display: block; color: #b6c7d5; overflow-wrap: anywhere; }
+.floor-loading strong { display: block; margin: .8rem 0; }
+.floor-loading progress { width: 100%; accent-color: #e9a656; }

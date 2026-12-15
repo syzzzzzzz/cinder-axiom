@@ -16,10 +16,10 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+dev.httpServer.address().port);
   await page.waitForFunction(()=>!!window.__GAME_API__?.getMapValidationReport);
-  await page.evaluate(()=>{
+  await page.evaluate(async ()=>{
     const api=window.__GAME_API__;
     api.setLightingBackend('legacy');
-    api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
+    await api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
     api.setPaused(false);
   });
   const note=page.locator('.lore-note'),card=page.locator('.lore-plaque');
@@ -113,9 +113,9 @@ try{
   compact.on('pageerror',e=>errors.push(e.message));
   await compact.goto('http://127.0.0.1:'+dev.httpServer.address().port);
   await compact.waitForFunction(()=>!!window.__GAME_API__?.startRoguelike);
-  await compact.evaluate(()=>{
+  await compact.evaluate(async ()=>{
     const api=window.__GAME_API__;api.setLightingBackend('legacy');
-    api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
+    await api.startRoguelike('GRAMMAR-BLIND-9',{biomeId:'MINES'});
   });
   await compact.locator('.lore-note').waitFor({state:'visible'});
   const compactLayout=await compact.evaluate(()=>{

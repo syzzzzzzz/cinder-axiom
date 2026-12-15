@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { FrameClock, FIXED_STEP_MS, samplePhase, snapDisplayDelta } = require('../.test-build/game/FrameClock');
+const { FrameClock, FIXED_STEP_MS, samplePhase, menuDelta, snapDisplayDelta } = require('../.test-build/game/FrameClock');
 
 const playing = () => false;
 function close(actual, expected) {
@@ -69,4 +69,14 @@ test('60 Hz display snap removes 0-1-2 beat judder without altering 120 Hz, slow
   assert.equal(snapDisplayDelta(8.33, 1), 8.33);
   assert.equal(snapDisplayDelta(24, 1), 24);
   assert.equal(snapDisplayDelta(16.6, 0.5), 16.6);
+});
+
+test('menu runs 20 ticks per second independently of display rate without catch-up bursts', () => {
+  for (const hz of [30, 60, 120, 144]) {
+    const clock = new FrameClock();
+    let steps = 0;
+    for (let i = 0; i < hz; i++) clock.advance(menuDelta(1000 / hz), 1, () => false, () => steps++);
+    assert.equal(steps, 20);
+    assert.equal(clock.advance(menuDelta(500), 1, () => false, () => steps++), 1);
+  }
 });

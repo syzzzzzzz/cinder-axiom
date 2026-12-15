@@ -69,7 +69,7 @@ function profile(sim: SimulationEngine, structures: GameStructures, hostContact 
   return Uint8Array.of(CHECKPOINT_VERSION, hasStructures, collect, climateCadence, bound);
 }
 
-export async function saveCheckpoint(
+export function captureCheckpoint(
   sim: SimulationEngine, structures: GameStructures, runtime: CheckpointRuntime = {}, hostContact = false,
   quiescentWorker = false,
 ) {
@@ -85,13 +85,17 @@ export async function saveCheckpoint(
   if (hydraulic) fields.push({ id: FIELD_SECTION.PRESSURE, version: 1, bytes: hydraulic.snapshotPressure() });
   const faradaic = snapshotFaradaic(sim.world);
   if (faradaic) fields.push(faradaic);
-  return encodeSnapshot({
+  return {
     width, height, tick: sim.ticks, inputSequence: runtime.inputSequence ?? 0, materialVersion: MATERIAL_VERSION,
     sections: [
       { id: DESCRIPTOR, bytes: descriptor }, { id: LANES, bytes: data }, { id: PROFILE, bytes: config },
       ...packFieldSections(fields),
     ],
-  });
+  };
+}
+
+export async function saveCheckpoint(...args: Parameters<typeof captureCheckpoint>) {
+  return encodeSnapshot(captureCheckpoint(...args));
 }
 
 function validatePools(sim: SimulationEngine, structures: GameStructures) {

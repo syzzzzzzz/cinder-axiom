@@ -24,10 +24,10 @@ try {
     await page.clock.pauseAt(new Date(+start + 1000));
     await page.goto(srv.resolvedUrls.local[0] + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
     await page.waitForFunction(() => Boolean(window.__GAME_API__));
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const api = window.__GAME_API__;
       api.setLightingBackend('legacy');
-      api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
+      await api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
       api.setPaused(false);
     });
     const step = async n => { for (let i = 0; i < n; i++) await page.clock.fastForward(17); };

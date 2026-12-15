@@ -103,6 +103,7 @@ async function run(browser, mobile) {
   await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
   if (dialogOnly) {
     await click('#hubStart');
+    await page.locator('.floor-loading').waitFor({state:'detached'});
     await advance(17);
     await advance(240);
     await checkDialog();
@@ -113,6 +114,7 @@ async function run(browser, mobile) {
   await click('#hubUtility');
   await page.locator('#hubSeed').fill(seed);
   await click('#hubRun button[type=submit]');
+  await page.locator('.floor-loading').waitFor({state:'detached'});
   const starter = await now();
   await click('[data-starter-kit=oil]');
   await advance(17);
@@ -135,6 +137,7 @@ async function run(browser, mobile) {
     assert.ok(await page.locator('#shrineLoading').isVisible());
     for (let i = 0; i < 3; i++) await advance(17);
   }
+  await page.locator('.floor-loading').waitFor({state:'detached'});
   const shrine = await now();
   await advance(17);
   assert.equal(await page.evaluate(() => window.__MININOITA__.dungeon.run.floor), 2);

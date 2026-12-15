@@ -81,6 +81,7 @@ export class GameSession {
   lastPuzzle = 1;
   lastSeed = DEFAULT_DUNGEON_SEED;
   runOptions: StartRunOptions = {};
+  loading: symbol | false = false;
   pendingStarter = false;
   sandboxPreset = 12;
   showcaseId = 0;

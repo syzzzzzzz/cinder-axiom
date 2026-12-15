@@ -1,3 +1,5 @@
+import { english } from '../i18n/locale';
+import { t, term } from '../i18n/messages';
 import { dismissOnBackdrop } from './MobileDismiss';
 import { SHOWCASES } from './Presets';
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
@@ -29,8 +31,8 @@ const inks: [number, string][] = [
   [4, '木材'],
   [2, '沙'],
   [3, '水'],
-  [5, '油'],
-  [7, '酸'],
+  [5, t('油')],
+  [7, t('酸')],
   [6, '岩浆'],
   [8, '火药'],
   [9, '金属'],
@@ -42,7 +44,7 @@ const inks: [number, string][] = [
   [23, '挥发乙醚'],
   [24, '吸能泥浆'],
   [25, '棱镜晶石'],
-  [10, '火'],
+  [10, t('火')],
   [14, '电火花'],
   ...labInks,
 ];
@@ -110,16 +112,16 @@ export class ModeHub {
       b.onclick = () => this.selectPage(b.dataset.page!);
     });
     const biome = el<HTMLSelectElement>('hubBiome');
-    biome.add(new Option('随机生态', ''));
-    for (const id of BIOME_IDS) biome.add(new Option(BIOMES[id].name, id));
+    biome.add(new Option(t('随机生态'), ''));
+    for (const id of BIOME_IDS) biome.add(new Option(term(BIOMES[id].name), id));
     for (const id of MUTATOR_IDS) {
       const l = document.createElement('label'),
         i = document.createElement('input');
       i.type = 'checkbox';
       i.value = id;
-      l.append(i, MUTATOR_NAMES[id]);
+      l.append(i, term(MUTATOR_NAMES[id]));
       el('hubMutators').append(l);
-      btn('hubLiveMutators', MUTATOR_NAMES[id], () => c.toggleMutator(id)).dataset.mutator = id;
+      btn('hubLiveMutators', term(MUTATOR_NAMES[id]), () => c.toggleMutator(id)).dataset.mutator = id;
     }
     el<HTMLSelectElement>('hubRoute').onchange = (e) =>
       (el('hubAbyss').hidden = (e.target as HTMLSelectElement).value !== 'abyss');
@@ -142,21 +144,21 @@ export class ModeHub {
     };
     const showcaseSelect = el<HTMLSelectElement>('preset');
     for (const entry of SHOWCASES) {
-      const option = new Option(entry.title, String(entry.id));
-      const button = btn('hubLabs', entry.title, () => c.loadPreset(entry.id));
+      const option = new Option(term(entry.title), String(entry.id));
+      const button = btn('hubLabs', term(entry.title), () => c.loadPreset(entry.id));
       const tag = document.createElement('small');
-      tag.textContent = entry.tag;
+      tag.textContent = term(entry.tag);
       button.classList.add('showcase-choice');
       button.append(tag);
       showcaseSelect.add(option);
     }
-    const recommended = btn('hubRecommend', '推荐演示 · 隔墙导热', () => c.loadPreset(12));
+    const recommended = btn('hubRecommend', t('推荐演示 · 隔墙导热'), () => c.loadPreset(12));
     recommended.id = 'hubRecommendedShowcase';
-    ['空白画布', '水油分层', '岩浆与冷凝', '金属与水导电', '酸蚀试验'].forEach((name, i) =>
+    [t('空白画布'), t('水油分层'), t('岩浆与冷凝'), t('金属与水导电'), t('酸蚀试验')].forEach((name, i) =>
       btn('hubLabs', name, () => c.loadPreset(i)),
     );
-    btn('hubLabs', '隔墙导热实验', () => c.loadPreset(10));
-    btn('hubLabs', '风场绕流实验', () => c.loadPreset(11));
+    btn('hubLabs', t('隔墙导热实验'), () => c.loadPreset(10));
+    btn('hubLabs', t('风场绕流实验'), () => c.loadPreset(11));
     el('hubResume').onclick = c.resume;
     dismissOnBackdrop(el('hubPauseLayer'), c.resume);
     el('hubRestart').onclick = c.restart;
@@ -250,11 +252,11 @@ export class ModeHub {
       el('hubTrials').replaceChildren();
       for (const l of PUZZLE_LEVELS) {
         const n = Math.min(3, Math.max(0, Number(stars[l.id]) || 0)) | 0,
-          b = btn('hubTrials', String(l.id).padStart(2, '0') + ' · ' + l.title, () =>
+          b = btn('hubTrials', String(l.id).padStart(2, '0') + ' · ' + term(l.title), () =>
             this.c.loadPuzzle(l.id),
           );
         const sub = document.createElement('small');
-        sub.textContent = l.mechanic + ' · ' + '★'.repeat(n) + '☆'.repeat(3 - n);
+        sub.textContent = term(l.mechanic) + ' · ' + '★'.repeat(n) + '☆'.repeat(3 - n);
         b.append(sub);
       }
     }
@@ -266,7 +268,7 @@ export class ModeHub {
     el('playhead').hidden = mode === 'MENU';
     el('hubDrawerToggle').hidden = mode !== 'ROGUELIKE';
     el('hubModeLabel').textContent =
-      ({ ROGUELIKE: '地下探险', PUZZLE: '炼金谜题', SANDBOX: '上帝沙盒' } as Record<string, string>)[
+      ({ ROGUELIKE: t('地下探险'), PUZZLE: t('炼金谜题'), SANDBOX: t('上帝沙盒') } as Record<string, string>)[
         mode
       ] || '';
     const utility = el<HTMLDialogElement>('hubUtilityPanel');
@@ -303,7 +305,8 @@ export class ModeHub {
       checked(b, ids.includes(b.dataset.mutator!));
   }
   setRecords(depth: number, wins: number) {
-    el('hubRecords').textContent = '最深深渊 ' + (depth || '—') + ' 层 · 纯净通关 ' + wins + ' 次';
+    el('hubRecords').textContent = english ? 'Abyss ' + (depth || '—') + ' · Clean wins ' + wins :
+      '最深深渊 ' + (depth || '—') + ' 层 · 纯净通关 ' + wins + ' 次';
   }
   setDeath(r: ReturnType<DungeonLab['accidentReport']> | null) {
     this.report = r;
@@ -319,15 +322,15 @@ export class ModeHub {
       (r.mutators.length ? ' [' + r.mutators.join(' / ') + ']' : '') +
       (r.isSandboxed ? ' [SANDBOXED]' : '');
     el('hubDeathStats').textContent =
-      '耗时 ' +
+      t('耗时 ') +
       Math.floor(r.seconds / 60) +
       ' 分 ' +
       (r.seconds % 60) +
       ' 秒 · 金币 ' +
       r.gold +
-      ' · 击杀 ' +
+      t(' · 击杀 ') +
       r.kills +
-      ' · 环境击杀 ' +
+      t(' · 环境击杀 ') +
       r.envKills +
       '（' +
       Math.round(r.envRatio * 100) +
