@@ -1,3 +1,4 @@
+import { originalPlan } from './WandRoute';
 import { rigStats } from "./ModularWeapons";
 import type { Wands } from './Wands';
 import type { Projectile, WandSlot } from './WandCatalog';
@@ -22,6 +23,7 @@ const labels: Record<Projectile, string> = {
 };
 export function wandLabel(w: WandSlot) {
   if (w.rig) return rigStats(w.rig).name;
+  if (originalPlan(w)) return w.name;
   if (w.program) return w.program[0] === 'ON_TIMER' ? '符阵 · 定时触发' : '符阵 · 命中触发';
   if (w.name === APPRENTICE_WAND) return APPRENTICE_WAND;
   if (w.projectile === 'SPARK_BOLT') {
@@ -33,6 +35,7 @@ export function wandLabel(w: WandSlot) {
 }
 export function wandColor(w: WandSlot) {
   if (w.rig) return rigStats(w.rig).color;
+  if (originalPlan(w)) return w.name;
   if (w.program) return '#e5b1ff';
   switch (w.projectile) {
     case 'MINING_LASER': case 'CRYO_JET': case 'WATER_FLASK': return '#75edff';

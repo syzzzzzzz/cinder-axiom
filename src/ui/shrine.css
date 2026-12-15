@@ -39,6 +39,10 @@
 #depthPacts .reward-grid {
   margin: 6px 0;
 }
+#depthPacts .reward-grid:has(button:nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#depthPacts button[aria-pressed=true] b::before { content: '✓ '; }
 #depthPacts button span {
   display: inline;
   margin-top: 0;
@@ -76,5 +80,6 @@
 }
 @media (max-width: 490px) {
   #rewardGrid { grid-template-columns: 1fr; }
+  #depthPacts .reward-grid:has(button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #dungeonRest .buttons span { width: 100%; }
 }

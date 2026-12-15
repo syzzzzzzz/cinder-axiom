@@ -11,7 +11,7 @@ type Packet = {
   sprite: Enemy[];
   x: number; y: number; vx: number; vy: number;
   width: number; height: number; age: number; collided: boolean;
-  used: number; size: number;
+  used: number; size: number; crystalFuse?: number;
 };
 
 // One slot is reserved independently for the boss. Normal actors retain their admission
@@ -37,7 +37,9 @@ export function deathCauseOf(e: Enemy): DeathCause {
 }
 function material(d: Packet, i: number) {
   switch (d.cause) {
-    case 'impact': return i % 3 === 2 ? ASH : ROCK;
+    case 'impact':
+      if (d.crystalFuse !== undefined && i < 4) return CRYSTAL;
+      return i % 3 === 2 ? ASH : ROCK;
     case 'brittle': return ICE;
     case 'arc': return ASH;
     case 'acid': return i % 3 === 1 ? ACID_GAS : ACID;
@@ -57,6 +59,9 @@ function admit(j: Journal, x: number, y: number, enemy?: Enemy) {
   p.size = enemy ? Math.min(16, Math.ceil(p.width * p.height / 6)) : 32;
   p.age = p.used = 0;
   p.collided = false;
+  // Replace four packets, never append a second death, explosion or loot roll.
+  p.crystalFuse = p.cause === 'impact' && enemy?.secondaryTrait === '裂晶亡语' &&
+    !enemy.stains.corroded ? 30 : undefined;
   p.x = x; p.y = y;
   p.vx = enemy?.vx ?? 0; p.vy = enemy?.vy ?? 0;
   if (enemy) {
@@ -137,6 +142,11 @@ function release(s: SimulationEngine, p: Packet, m: number) {
     case 'impact': vx += p.vx * .24; vy += p.vy * .24; break;
     case 'boss': vy = -2.4 - Math.abs(vy); break;
   }
+  // Two shallow pairs. Existing swept shard contacts handle cover and friendly fire.
+  if (p.crystalFuse !== undefined && m === CRYSTAL) {
+    vx = side * (p.used < 2 ? 4 : 3.5);
+    vy = p.used < 2 ? -.4 : -2;
+  }
   // If the pool rejects a previously admitted cell, it is already a valid grid parcel.
   particles.lift(i, vx, vy);
   if ((p.cause === 'arc' || p.cause === 'impact') && p.used % 2 === 0 &&
@@ -150,6 +160,12 @@ export function advanceDeaths(j: Journal, s: SimulationEngine) {
     if (p.cause === 'impact' && !p.collided && travel(p, s)) {
       p.collided = true;
       j.collisions++;
+    }
+    if (p.collided && p.crystalFuse) {
+      p.crystalFuse--;
+      p.age++;
+      j.active[n++] = p;
+      continue;
     }
     const target = p.cause === 'boss' ? (p.age < 3 ? 10 : p.age < 6 ? 21 : 32) :
       p.cause === 'acid' ? Math.min(p.size, (1 + (p.age >> 1)) * 2) :
@@ -177,7 +193,13 @@ export function drawDeaths(j: Journal, ctx: CanvasRenderingContext2D, tick: numb
     if (!p.sprite.length) continue;
     const x = Math.floor(p.x), y = Math.floor(p.y), h = p.height >> 1;
     ctx.save();
-    if (p.cause === 'arc' && p.age <= 5) {
+    if (p.collided && p.crystalFuse !== undefined && !p.used) {
+      const gap = 1 + Math.ceil(p.crystalFuse / 3);
+      ctx.fillStyle = '#180f27'; ctx.fillRect(x - 5, y - 5, 11, 11);
+      ctx.fillStyle = '#c5ecff'; ctx.fillRect(x - 4, y - 1, 9, 3); ctx.fillRect(x - 1, y - 4, 3, 9);
+      ctx.fillStyle = '#ffb369';
+      ctx.fillRect(x - gap - 5, y - 4, 2, 9); ctx.fillRect(x + gap + 4, y - 4, 2, 9);
+    } else if (p.cause === 'arc' && p.age <= 5) {
       ctx.fillStyle = p.age % 2 ? '#85ecff' : '#fffefa';
       ctx.fillRect(x - 1, y - h, 3, 3);
       ctx.fillRect(x, y - h + 2, 1, p.height - 2);

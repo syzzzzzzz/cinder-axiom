@@ -4,6 +4,7 @@ import { artifactInscription } from '../lore/ArtifactInscription';
 import { SPELL_METADATA } from '../gameplay/SpellMetadata';
 import { ELEMENT_NAMES } from '../gameplay/AlchemyAnvil';
 import { castDelayTicks, spells, wandSpread, type WandSlot } from '../gameplay/WandCatalog';
+import { originalPlan } from '../gameplay/WandRoute';
 import { AFFIX_NAMES } from '../gameplay/WandAffixes';
 import { partTint, type GroundGear } from '../gameplay/GroundGear';
 import { PARTS } from '../gameplay/ModularWeapons';
@@ -29,7 +30,12 @@ export class GearComparison {
       stat('射速', castDelayTicks(w) - castDelayTicks(item)), stat('法力', item.manaMax - w.manaMax));
     const action = slots < BELT_SIZE ? '拾取至空槽 ' + (slots + 1) : w.rig ? '换上遗物 · 保留当前框架' : '替换手中法杖';
     const apprentice = item.name === APPRENTICE_WAND;
-    const name = apprentice ? term(APPRENTICE_WAND) : item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    const plan = originalPlan(item);
+    const name = apprentice || plan ? term(item.name) : item.affix ? AFFIX_NAMES[item.affix] : wandLabel(item);
+    if (plan) {
+      const unmodified = item.program?.join() === plan.program.join();
+      row.replaceChildren(node('span', unmodified ? term(plan.hint) : AFFIX_NAMES[plan.affix]));
+    }
     if (apprentice) row.replaceChildren(node('span', t('去安全工坊装入法术序列')));
     this.box.replaceChildren(node('strong', name), row, node('div', '[E] ' + action, 'wi-tip'));
   }
@@ -51,7 +57,8 @@ export class GearComparison {
       return;
     }
     if (q?.beacon && q.wand) {
-      const key = ['beam', q.wand.name, w.name, slots, w.manaMax, w.manaRegen, castDelayTicks(w)].join();
+      const key = ['beam', q.wand.name, q.wand.program, w.name, slots, w.manaMax, w.manaRegen,
+        castDelayTicks(w)].join();
       if (key !== this.key) this.beam(q.wand, w, slots);
       this.key = key;
       return;

@@ -1,5 +1,6 @@
 export type GameMode = 'MENU' | 'ROGUELIKE' | 'PUZZLE' | 'SANDBOX';
-export type StarterKitId = 'oil' | 'storm' | import('../progression/Archetypes').ArchetypeChoice;
+export type StarterKitId =
+  import('../gameplay/StarterKits').BasicKitId | import('../progression/Archetypes').ArchetypeChoice;
 export type StartRunOptions = {
   starterKit?: StarterKitId;
   starterPayload?: string;

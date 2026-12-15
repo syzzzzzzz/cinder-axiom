@@ -16,6 +16,7 @@ import { BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
 import { MUTATOR_IDS, type MutatorId } from '../gameplay/Mutators';
 import { gameState } from './RuntimeSnapshot';
 import { equipArchetype, isArchetype, isArchetypeUnlocked } from '../progression/Archetypes';
+import { isStarterKit } from '../gameplay/StarterKits';
 import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { throwPocketBottle } from '../gameplay/PocketBottle';
 import { RunKitPicker } from '../ui/RunKitPicker';
@@ -188,8 +189,8 @@ export function createRunMode(
     if (options.starterKit && isArchetype(options.starterKit) &&
       !isArchetypeUnlocked(options.starterKit,session.compendium.count,session.compendium.bossDefeated))
       throw new RangeError('尚未解锁该职业。');
-    if (options.starterKit !== undefined && !['oil','storm','RANDOM'].includes(options.starterKit) &&
-      !isArchetype(options.starterKit))
+    if (options.starterKit !== undefined && options.starterKit !== 'RANDOM' &&
+      !isStarterKit(options.starterKit) && !isArchetype(options.starterKit))
       throw new RangeError('未知起始配装。');
     if (options.starterPayload !== undefined && !ELEMENT_IDS.some(id => id === options.starterPayload))
       throw new RangeError('未知起始载体。');

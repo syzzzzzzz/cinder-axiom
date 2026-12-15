@@ -4,7 +4,7 @@ import { PhysicalBoss } from './PhysicalBoss';
 import { generatePhysicalBossHall } from './PhysicalBossHall';
 import { bossAudio } from './DungeonAudioCues';
 
-export const physicalBossDepth = (n: number) => n === 3 || n >= 8 && n % 4 === 0;
+export { physicalBossDepth } from './PactProgression';
 export const isPhysicalBossHall = (title?: string) => title === '法拉第熔核';
 export const generateBossHall = generatePhysicalBossHall;
 export function bindDungeonBoss(d: DungeonLab) {

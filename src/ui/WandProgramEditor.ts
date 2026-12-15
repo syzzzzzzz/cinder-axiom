@@ -1,3 +1,4 @@
+import { affixMana } from '../gameplay/WandAffixes';
 import { PROGRAM_CARDS, PROGRAM_LABELS, previewProgram } from '../gameplay/WandProgram';
 import type { Wands } from '../gameplay/Wands';
 import { control, node } from './WandInspector';
@@ -59,7 +60,8 @@ export class WandProgramEditor {
   private preview() {
     const p = previewProgram(this.cards());
     this.apply.disabled = !p.ok;
-    this.hint.textContent = p.ok ? '整组预扣 ' + p.cost + ' 法力 · ' + p.actions + ' 动作' : p.reason;
+    const cost = p.cost + affixMana(this.wands().slots[this.current]?.affix);
+    this.hint.textContent = p.ok ? '整组预扣 ' + cost + ' 法力 · ' + p.actions + ' 动作' : p.reason;
   }
   private install() {
     const w = this.wands();

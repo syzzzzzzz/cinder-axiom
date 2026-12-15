@@ -5,7 +5,7 @@ import { createMacroLayout } from './MacroLayout';
 import { stampMacroTower } from './MacroStamp';
 import { completeFloor, grammarSteps, attachGrammarRewards } from './GrammarTower';
 import { placeDungeonVault, reachableVaultEntrance } from './DungeonVaultPlacement';
-import { placeDeepWorkshop } from './EncounterPlacement';
+import { placeDeepWorkshop, placeRouteElite } from './EncounterPlacement';
 import { stockFirstDepth } from './FirstDepthPacing';
 import { validateDungeonMap } from './MapValidator';
 import { installMainlinePressure } from './MainlinePressure';
@@ -55,6 +55,7 @@ export function* macroSteps(sim: SimulationEngine, seed: string, depth: number, 
       const plaque=chooseLandmarkPlaque(sim.world,draft,poses);
       if (!landmarkId) {
         installMainlinePressure(sim, draft, walk);
+        placeRouteElite(sim.world, draft, walk, poses);
         sim.enableWorldElectromagnetism();
       }
       return { ...draft, plaque, validation, attempts: i + 1 };

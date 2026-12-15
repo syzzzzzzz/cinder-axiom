@@ -56,3 +56,20 @@
 #runKitPicker .starter-choices strong { color: #f2e8d5; font-size: 16px; line-height: 1.3; }
 #runKitPicker .starter-alternative { display:flex; align-items: center; justify-content: flex-start; gap: 7px; }
 #runKitPicker #starterNext { margin-top: 7px; }
+
+#runKitPicker [hidden] { display:none; }
+#runKitPicker header, #runKitPicker .starter-tabs:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+}
+#runKitPicker header { margin-bottom:9px; }
+#runKitPicker header h2 { margin:0; }
+#runKitPicker .starter-tabs button { min-width:60px; padding:5px 12px; font-size:14px; }
+#runKitPicker [data-starter-kit=storm] svg { stroke:#9fdcff; }
+#runKitPicker [data-starter-kit=frost] svg { stroke:#87ffdd; }
+#runKitPicker [data-starter-kit=cinder] svg { stroke:#ffa752; }
+#runKitPicker [data-starter-kit=lodestone] svg { stroke:#ea99ff; }
+#runKitPicker [data-starter-kit=auger] svg { stroke:#80f5ff; }
+@media (max-height:430px) {
+  #runKitPicker .starter-choices button { padding:8px; }
+  #runKitPicker .starter-alternative { margin:8px 0; }
+}

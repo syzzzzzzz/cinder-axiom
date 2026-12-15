@@ -177,7 +177,8 @@ export class BossCrucible {
       const sign=(this.events.spawns%2===0?-1:1);
       for(let h=0;h<8;h++) {
         const x=this.x+sign*(212+h*10), y=744-h*12;
-        if(!enemies.spawnOne(this.sim,k?'OIL_SLIME':'FIRE_WISP',x,y)) continue;
+        // Only the very first reinforcement carries the paired traits; never farm elite waves.
+        if(!enemies.spawnOne(this.sim,k?'OIL_SLIME':'FIRE_WISP',x,y,this.events.spawns===0)) continue;
         const e=enemies.targets.at(-1);
         if(e){ this.supports.push(e); this.events.spawns++; }
         break;

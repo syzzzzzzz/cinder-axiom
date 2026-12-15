@@ -1,3 +1,4 @@
+import { hallEffects } from './PactProgression';
 import { chestVitality, environmentVitality } from './DungeonResourceRewards';
 import { drawRiggingStations, settleParts, stepRigging } from './DungeonRigging';
 import { bindAscension, stepAscension } from './Ascension';
@@ -144,7 +145,7 @@ export class DungeonLab {
       this.effects = applyMutators(
         this.sim,
         t,
-        isPhysicalBossHall(t.title) ? [] : this.run.mutatorIds,
+        isPhysicalBossHall(t.title) ? hallEffects(this.run.mutatorIds) : this.run.mutatorIds,
         this.run.seed + ':' + this.run.floor,
       );
     } else {

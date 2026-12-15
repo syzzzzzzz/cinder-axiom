@@ -1,3 +1,4 @@
+import { eliteTraits, traitColors as halo } from './EliteTraits';
 import type { Enemy } from './EnemyBody';
 import type { EnemyKind } from './WorldGen';
 import { diamond, hitWhite, orbit, warningFraction, windup } from './SpriteSignals';
@@ -21,19 +22,23 @@ const tones: Record<EnemyKind, Tones> = {
   STONE_TURRET: ['#34334e', '#777d86', '#a9b2aa', '#ff6953'],
   POWDER_BEETLE: ['#241832', '#594355', '#d74f48', '#fff59d'],
 };
-const halo = ['#e1aaff', '#ff9349', '#83fbfb', '#ffdc84'];
 const tau = Math.PI * 2;
 
 function elite(c: Canvas, e: Enemy, t: number) {
-  const id = e.trait === '自燃体' ? 1 : e.trait === '导电体' ? 2 : e.trait === '电解水银核' ? 3 : 0;
+  const id = e.trait ? eliteTraits.indexOf(e.trait) : 0;
+  const second = e.secondaryTrait ? eliteTraits.indexOf(e.secondaryTrait) : -1;
   const r = Math.ceil(e.width / 2) + 2;
   c.fillStyle = halo[id];
   for (let j = 0; j < 20; j++) {
+    if (j === 10 && second >= 0) c.fillStyle = halo[second];
     const a = j * tau / 20 + t * .04;
     c.fillRect(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * (e.height / 2 + 2)), j % 5 ? 1 : 2, 1);
   }
-  // Affix glyphs: cuirass, flame, bolt, droplet. Keep clear of the label above the head.
-  const x = -r - 5;
+  glyph(c, id, -r - 5);
+  if (second >= 0) glyph(c, second, r + 1);
+}
+
+function glyph(c: Canvas, id: number, x: number) {
   c.fillStyle = '#171226'; c.fillRect(x - 1, -4, 7, 9);
   c.fillStyle = halo[id];
   if (id === 0) {
@@ -44,8 +49,15 @@ function elite(c: Canvas, e: Enemy, t: number) {
   } else if (id === 2) {
     for (let j = 0; j < 7; j++) c.fillRect(x + 3 - (j % 4), j - 3, 2, 1);
     c.fillRect(x + 1, 0, 3, 1);
-  } else {
+  } else if (id === 3) {
     diamond(c, x + 2, 1, 2, 3, halo[id], '#fffcdc'); c.fillRect(x + 2, -3, 1, 2);
+  } else if (id === 4) {
+    c.fillRect(x, -2, 5, 3); c.fillRect(x + 1, 1, 1, 3); c.fillRect(x + 4, 1, 1, 2);
+  } else {
+    for (let j = 0; j < 5; j++) {
+      c.fillRect(x + j, j - 2, 1, 1); c.fillRect(x + j, 2 - j, 1, 1);
+    }
+    c.fillRect(x + 2, -3, 1, 7);
   }
 }
 

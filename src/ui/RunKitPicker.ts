@@ -14,6 +14,10 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''
 const symbols: Record<StarterKitId,string> = {
   oil: 'M14 2C13 8 6 11 6 17a8 8 0 0 0 16 0c0-5-5-10-8-15Z',
   storm: 'M15 2 6 17h7l-2 9 11-16h-8Z',
+  frost: 'M14 2 3 22h22ZM2 13h8l10-3 6-5M12 13l14 1m-14-1 14 8',
+  cinder: 'M4 21 14 8l5 4L9 25Zm8-9 4 3m2-9 3-4m2 5 3-2M3 25h13',
+  lodestone: 'M6 4v11a8 8 0 0 0 16 0V4h-5v11a3 3 0 0 1-6 0V4ZM6 9h5m6 0h5',
+  auger: 'M5 3h18v5H5Zm3 6 6 16 6-16m-11 5 10-3m-8 8 6-2',
   RANDOM: 'M5 5h18v18H5Zm6 6h.1m6 6h.1m0-6h.1m-6 6h.1',
   DEMOLITIONIST: 'M5 16 14 7l7 7-9 9-4-4m6-12 2-4 9 9-4 2',
   CRYO_ARCHITECT: 'M14 2v24M4 8l20 12M4 20 24 8m-13-3 3 3 3-3',
@@ -29,7 +33,8 @@ export class RunKitPicker {
   private readonly dialog = document.createElement('dialog');
   private readonly recipe = document.createElement('select');
   private readonly more = document.createElement('details');
-  private readonly choices = node('div', '', 'starter-choices');
+  private readonly choices = [node('div', '', 'starter-choices'), node('div', '', 'starter-choices')];
+  private readonly tabs = node('div', '', 'starter-tabs');
   private readonly groups = [node('div', '', 'starter-choices'), node('div', '', 'starter-choices')];
   private readonly page = node('button');
   private second = false;
@@ -55,9 +60,28 @@ export class RunKitPicker {
       button.onclick = () => pick(id, this.recipe.value || undefined);
       return button;
     };
-    this.choices.append(card('oil', t('油匠'), t('带油瓶泼油点火')), card('storm', t('潮汐'), t('带液氮冻水架桥')),
-      card('RANDOM', t('随机职业'), t('种子决定主手配装')));
-    this.more.append(node('summary', t('选择特色职业')));
+    this.choices[0].append(card('oil', t('油匠'), t('带油瓶泼油点火')),
+      card('storm', t('潮汐'), t('铜轨射盐水放电')), card('frost', t('霜镜'), t('棱光折射冷却落点')));
+    this.choices[1].append(card('cinder', t('飞烬'), t('双发抛油落地燃烧')),
+      card('lodestone', t('磁锤'), t('近身震退散出铁屑')), card('auger', t('凿岩'), t('长按钻岩过热泄压')));
+    const header = node('header');
+    for (const [index, name] of [t('直射'), t('重装')].entries()) {
+      const tab = node('button', name);
+      tab.type = 'button';
+      tab.dataset.kitPage = String(index);
+      tab.onclick = () => this.selectKitPage(index);
+      this.tabs.append(tab);
+    }
+    header.append(title, this.tabs);
+    this.groups[0].append(card('RANDOM', t('随机职业'), t('种子决定主手配装')));
+    const summary = node('summary', t('选择特色职业'));
+    // The native toggle event is queued; switch groups in the same activation as the summary.
+    summary.onclick = event => {
+      event.preventDefault();
+      this.more.open = !this.more.open;
+      this.selectPage(false);
+    };
+    this.more.append(summary);
     ARCHETYPE_IDS.forEach((id, i) => {
       const def = ARCHETYPES[id], button = card(id, term(def.name), descriptions[id]);
       this.cards.push((count, boss) => {
@@ -68,7 +92,6 @@ export class RunKitPicker {
       this.groups[i >> 1].append(button);
     });
     this.more.id = 'starterCareers';
-    this.more.ontoggle = () => this.selectPage(false);
     this.page.id = 'starterNext';
     this.page.type = 'button';
     this.page.onclick = () => this.selectPage(!this.second);
@@ -80,16 +103,23 @@ export class RunKitPicker {
     label.append(this.recipe);
     const cancel = node('button', t('返回'), 'starter-back');
     cancel.type = 'button'; cancel.onclick = back;
-    d.append(title, this.choices, this.more, label, cancel);
+    d.append(header, ...this.choices, this.more, label, cancel);
     d.addEventListener('keydown', event => event.stopPropagation());
     d.addEventListener('cancel', event => { event.preventDefault(); back(); });
     document.body.append(d);
   }
+  private selectKitPage(page: number) {
+    this.choices.forEach((group, index) => {
+      group.hidden = this.more.open || index !== page;
+      this.tabs.children[index].setAttribute('aria-pressed', String(index === page));
+    });
+  }
   private selectPage(second: boolean) {
     this.second = second;
-    this.choices.hidden = this.more.open;
-    this.groups[0].hidden = second;
-    this.groups[1].hidden = !second;
+    this.tabs.hidden = this.more.open;
+    this.selectKitPage(0);
+    this.groups[0].hidden = !this.more.open || second;
+    this.groups[1].hidden = !this.more.open || !second;
     this.page.textContent = second ? t('上一组职业') : t('下一组职业');
   }
   show(count = 0, boss = false) {

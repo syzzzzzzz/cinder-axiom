@@ -2,9 +2,8 @@ import { CRACKED, FOUNDATION } from '../core/TerrainHardness';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { AIR, FIRE, SMOKE, ICE, OIL, ROCK, STONE } from '../core/materials';
-import { wand } from './WandCatalog';
+export { START_KITS, startPair } from './StarterKits';
 
-export const START_KITS = { oil: '油匠：铺油 → 余热点火', storm: '潮汐：布水 → 连锁放电' };
 export const AMPS = {
   BALANCED: '平衡 · 无副作用',
   STABLE_FOCUS:'稳定聚焦 · 无散射，延长挖掘光束',
@@ -15,15 +14,6 @@ export const AMPS = {
   FOCUS: '聚光聚焦 · 增程穿透，双倍耗魔且怕烟',
 };
 export type Amp = keyof typeof AMPS;
-export function startPair(id: keyof typeof START_KITS) {
-  const oil = id === 'oil';
-  return [
-    wand(oil ? '倾油壶' : '引潮壶', 'NONE', oil ? 'OIL_FLASK' : 'WATER_FLASK', 11, 25, 100, 32, 0, 4),
-    Object.assign(wand(oil ? '余烬杖' : '震潮杖', oil ? 'OIL_PRIMER' : 'WET_CRIT',
-      oil ? 'FIREBALL' : 'CHAIN_LIGHTNING', 15, 36, 110, 35, 0, 3),
-    { amplifier: (oil ? 'OVERHEAT' : 'RECOIL') as Amp }),
-  ];
-}
 export interface WandOwner { vx: number; vy: number; activateThrustOverheat?: () => void }
 
 export function castCost(sim: SimulationEngine, amp: Amp, x: number, y: number, dx: number, dy: number,

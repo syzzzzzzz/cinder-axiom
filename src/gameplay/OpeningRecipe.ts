@@ -1,6 +1,6 @@
 import type { RoguelikeRun } from './RoguelikeRun';
 import type { Wands } from './Wands';
-import { startPair, type Amp, type START_KITS } from './WandChains';
+import { startPair, type Amp, START_KITS } from './WandChains';
 import type { Modifier, Projectile, WandSlot } from './WandCatalog';
 import type { Element } from './AlchemyAnvil';
 import { BASE_RIG, type Rig } from './ModularWeapons';
@@ -41,5 +41,6 @@ export function issueStartingKit(run: RoguelikeRun, wands: Wands, bottle: Elemen
   return true;
 }
 export function grantOpeningRecipe(run: RoguelikeRun, wands: Wands, id: keyof typeof START_KITS) {
-  return issueStartingKit(run, wands, id === 'oil' ? 'OIL' : 'CRYO_GEL', startPair(id));
+  const kit = START_KITS[id];
+  return issueStartingKit(run, wands, kit.bottle, startPair(id), kit.rig);
 }

@@ -2,6 +2,9 @@ import { AIR, GAS, phase } from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { group, targetAt, type Targets } from './SpellContact';
 import { castFieldSpell, FIELD_LABELS, type FieldCard, type FieldResult } from './WandFieldSpells';
+import { AFFIX_NAMES, affixDamage, affixImpact, type WandAffix } from './WandAffixes';
+import { creditInteraction } from '../progression/DiscoverySignals';
+import { releaseCombatFlux } from './CombatInduction';
 import { spells } from './WandCatalog';
 
 export const PROGRAM_LABELS={
@@ -59,7 +62,7 @@ export const QUICK_PROGRAMS = {
 } as const satisfies Record<string, readonly ProgramCard[]>;
 
 export interface ProgramFlight{
-  cards:readonly ProgramCard[];castSeq:number;depth:number;x:number;y:number;
+  affix?:WandAffix;cards:readonly ProgramCard[];castSeq:number;depth:number;x:number;y:number;
   vx:number;vy:number;age:number;dist:number;held:boolean;
 }
 type Flight=ProgramFlight & {plan:Plan};
@@ -82,12 +85,12 @@ export class WandPrograms{
     return n+this.due.length;
   }
   clear(){this.flights.length=this.due.length=this.tick=this.sequence=0;this.lastField=undefined;}
-  launch(cards:readonly ProgramCard[],x:number,y:number,angle:number){
+  launch(cards:readonly ProgramCard[],x:number,y:number,angle:number,affix?:WandAffix){
     const plan=compile(cards);
     if(typeof plan==='string'||this.pending+plan.triggers.length+plan.actions.length>MAX_PENDING)return false;
     if(!Number.isFinite(x+y+angle))return false;
     const speed=spells[plan.carrier][2];
-    this.flights.push({cards:cards.slice(),plan,castSeq:++this.sequence,depth:1,x,y,
+    this.flights.push({affix,cards:cards.slice(),plan,castSeq:++this.sequence,depth:1,x,y,
       vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,age:0,dist:0,held:false});
     return true;
   }
@@ -100,7 +103,15 @@ export class WandPrograms{
       if(nx<0||ny<0||nx>=w.width||ny>=w.height)return false;
       const x=Math.floor(nx),y=Math.floor(ny),m=w.mat[y*w.width+x],hit=targetAt(targets,x,y);
       if(hit||m!==AIR&&phase[m]!==GAS){
-        if(hit)hit.hurt(v[1]*.64,f.plan.carrier,f.plan.carrier);
+        creditInteraction(w, x, y);
+        // Resolve the carrier's affix once on contact, not per child or every held timer tick.
+        if (hit) {
+          const damage = v[1] * .64 * affixDamage(f.affix, hit), carrier = f.plan.carrier;
+          if (hit.hitAt) hit.hitAt(x, y, damage, carrier, carrier);
+          else hit.hurt(damage, carrier, carrier);
+          if (hit.dead && f.affix === 'FLUX_WAKE') releaseCombatFlux(s, x, y, group(targets), hit);
+        }
+        affixImpact(s, f.affix, hit, x, y, Math.floor(f.x), Math.floor(f.y));
         if(f.plan.carrier==='FIREBALL')s.thermal.depositEnergy(x,y,120);
         f.held=true;
         break;
@@ -132,7 +143,7 @@ export class WandPrograms{
     for(const a of this.due){
       const angle=Math.atan2(a.vy,a.vx)+(a.childSeq%3===0?0:a.childSeq%3===1?-.4:.4);
       const salinePair = a.card === 'ELECTRODE_PAIR' && salineCast === a.castSeq && salineSlot === a.slot - 1;
-      const result = castFieldSpell(s, a.card, a.x, a.y, angle, a.polarity, audience, salinePair);
+      const result = castFieldSpell(s, a.card, a.x, a.y, angle, a.polarity, audience, salinePair, a.childSeq);
       if (a.card === 'BRINE_ORB' && result.placed) {
         salineCast = a.castSeq; salineSlot = a.slot;
       }
@@ -154,6 +165,7 @@ export class WandPrograms{
       if(typeof plan==='string'||!valid(f.castSeq)||f.castSeq<=prev||f.castSeq>data.sequence||
         !valid(f.depth)||!f.depth||f.depth>plan.triggers.length||!valid(f.age)||f.age>=120||
         ![f.x,f.y,f.vx,f.vy,f.dist].every(Number.isFinite)||f.dist<0||Math.hypot(f.vx,f.vy)>12||
+        f.affix !== undefined && (typeof f.affix !== 'string' || !Object.hasOwn(AFFIX_NAMES, f.affix)) ||
         typeof f.held!=='boolean')throw Error('program flight');
       prev=f.castSeq;
       pending+=plan.triggers.length-f.depth+1+plan.actions.filter(a=>a.depth>=f.depth).length;

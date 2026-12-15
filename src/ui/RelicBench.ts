@@ -3,6 +3,7 @@ import type { DungeonLab } from '../gameplay/DungeonLab';
 import { canBuild } from '../gameplay/DungeonRigging';
 import { APPRENTICE_WAND } from '../gameplay/WandBelt';
 import { AFFIX_NAMES } from '../gameplay/WandAffixes';
+import { borrowOriginal, originalPlan } from '../gameplay/WandRoute';
 import { AMPS } from '../gameplay/WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
 import { control, node } from './WandInspector';
@@ -19,7 +20,8 @@ export function renderRelicBench(mount: HTMLElement, d: DungeonLab, stop: () => 
   const selector = node('select'), controls = node('section', '', 'relic-bench-controls'), hint = node('p');
   selector.setAttribute('aria-label', t('选择遗物法杖'));
   for (const { slot, i } of list) {
-    const label = slot.affix && slot.name !== APPRENTICE_WAND ? AFFIX_NAMES[slot.affix] : term(slot.name);
+    const generic = slot.affix && slot.name !== APPRENTICE_WAND && !originalPlan(slot);
+    const label = generic && slot.affix ? AFFIX_NAMES[slot.affix] : term(slot.name);
     selector.add(new Option(String(i + 1) + ' · ' + label, String(i)));
   }
   if (list.some(q => q.i === w.selected)) selector.value = String(w.selected);
@@ -44,12 +46,22 @@ export function renderRelicBench(mount: HTMLElement, d: DungeonLab, stop: () => 
     }, () => canBuild(d) && w.selected === i);
     editor.box.id = 'relic-program-editor';
     const offers = node('div', '', 'relic-bench-presets');
-    const names = { arc: t('命中放电'), ember: t('延时落火') };
-    for (const key of ['arc', 'ember'] as const) {
-      const preset = control(names[key], () => {
-        if (!canBuild(d) || !w.installProgram(i, QUICK_PROGRAMS[key])) return;
+    const presets = [
+      { key: 'arc', name: t('命中放电'), cards: QUICK_PROGRAMS.arc },
+      { key: 'ember', name: t('延时落火'), cards: QUICK_PROGRAMS.ember },
+      ...list.flatMap(({ slot, i }) => {
+        const plan = originalPlan(slot);
+        return plan ? [{ key: 'copy-' + i, name: t('借序：') + term(plan.name), cards: plan.program, source: slot }] : [];
+      }),
+    ];
+    for (const entry of presets) {
+      const { key, name, cards } = entry;
+      // Copy a carried design, never its affix or the hardware underneath it.
+      const preset = control(name, () => {
+        if (!canBuild(d) || w.slots[i] !== slot) return;
+        if (!('source' in entry ? borrowOriginal(d, entry.source, slot) : w.installProgram(i, cards))) return;
         activate();
-        hint.textContent = t('已装入：') + names[key];
+        hint.textContent = t('已装入：') + name;
         syncPresets();
         editor.refresh(true);
       });
@@ -57,15 +69,19 @@ export function renderRelicBench(mount: HTMLElement, d: DungeonLab, stop: () => 
       offers.append(preset);
     }
     function syncPresets() {
+      const program = w.slots[i]?.program?.join();
       for (const b of offers.querySelectorAll('button')) {
-        const k = b.dataset.programPreset === 'arc' ? 'arc' : 'ember';
-        b.setAttribute('aria-pressed', String(w.slots[i]?.program?.join() === QUICK_PROGRAMS[k].join()));
+        const match = presets.find(p => p.key === b.dataset.programPreset);
+        b.setAttribute('aria-pressed', String(!!match && program === match.cards.join()));
       }
     }
     activate();
     editor.show(true);
     syncPresets();
-    controls.replaceChildren(node('p', t('盐水导电；击破油罐后，可用火种点燃地上的油。')), offers, mod, shot, amp, control(t('应用三槽'), () => {
+    const help = node('p', presets.length > 2 ? t('借用随身杖的原始序列，保留当前词缀。') :
+      t('盐水导电；击破油罐后，可用火种点燃地上的油。'));
+    if (slot.affix) help.prepend(term(AFFIX_NAMES[slot.affix]) + ' · ');
+    controls.replaceChildren(help, offers, mod, shot, amp, control(t('应用三槽'), () => {
       if (!canBuild(d) || !run.equip(w, i, mod.value, shot.value, amp.value, true)) return;
       w.clearProgram(i);
       activate(); hint.textContent = t('三槽组装已应用，词缀保留'); syncPresets();

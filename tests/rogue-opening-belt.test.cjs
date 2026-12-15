@@ -17,7 +17,9 @@ test('all fresh dungeons start with one assembled rig, an empty frame and one cl
   for (const kit of ['oil','storm', ...ARCHETYPE_IDS, 'RANDOM']) {
     assert.ok(kit === 'oil' || kit === 'storm' ? r.chooseKit(w, kit) : equipArchetype(r, w, kit, 30, true));
     assert.equal(Object.values(r.anvil.bottles).reduce((a,b) => a + b, 0), 1);
-    const primary = kit === 'oil' || kit === 'storm' ? BASE_RIG : createArchetypeLoadout(kit, r.seed).rig;
+    const primary = kit === 'oil' ? BASE_RIG : kit === 'storm'
+      ? { CHASSIS: 'rail', PAYLOAD: 'brine', FIELD_MOD: 'electrode', COUPLER: 'direct' }
+      : createArchetypeLoadout(kit, r.seed).rig;
     assert.deepEqual(w.slots.map(s => s.rig), [primary, {}]);
     assert.deepEqual(w.slots.map(wandLabel), [rigStats(primary).name, '空备用框架']);
     assert.equal(BELT_SIZE - w.slots.length, 2);

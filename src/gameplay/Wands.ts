@@ -316,7 +316,7 @@ export class Wands extends WandFrames {
     const charge = w.rig ? rigCharge(w) : w.mana;
     if (fire && !w.cooldown && charge < cost) this.onNotice?.(w.rig ? '电容蓄能中' : 'NO MANA', x, y);
     const allowed=fire&&!w.cooldown&&charge>=cost&&Math.hypot(aimX-x,aimY-y)>.01;
-    const accepted=allowed&&(!w.program||this.programs.launch(w.program,x,y,Math.atan2(aimY-y,aimX-x)));
+    const accepted=allowed&&(!w.program||this.programs.launch(w.program,x,y,Math.atan2(aimY-y,aimX-x),w.affix));
     if(accepted){
       castCost(sim,w.amplifier,x,y,aimX-x,aimY-y,this.owner);
       if (w.rig) w.charge = charge - cost;

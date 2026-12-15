@@ -1,4 +1,4 @@
-import { traits, eliteScale, type Trait } from './EliteTraits';
+import { rollElite, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
 import { emitBattleDamage } from './BattleMarks';
 import { StainComponent } from './Stains';
@@ -21,8 +21,9 @@ export class Enemy {
   readonly combatant = true;
   encounter?: number;
   onWatch = false;
-  static atSpawn(spawn: EnemySpawn & { elite?: boolean }, depth: number) {
-    const e = new Enemy(spawn.kind, spawn.x, spawn.y, !!spawn.elite, depth);
+  static atSpawn(spawn: EnemySpawn & { elite?: boolean }, depth: number, seed?: number) {
+    const e = new Enemy(spawn.kind, spawn.x, spawn.y, !!spawn.elite, depth, seed);
+    if (e.secondaryTrait) e.onWatch = true;
     if (spawn.encounter !== undefined) {
       e.encounter = spawn.encounter;
       e.onWatch = true;
@@ -72,9 +73,14 @@ export class Enemy {
   lastCriticalTick = -100;
   onCritical?: (kind: Critical) => void;
   readonly trait?: Trait;
+  declare readonly secondaryTrait?: Trait;
+  declare readonly tarSac?: { left: number; ready: number };
   mercuryStock = 0;
+  hasTrait(t: Trait) {
+    return this.trait === t || this.secondaryTrait === t;
+  }
   get magneticArmor() {
-    return this.trait === '法拉第铁甲' || this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM';
+    return this.hasTrait('法拉第铁甲') || this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM';
   }
   constructor(
     readonly kind: Kind,
@@ -82,10 +88,16 @@ export class Enemy {
     public y: number,
     readonly elite = false,
     depth = 1,
+    seed?: number,
   ) {
     const [w, h, hp] = enemyStats[kind];
-    if (elite) this.trait = traits[(Math.floor(x) + 3 * Math.floor(y) + depth) & 3];
-    if (this.trait === '电解水银核') this.mercuryStock = 12;
+    if (elite) {
+      const { core, second } = rollElite(x, y, depth, seed);
+      this.trait = core;
+      if (second) this.secondaryTrait = second;
+      if (this.hasTrait('电解水银核')) this.mercuryStock = 12;
+      if (second === '焦油囊') this.tarSac = { left: 9, ready: 0 };
+    }
     this.width = w + (elite ? 2 : 0);
     this.height = h + (elite ? 2 : 0);
     this.hp = Math.round(hp * (1 + 0.12 * (depth - 1)) * (elite ? 1.75 : 1));

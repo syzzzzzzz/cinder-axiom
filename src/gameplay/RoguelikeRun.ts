@@ -6,23 +6,19 @@ import { newAscension } from './Ascension';
 import { grantOpeningRecipe, type OpeningRecipe } from './OpeningRecipe';
 import { AlchemyAnvil } from './AlchemyAnvil';
 import { ELEMENT_IDS } from './ElementSpellStats';
+import { isStarterKit } from './StarterKits';
 import { AMPS, type Amp, type START_KITS } from './WandChains';
 import { MODIFIER_NAMES, PROJECTILE_NAMES, type Modifier, type Projectile, type Wands } from './Wands';
-import { DEPTH_PACT_DEPTH, MUTATOR_IDS, isDepthPact, type DepthPactId } from './Mutators';
+import { MUTATOR_IDS, type MutatorId as Mutation } from './Mutators';
+import { pactOptions, seededPacts, selectPact, type FloorPlan } from './PactProgression';
 import { record } from './RunRecords';
 import { BIOME_IDS as biomeIds } from './Biomes';
 type Biome = (typeof biomeIds)[number];
-type Mutation = (typeof MUTATOR_IDS)[number];
 interface RunOptions {
   large?: boolean;
   direct?: boolean;
   biomeId?: string;
   mutatorIds?: readonly string[];
-}
-interface FloorPlan {
-  depth: number;
-  biomeId: Biome;
-  mutatorIds: Mutation[];
 }
 type RunState = 'playing' | 'ascend' | 'rest' | 'choice' | 'victory' | 'dead';
 type Kind = 'spell' | 'wand' | 'perk' | 'part';
@@ -86,7 +82,7 @@ export class RoguelikeRun {
   private chainLoadout = false;
   amplifiers: Amp[] = ['BALANCED'];
   chooseKit(wands: Wands, id: keyof typeof START_KITS) {
-    if (this.state !== 'playing' || (id !== 'oil' && id !== 'storm')) return false;
+    if (this.state !== 'playing' || !isStarterKit(id)) return false;
     this.chainLoadout = true;
     if (this.large) return grantOpeningRecipe(this, wands, id);
     wands.startRunKit(id);
@@ -131,8 +127,7 @@ export class RoguelikeRun {
     return {
       depth,
       biomeId: roster[(depth - 1) % 6],
-      mutatorIds:
-        depth < 5 ? [] : this.shuffled(MUTATOR_IDS, 'mutations:' + depth).slice(0, depth >= 10 ? 2 : 1),
+      mutatorIds: depth < 5 ? [] : seededPacts(depth, this.pactOrder(depth)),
     };
   }
   get biomeId() {
@@ -144,17 +139,35 @@ export class RoguelikeRun {
   nextPlan() {
     return this.plan(this.floor + 1);
   }
-  /** Offered once at the Depth-1 shrine; the pact lives only in Depth 2's plan override. */
-  get pact(): DepthPactId | null {
-    return this.overrides.get(DEPTH_PACT_DEPTH)?.mutatorIds.find(isDepthPact) ?? null;
+  private pactOrder(depth: number) {
+    return this.shuffled(MUTATOR_IDS, 'mutations:' + depth);
   }
-  choosePact(id: DepthPactId | null) {
-    if (!this.large || this.state !== 'rest' || this.floor !== DEPTH_PACT_DEPTH - 1) return false;
-    const p = this.plan(DEPTH_PACT_DEPTH);
-    p.mutatorIds = p.mutatorIds.filter((m) => !isDepthPact(m));
-    if (id) p.mutatorIds.push(id);
-    this.overrides.set(DEPTH_PACT_DEPTH, p);
+  get pactOffers(): readonly Mutation[] {
+    if (!this.large || (this.state !== 'rest' && this.state !== 'choice')) return [];
+    return pactOptions(this.floor + 1, this.pactOrder(this.floor + 1));
+  }
+  /** Legacy one-slot readout; multi-select hosts should inspect nextPlan() / mutatorIds. */
+  get pact(): Mutation | null {
+    return (this.pactOffers.length ? this.nextPlan().mutatorIds : this.mutatorIds)[0] ?? null;
+  }
+  choosePact(id: Mutation | null) {
+    const offers = this.pactOffers;
+    if (!offers.length || (id !== null && !offers.includes(id))) return false;
+    const p = this.nextPlan();
+    p.mutatorIds = selectPact(p.depth, p.mutatorIds, id);
+    this.overrides.set(p.depth, p);
     return true;
+  }
+  /** Pre-dual saves derived the active abyss floor implicitly. Keep that floor's original rules. */
+  restoreLegacyPacts(annex: boolean) {
+    if (this.floor < 6 && !annex) return;
+    const p = this.plan(this.floor);
+    if (this.floor >= 6 && !this.overrides.has(this.floor)) {
+      p.mutatorIds = this.pactOrder(this.floor).slice(0, this.floor < 10 ? 1 : 2);
+    }
+    // Old Faraday halls ignored every solver mutation; only the renderer honored blackout.
+    if (annex && !this.isSandboxed) p.mutatorIds = p.mutatorIds.filter(id => id === 'PERPETUAL_DARKNESS');
+    this.overrides.set(this.floor, p);
   }
   jumpToDepth(depth: number, biomeId?: string, mutatorIds?: readonly string[]) {
     if (!Number.isSafeInteger(depth) || depth < 1 || depth >= Number.MAX_SAFE_INTEGER)
@@ -310,6 +323,7 @@ export class RoguelikeRun {
   }
   finishStandard() {
     if (this.state !== 'choice') return false;
+    this.overrides.delete(5);
     this.state = 'victory';
     if (!this.isSandboxed && !this.debugAssisted) record(this.floor, true);
     return true;
