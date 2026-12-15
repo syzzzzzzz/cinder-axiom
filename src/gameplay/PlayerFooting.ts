@@ -1,69 +1,95 @@
 import type { SimulationEngine } from '../core/SimulationEngine';
-import { AIR, POWDER, SAND, mobilePhase, properties } from '../core/materials';
+import { AIR, ASH, CHARCOAL, MUD, POWDER, ROCK, SAND, mobilePhase, properties } from '../core/materials';
 import { FOUNDATION } from '../core/TerrainHardness';
-import { blocksBody, lastTouchedPixel, pixelAABBBlocked } from './PlayerCollision';
+import { blocksBody, lastTouchedPixel, MAX_STEP_UP, pixelAABBBlocked } from './PlayerCollision';
 
 export function looseFooting(material: number) {
   return mobilePhase[material] === POWDER && !properties[material].loadBearing;
 }
 
-/** The toe disturbs only the new leading column of a <=4 px loose layer on firm support. */
+const THIN = 4;
+
+/** Sweep only the new toe column. Dust on a step isn't part of the step's masonry height. */
 export function scatterFooting(
   s: SimulationEngine, x: number, y: number, nx: number, width: number, height: number, speed: number,
+  previousBottom = y + height,
 ) {
   const w = s.world, dir = nx > x ? 1 : -1;
   const col = dir > 0 ? lastTouchedPixel(nx, width) : Math.floor(nx);
   const prior = dir > 0 ? lastTouchedPixel(x, width) : Math.floor(x);
   const foot = lastTouchedPixel(y, height);
-  if (col === prior || col < 0 || col >= w.width || foot + 1 >= w.height || foot < 3) return;
-  const bottom = foot * w.width + col, under = w.mat[bottom + w.width];
-  if (!looseFooting(w.mat[bottom]) || !blocksBody(under) || looseFooting(under) ||
-      !pixelAABBBlocked(s, x, y + .16, width, height, y + height)) return;
-  let top = foot;
-  while (top > foot - 4 && looseFooting(w.mat[(top - 1) * w.width + col])) top--;
-  if (top === foot - 4 || w.isBedrock(col, foot)) return;
-  // Do not disturb particles beyond a solid head/torso obstruction in the same new column.
-  for (let row = Math.floor(y); row < top; row++)
+  if (col === prior || col < 0 || col >= w.width || foot + 1 >= w.height) return;
+  let toe = foot;
+  while (toe >= foot - MAX_STEP_UP && toe >= 0) {
+    const m = w.mat[toe * w.width + col];
+    if (looseFooting(m)) break;
+    if (!blocksBody(m)) return;
+    toe--;
+  }
+  const rise = foot - toe;
+  if (rise > MAX_STEP_UP || y < rise) return;
+  const under = w.mat[(toe + 1) * w.width + col];
+  if (!blocksBody(under) || looseFooting(under) || w.isBedrock(col, toe)) return;
+  // A layer of non-supporting ash can carry a few hard grains. Count those grains,
+  // not the ash under them, against the 4 px allowance. Leave deep pure residue alone.
+  const head = Math.floor(y) - rise;
+  let top = toe, grains = 0;
+  for (; top >= head; top--) {
+    const k = top * w.width + col;
+    if (!looseFooting(w.mat[k])) break;
+    if (w.isBedrock(col, top) || (w.flags[k] & FOUNDATION)) return;
+    if (blocksBody(w.mat[k]) && ++grains > THIN) return;
+  }
+  top++;
+  const deep = toe - top >= THIN;
+  if (deep && !grains) return;
+  // No airborne digging, through-ceiling ejection or scattering behind a blocked torso.
+  if (!pixelAABBBlocked(s, x, y + .16, width, height, previousBottom) ||
+      rise && pixelAABBBlocked(s, x, y - rise, width, height + rise, previousBottom)) return;
+  for (let row = head; row < top; row++)
     if (blocksBody(w.mat[row * w.width + col])) return;
   const lateral = dir * (.48 + Math.min(1, Math.abs(speed) * .55));
-  for (let row = top; row <= foot; row++) {
+  for (let row = top; row <= toe; row++) {
     const cell = row * w.width + col;
-    if (w.isBedrock(col, row) || (w.flags[cell] & FOUNDATION) || !s.particles.lift(cell, lateral, -.62)) break;
-    s.changed = true;
+    if (deep && !blocksBody(w.mat[cell])) continue;
+    if (s.particles.lift(cell, lateral, -.62)) s.changed = true;
+    else if (displaceable(w.mat[cell])) shiftGrain(s, col, row, Math.floor(x), lastTouchedPixel(x, width), -dir);
   }
 }
 
-// Move only loose sand in contact with the body, preserving every grain and its cell state.
-export function clearBuriedSand(s: SimulationEngine, x: number, y: number, w: number, h: number, dir: number) {
-  const l = Math.floor(x), r = lastTouchedPixel(x, w) + 1;
-  const t = Math.max(0, Math.floor(y)), b = Math.min(s.world.height, lastTouchedPixel(y, h) + 1);
+function displaceable(m: number) {
+  return m === SAND || m === ROCK || m === MUD;
+}
+
+// A bounded swap keeps the whole packet intact even with a full particle pool.
+// Check each intervening cell, not just the destination on the other side of the actor.
+function shiftGrain(s: SimulationEngine, i: number, j: number, l: number, r: number, d: number) {
+  const w = s.world;
+  for (let n = 1; n <= 12; n++) {
+    const dst = i + n * d, index = j * w.width + dst;
+    if (w.isBedrock(dst, j) || (w.flags[index] & FOUNDATION)) break;
+    const m = w.mat[index];
+    if (displaceable(m)) continue;
+    if (m !== AIR && m !== ASH && m !== CHARCOAL) break;
+    if (dst >= l && dst <= r) continue;
+    w.swap(j * w.width + i, index);
+    s.dirty.paint(i, j);
+    s.dirty.paint(dst, j);
+    s.changed = true;
+    return true;
+  }
+  return false;
+}
+
+// Death debris mixes ROCK and ASH. Shift grains that settle inside the actor before
+// ejecting the body, preferring the heel so they don't keep clipping the leading edge.
+export function clearBuriedGrains(s: SimulationEngine, x: number, y: number, w: number, h: number, dir: number) {
+  const world = s.world, l = Math.floor(x), r = lastTouchedPixel(x, w);
+  const t = Math.max(0, Math.floor(y)), b = Math.min(world.height, lastTouchedPixel(y, h) + 1);
   for (let j = t; j < b; j++)
-    for (let i = Math.max(0, l); i < Math.min(s.world.width, r); i++) {
-      const k = j * s.world.width + i;
-      if (s.world.mat[k] !== SAND || (s.world.flags[k] & FOUNDATION) || s.world.isBedrock(i, j)) continue;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const d = attempt ? -dir : dir;
-        let dst = d > 0 ? r : l - 1;
-        while (
-          dst >= 0 &&
-          dst < s.world.width &&
-          Math.abs(dst - i) <= 12 &&
-          s.world.mat[j * s.world.width + dst] === SAND
-        )
-          dst += d;
-        if (
-          dst < 0 ||
-          dst >= s.world.width ||
-          Math.abs(dst - i) > 12 ||
-          s.world.isBedrock(dst, j) ||
-          s.world.mat[j * s.world.width + dst] !== AIR
-        )
-          continue;
-        s.world.swap(k, j * s.world.width + dst);
-        s.dirty.paint(i, j);
-        s.dirty.paint(dst, j);
-        s.changed = true;
-        break;
-      }
+    for (let i = Math.max(0, l); i <= Math.min(world.width - 1, r); i++) {
+      const k = j * world.width + i;
+      if (!displaceable(world.mat[k]) || (world.flags[k] & FOUNDATION) || world.isBedrock(i, j)) continue;
+      if (!shiftGrain(s, i, j, l, r, -dir)) shiftGrain(s, i, j, l, r, dir);
     }
 }

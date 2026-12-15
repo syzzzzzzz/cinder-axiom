@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
   build: { outDir: process.env.HOTFIX_DIST || 'dist' },
@@ -28,9 +29,9 @@ try {
       await page.clock.install({ time: start });
       await page.clock.pauseAt(new Date(+start + 1000));
       await page.goto(server.resolvedUrls.local[0] + '?skipBench=1&touch=1&native=android');
+      await waitForGame(page);
       await page.evaluate(async () => {
         const game = window.__GAME_API__;
-        game.setLightingBackend('legacy');
         await game.startRoguelike('154L-R1K', { starterKit: 'oil' });
         game.setPaused(false);
       });
@@ -56,23 +57,29 @@ try {
       const initial = await snap();
       await tap('touchStart', blank);
       await tap('touchEnd');
+      await page.clock.fastForward(34);
+      assert.deepEqual(await snap(), initial, 'a stray canvas tap never fires');
       await tap('touchStart', cast);
       await tap('touchMove', { ...cast, x: cast.x + 4 });
+      assert.deepEqual(await snap(), initial, 'small jitter must not start automatic fire');
       await tap('touchEnd');
       await page.clock.fastForward(34);
-      assert.deepEqual(await snap(), initial, 'blank tap and cast-button jitter never fire');
+      const fired = { ...initial, casts: initial.casts + 1 };
+      assert.deepEqual(await snap(), fired, 'release on Attack queues one shot, even for a slightly shaky tap');
+      for (let i = 0; i < 30; i++) await page.clock.fastForward(17);
+      assert.deepEqual(await snap(), fired, 'no repeated fire after releasing');
 
       await tap('touchStart', cast);
       await tap('touchCancel');
       await page.clock.fastForward(221);
-      assert.deepEqual(await snap(), initial, 'a canceled press cannot start the hold timer');
+      assert.deepEqual(await snap(), fired, 'a canceled press cannot start the hold timer');
 
       await tap('touchStart', cast);
       await page.clock.fastForward(170);
       assert.equal((await snap()).casting, false, 'hold remains armed but not firing before threshold');
       await page.clock.fastForward(51);
       const held = await snap();
-      assert.ok(held.casting && held.casts > initial.casts);
+      assert.ok(held.casting && held.casts > fired.casts);
       await tap('touchEnd');
       await page.clock.fastForward(17);
       assert.equal((await snap()).casting, false, 'release stops held fire');
@@ -85,7 +92,8 @@ try {
       await tap('touchCancel');
       assert.equal((await snap()).casting, false);
       assert.deepEqual(errors, []);
-      results.push({ width, height, strayTapsCast: false, releaseAndCancelStop: true, holdAndAimCast: true });
+      results.push({ width, height, strayTapsCast: false, attackTap: 1, releaseAndCancelStop: true,
+        holdAndAimCast: true });
     } finally { await context.close(); }
   }
   const report = { browser: browser.version(), cases: results };
@@ -93,5 +101,5 @@ try {
   console.log(JSON.stringify(report));
 } finally {
   await browser?.close();
-  await server.close();
+  await new Promise(done => server.httpServer.close(done));
 }

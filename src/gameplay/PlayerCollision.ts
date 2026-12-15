@@ -1,6 +1,7 @@
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { AIR, ASH, CHARCOAL, POWDER, SOLID, SPARK, WOOD, phase } from '../core/materials';
 
+export const MAX_STEP_UP = 6;
 export const PIXEL_EPSILON = 1e-6;
 export const lastTouchedPixel = (origin: number, size: number) => Math.floor(origin + size - PIXEL_EPSILON);
 
@@ -44,10 +45,11 @@ export function pixelAABBBlocked(
 }
 
 /** The horizontal substep is already swept to <= .5 px; raise through each intervening row first. */
-export function stepUpHeight(s: WorldHost, x: number, y: number, nx: number, width: number, height: number) {
-  const bottom = y + height;
+export function stepUpHeight(
+  s: WorldHost, x: number, y: number, nx: number, width: number, height: number, bottom = y + height,
+) {
   if (!pixelAABBBlocked(s, x, y + .16, width, height, bottom)) return 0;
-  for (let rise = 1; rise <= 6; rise++) {
+  for (let rise = 1; rise <= MAX_STEP_UP; rise++) {
     const ny = y - rise;
     if (pixelAABBBlocked(s, x, ny, width, height, bottom)) return 0;
     if (pixelAABBBlocked(s, nx, ny, width, height, bottom)) continue;

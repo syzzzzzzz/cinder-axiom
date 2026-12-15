@@ -69,6 +69,25 @@ function storage() {
 }
 export const touchLayout = new TouchLayoutStore(storage());
 
+// The floating pad can be picked up outside the ring. Keep its artwork in the left rail
+// (away from the map, vitals, centre of play and cartridge belt), not the captured finger.
+export function inMoveZone(x: number, y: number, width: number, height: number) {
+  return x >= 0 && x < width / 3 && y >= height * .40 && y < height;
+}
+
+export function landscapeStick(width: number, height: number, config: TouchLayout, point?: Position) {
+  const p = config.positions.stick;
+  const size = Math.min(72 * config.scale, width * .22, height * .32);
+  const gap = size / 2 + 4;
+  const x = point?.x ?? (p ? p.x * width / 100 : size / 2 + 16);
+  const y = point?.y ?? (p ? p.y * height / 100 : height - size / 2 - 16);
+  return {
+    x: clamp(x, gap, Math.max(gap, width * .25 - gap)),
+    y: clamp(y, Math.min(height - gap, height * .40 + gap), height - gap),
+    size,
+  };
+}
+
 // Normalized custom anchors share the same safe screen bounds as the editor. Defaults use thumb-sized offsets.
 export function geometry(id: KeyId, width: number, height: number, config: TouchLayout) {
   const k = config.scale;
@@ -93,9 +112,10 @@ export function geometry(id: KeyId, width: number, height: number, config: Touch
     wand1: belt(0), wand2: belt(1), wand3: belt(2), wand4: belt(3), flask: belt(4),
   };
   const p = config.positions[id];
+  const maxY = height - size / 2 - (id === 'stick' ? Math.min(40 * k, pitch - gap) + 10 : 0);
   return {
     x: clamp(p ? p.x * width / 100 : positions[id][0], size / 2, width - size / 2),
-    y: clamp(p ? p.y * height / 100 : positions[id][1], size / 2, height - size / 2),
+    y: clamp(p ? p.y * height / 100 : positions[id][1], size / 2, maxY),
     size,
   };
 }

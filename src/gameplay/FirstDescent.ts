@@ -31,7 +31,7 @@ const desktop = {
 };
 const mobile = {
   ...desktop, right: '右推摇杆，轻点跳跃', left: '左推摇杆，跳回台阶', aim: '拖动施法，点燃油桶',
-  reload: '点亮起的弹仓换弹', shoot: '向前拖动施法试射', bench: '点装配终端',
+  reload: '点亮起的弹仓换弹', shoot: '轻点试射，拖动瞄准', bench: '点装配终端',
 };
 export const guideText = (cue: GuideCue, touch: boolean, ignition = true) =>
   cue === 'aim' && !ignition ? (touch ? '拖动施法，击中练习桶' : '左键射击，击中练习桶') :
