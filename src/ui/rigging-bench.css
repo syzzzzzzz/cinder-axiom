@@ -174,3 +174,5 @@
 }
 .relic-bench-controls :is(details, p) { flex: 1 0 100%; margin: 0; }
 .relic-bench-controls select { max-width: min(100%, 14em); }
+.relic-bench-presets { display: flex; flex: 1 0 100%; gap: 6px; flex-wrap: wrap; }
+#rigging-bench .relic-bench-presets button[aria-pressed=true] { color: #bde4ff; border-color: #649ad1; }

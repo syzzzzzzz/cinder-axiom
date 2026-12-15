@@ -16,6 +16,11 @@ export function stations(d: DungeonLab) {
   if (!isModular(d) || !d.layout || d.boss) return [];
   const { x, y } = d.layout.spawn;
   const opening = { x: x + 15, y: y + 7, name: '装配终端', camp: -1 };
+  const first = d.tower?.encounters?.[0];
+  // The validated Depth 1 apron reaches past the first camp. Activate its bench on clear;
+  // do not move level geometry or make the novice pass a second pack to spend the first drop.
+  if (d.run.floor === 1 && first?.x === x + 128 && first.y === y + 6)
+    return [opening, { x: first.x + 20, y: first.y, name: '安全炼金工坊', camp: 0 }];
   const before = d.tower?.riggingStation;
   if (before) return [opening, { ...before, name: '安全炼金工坊', camp: d.tower?.encounters ? 0 : -1 }];
   const c = d.tower?.encounters?.[1];

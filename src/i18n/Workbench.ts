@@ -1,4 +1,10 @@
 export const workbench = {
+  '学徒符杖': 'Apprentice sigil wand',
+  '去安全工坊装入法术序列': 'Fit a spell program at the safe workshop',
+  '命中放电': 'Discharge on impact',
+  '延时落火': 'Timed embers',
+  '已装入：': 'Equipped: ',
+  '盐水导电；击破油罐后，可用火种点燃地上的油。': 'Brine conducts. Break the cask, then ignite the spilled oil with embers.',
   '膛体': 'Chassis',
   '弹仓': 'Cartridge',
   '场域': 'Field',

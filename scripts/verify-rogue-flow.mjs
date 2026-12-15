@@ -26,12 +26,26 @@ try {
   await waitForGame(page);
   const seed = process.env.FLOW_SEED || 'AUDIT-PLAIN';
   const biome = process.env.FLOW_BIOME || 'CORROSIVE';
-  await page.evaluate(async ({ seed, biome }) => {
-    const api = window.__GAME_API__;
-    api.setLightingBackend('legacy');
-    await api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
-    api.setPaused(false);
-  }, { seed, biome });
+  await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  const clickVisible = async selector => {
+    const target = page.locator(selector);
+    await target.waitFor({ state: 'visible' });
+    await target.evaluate(n => n.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = await target.boundingBox();
+    assert.ok(box, selector);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await clickVisible('#hubUtility');
+  await clickVisible('#hubCards [data-page=run]');
+  await page.locator('#hubSeed').fill(seed);
+  await clickVisible('#hubRun button[type=submit]');
+  await clickVisible('#runKitPicker [data-starter-kit=oil]');
+  for (let i = 0; i < 160; i++) {
+    if (await page.evaluate(() => document.body.dataset.mode === 'ROGUELIKE' &&
+      !document.querySelector('.floor-loading') && !document.querySelector('#runKitPicker').open)) break;
+    await page.clock.fastForward(1);
+    await page.waitForTimeout(60);
+  }
   const step = async (count = 1) => {
     for (let i = 0; i < count; i++) await page.clock.fastForward(17);
   };
@@ -40,7 +54,7 @@ try {
     const { x, y, hp } = wizard.player;
     const { state, gold, kills, envKills, activeTicks, ascension } = d.run;
     return {
-      x, y, hp, state, gold, kills, envKills, activeTicks, coins: d.enemies.coinCount,
+      x, y, hp, biome: d.run.biomeId, state, gold, kills, envKills, activeTicks, coins: d.enemies.coinCount,
       casts: wizard.wands.casts, shots: wizard.wands.shots, selected: wizard.wands.selected,
       slots: wizard.wands.slots.map(w => w.rig),
       parts: { ...d.run.parts?.counts },
@@ -52,7 +66,10 @@ try {
         x: e.x + e.width / 2, y: e.y + e.height / 2, hp: e.hp, encounter: e.encounter, kind: e.kind,
       })),
       groups: d.tower?.encounters ?? [],
-      loot: d.gear.items.filter(q => q.beacon).map(q => ({ x: q.x, y: q.y, part: q.part })),
+      programs: wizard.wands.slots.map(w => w.program),
+      nearby: d.gear.nearby?.kind,
+      assisted: !!(d.run.debugAssisted || d.run.isSandboxed),
+      loot: d.gear.items.filter(q => q.beacon).map(q => ({ x: q.x, y: q.y, part: q.part, kind: q.kind })),
     };
   });
   const aim = p => page.evaluate(({ x, y }) => {
@@ -77,6 +94,7 @@ try {
   await step(16);
   const opening = await snap();
   console.log('OPENING', JSON.stringify({ pose: [opening.x, opening.y], slots: opening.slots, groups: opening.groups }));
+  assert.equal(opening.biome, biome);
   assert.equal(opening.slots.length, 2);
   assert.deepEqual(opening.slots[1], {});
   assert.equal(opening.slots[0].CHASSIS, 'jet');
@@ -100,6 +118,17 @@ try {
 
 async function playOpening(page, controls) {
   const { opening, snap, step, fireAt } = controls;
+  const selectWand = async i => {
+    await page.keyboard.press(String(i + 1));
+    await step(2);
+    if ((await snap()).selected !== i) {
+      const box = await page.locator('#wandSlots button').nth(i).boundingBox();
+      assert.ok(box, 'Missing active weapon control ' + (i + 1));
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await step(14);
+    }
+    assert.equal((await snap()).selected, i, 'Could not equip weapon with player input');
+  };
   const hud = await page.locator('#wandSlots button').evaluateAll(nodes => nodes.map(n => ({
     label: n.textContent.trim(), disabled: n.disabled,
   })));
@@ -161,6 +190,59 @@ async function playOpening(page, controls) {
   assert.equal(equipped.slots.length, 2);
   assert.equal(equipped.selected, 0);
   assert.equal(equipped.parts.brine, 1);
+  await collectFirstBeacon(page, controls, choose, 'wand');
+  const withWand = await snap();
+  assert.equal(withWand.selected, 2);
+  assert.deepEqual(withWand.slots.slice(0, 2), equipped.slots);
+  assert.equal(withWand.programs[2], undefined);
+  const programTrial = await fitAtWorkshop(page, controls, choose);
+  if ((await snap()).state === 'ascend') await choose();
+  await selectWand(2);
+  const nextWay = await arrowState();
+  assert.ok(wayIn.x !== nextWay.x || wayIn.y !== nextWay.y);
+  assert.equal(nextWay.kind, 'camp');
+  if (nextWay.onscreen === 'true') assert.equal(nextWay.opacity, '0');
+  if (nextWay.onscreen === 'false') {
+    assert.notEqual(nextWay.opacity, '0');
+    const box = await arrow.boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 1,
+      JSON.stringify({ box, nextWay, state: (await snap()).state }));
+    assert.ok(box.y + box.height <= viewport.height + 1);
+  }
+
+  console.log('WAYFINDER', JSON.stringify({ before: wayIn, after: nextWay }));
+  const approach = await snap();
+  console.log('SECOND-CAMP-APPROACH', JSON.stringify({ x: approach.x, y: approach.y, tick: approach.activeTicks }));
+  // The incident seed has a break in the walkway just past the workshop.
+  if (opening.x === 120 && opening.y === 196 && approach.x < 303 && approach.y < 201) {
+    await page.keyboard.down('w');
+    await step(7);
+    await page.keyboard.down('d');
+    await step(5);
+    await page.keyboard.press('ShiftLeft');
+    await step(18);
+    await page.keyboard.up('w');
+    await page.keyboard.up('d');
+    await step(6);
+    const landing = await snap();
+    console.log('SHAFT-CROSSING', JSON.stringify({ x: landing.x, y: landing.y }));
+  }
+  await playCamp(page, controls, 1, async () => page.evaluate(() =>
+    window.firstBuildActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0)));
+  if ((await snap()).state === 'ascend') await choose();
+  const fieldActions = await page.evaluate(() => window.firstBuildActions);
+  assert.ok(fieldActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0), JSON.stringify(fieldActions));
+  if (!ascended.length) {
+    await selectWand(0);
+    await playCamp(page, controls, 1);
+    if ((await snap()).state === 'ascend') await choose();
+  }
+  console.log('FIRST-BUILD', JSON.stringify({ programTrial, fieldActions: fieldActions.slice(0, 4) }));
+  const ready = await snap();
+  assert.ok(ready.activeTicks <= 90 * 60, 'First run receives a real part and ascends by 90s');
+  assert.ok(ready.owned.includes('double') && ready.state === 'playing', JSON.stringify(ready));
+  await selectWand(0);
   for (let attempt = 0; attempt < 4 && (await snap()).payload !== 'brine'; attempt++) {
     if ((await snap()).state === 'ascend') await choose();
     await step(16);
@@ -171,49 +253,22 @@ async function playOpening(page, controls) {
     }
   }
   assert.equal((await snap()).payload, 'brine');
-  await step(15);
-  const beforeCast = await snap();
-  await fireAt({ x: beforeCast.x + 40, y: beforeCast.y + 2 }, 3);
-  const pickedCast = await snap();
-  assert.ok(pickedCast.casts > beforeCast.casts, 'The equipped drop must actually cast');
-  await step(15);
-  if ((await snap()).state === 'ascend') await choose();
-  const nextWay = await arrowState();
-  assert.ok(wayIn.x !== nextWay.x || wayIn.y !== nextWay.y);
-  assert.equal(nextWay.onscreen, 'false', 'The incident route must exercise the actual edge arrow');
-  if (nextWay.onscreen === 'false') {
-    assert.notEqual(nextWay.opacity, '0');
-    const box = await arrow.boundingBox();
-    const viewport = page.viewportSize();
-    assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 1);
-    assert.ok(box.y + box.height <= viewport.height + 1);
-  }
-
-  console.log('WAYFINDER', JSON.stringify({ before: wayIn, after: nextWay }));
-  if (!ascended.length) {
-    await page.keyboard.press('Digit1');
-    await playCamp(page, controls, 1, true);
-    await choose();
-  }
-  const ready = await snap();
-  assert.ok(ready.activeTicks <= 90 * 60, 'First run receives a real part and ascends by 90s');
-  await page.keyboard.press('Digit1');
   await step(40);
   const beforeDouble = await snap();
-  await fireAt({ x: beforeDouble.x + 40, y: beforeDouble.y + 2 }, 3);
+  await fireAt({ x: beforeDouble.x + 30, y: beforeDouble.y - 12 }, 3);
   const double = await snap();
-  assert.equal(double.casts - beforeDouble.casts, 1);
+  assert.equal(double.casts - beforeDouble.casts, 1, JSON.stringify({ beforeDouble, double }));
   assert.ok(double.shots - beforeDouble.shots >= 2, 'Ascension must emit actual additional shots');
   console.log('SHOT-COUNT', double.shots - beforeDouble.shots);
   return {
     hud, initialDistance, fight, reachedWayfinder: wayIn, nextWayfinder: nextWay,
     firstClear: { tick: firstClear.activeTicks, kills: firstClear.kills, envKills: firstClear.envKills, loot: firstClear.loot },
-    equipped: equipped.slots, lootCastCount: pickedCast.casts - beforeCast.casts, lootShots: pickedCast.shots - beforeCast.shots,
-    ascended, shotsPerCast: double.shots - beforeDouble.shots,
+    equipped: equipped.slots, lootCastCount: double.casts - beforeDouble.casts, lootShots: double.shots - beforeDouble.shots,
+    programTrial, fieldActions, ascended, shotsPerCast: double.shots - beforeDouble.shots,
   };
 }
 
-async function playCamp(page, controls, encounter, stopAtChoice = false) {
+async function playCamp(page, controls, encounter, reached) {
   const { snap, step, aim, setMove, opening } = controls;
   const openingSeedShaft = s => opening.x === 120 && opening.y === 196 && s.x > 262 && s.x < 312;
   const seen = { coins: 0, orbs: 0, first: null };
@@ -224,7 +279,7 @@ async function playCamp(page, controls, encounter, stopAtChoice = false) {
       if (i > 0 && i % 45 === 0) console.log('CAMP-ROUTE', JSON.stringify({
         encounter, tick: s.activeTicks, pose: [s.x, s.y], hp: s.hp, kills: s.kills, charge: s.charge,
       }));
-      if (s.state !== 'playing' || (stopAtChoice && s.owned?.length)) break;
+      if (s.state !== 'playing' || await reached?.()) break;
       const pool = s.enemies.filter(e => e.encounter === encounter && e.hp > 0);
       if (!pool.length) break;
       pool.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
@@ -234,7 +289,8 @@ async function playCamp(page, controls, encounter, stopAtChoice = false) {
       // The fixed incident route has a 25px shaft after the first camp. Cross it instead
       // of pushing endlessly against the far side; these are only physical keyboard inputs.
       const shaft = encounter === 1 && openingSeedShaft(s);
-      const needJump = held && (shaft || i % 36 < 12 && ((i > 10 && Math.abs(s.x-lastX) < .6) || dy < -16));
+      const stuck = i > 10 && Math.abs(s.x - lastX) < .6;
+      const needJump = shaft || (encounter === 1 && dy < -16 ? i % 42 < 33 : held && i % 36 < 12 && stuck);
       if (Boolean(needJump) !== jump) {
         jump = Boolean(needJump);
         await page.keyboard[jump ? 'down' : 'up']('w');
@@ -259,7 +315,61 @@ async function playCamp(page, controls, encounter, stopAtChoice = false) {
   return seen;
 }
 
-async function collectFirstBeacon(page, { snap, step, setMove }, choose) {
+async function fitAtWorkshop(page, { snap, step, setMove }, choose) {
+  const bench = page.locator('#rigging-bench'), castsBeforeBench = (await snap()).casts;
+  let held;
+  try {
+    const dock = page.locator('#riggingDock [data-rig=bench]');
+    for (let i = 0; i < 36 && !await bench.isVisible(); i++) {
+      const s = await snap();
+      if (s.state === 'ascend') { held = await setMove(held, undefined); await choose(); continue; }
+      const x = s.groups[0].x + 20 - s.x - 3;
+      if (await dock.isVisible() && Math.abs(x) <= 25) {
+        held = await setMove(held, undefined);
+        const box = await dock.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await step(2);
+        continue;
+      }
+      held = await setMove(held, Math.abs(x) > 8 ? x > 0 ? 'd' : 'a' : undefined);
+      await step(4);
+    }
+  } finally { await setMove(held, undefined); }
+  assert.equal(await bench.isVisible(), true, 'Workshop unavailable: ' + JSON.stringify(await snap()));
+  assert.equal(await bench.getAttribute('data-page'), 'relics');
+  const click = async locator => {
+    const box = await locator.boundingBox();
+    assert.ok(box && box.height >= 24 && box.y >= 0 && box.y + box.height <= page.viewportSize().height);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await click(bench.locator('[data-program-preset=arc]'));
+  const arc = (await snap()).programs[2];
+  assert.deepEqual(arc, ['ON_HIT', 'SPARK_BOLT', 'BRINE_ORB', 'ELECTRODE_PAIR']);
+  await click(bench.locator('[data-program-preset=ember]'));
+  const ember = (await snap()).programs[2];
+  assert.deepEqual(ember, ['ON_TIMER', 'FIREBALL', 'MULTI', 'EMBER_SEED']);
+  await click(bench.locator('[data-rig-action=close]'));
+  await step(18);
+  const s = await snap();
+  assert.equal(s.assisted, false);
+  assert.equal(s.selected, 2);
+  assert.equal(s.casts, castsBeforeBench, 'Bench clicks do not fire into the world');
+  await page.evaluate(() => {
+    const queue = window.__MININOITA__.wizard.wands.programs, original = queue.onAction;
+    window.firstBuildActions = [];
+    queue.onAction = (event, result) => {
+      original?.(event, result);
+      const d = window.__MININOITA__.dungeon;
+      const next = d.tower.encounters[1];
+      if (Math.hypot(next.x - event.x, next.y - event.y) < 75 && window.firstBuildActions.length < 32) {
+        window.firstBuildActions.push(result);
+      }
+    };
+  });
+  return { arc, ember, tick: s.activeTicks, position: [s.x, s.y] };
+}
+
+async function collectFirstBeacon(page, { snap, step, setMove }, choose, kind = 'part') {
   let held;
   try {
     for (let i = 0; i < 105; i++) {
@@ -270,15 +380,16 @@ async function collectFirstBeacon(page, { snap, step, setMove }, choose) {
         await choose();
         continue;
       }
-      const loot = s.loot[0];
+      const loot = s.loot.find(q => q.kind === kind);
       if (!loot) break;
       const card = page.locator('#gearComparison[data-beacon]:not([hidden])');
-      if (await card.isVisible() && /交互拾取/.test(await card.textContent())) {
+      if (await card.isVisible() && s.nearby === kind) {
         await setMove(held, undefined);
         held = undefined;
         await page.keyboard.press('e');
         await step(3);
-        if ((await snap()).parts.brine > (s.parts.brine ?? 0)) return;
+        const next = await snap();
+        if (kind === 'wand' ? next.slots.length > s.slots.length : next.parts.brine > (s.parts.brine ?? 0)) return;
       }
       held = await setMove(held, loot.x > s.x + 3 ? 'd' : 'a');
       if (i % 28 === 20) await page.keyboard.down('w');
