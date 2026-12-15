@@ -1,3 +1,4 @@
+import { nativeStats, nativeHit } from './enemies/AbyssNativeEnemies';
 import { interactiveStats, initialResponse, isInteractive,
   type ResponseState } from './enemies/BiomeInteractiveEnemies';
 import { reactToHit, rigImpact, resonance } from './enemies/InteractiveHits';
@@ -8,7 +9,7 @@ import { emitBattleDamage } from './BattleMarks';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind, EnemySpawn } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
-  ...interactiveStats,
+  ...interactiveStats, ...nativeStats,
   ARC_DRONE: [10,7,42], GAS_STALKER: [9,8,52], ICE_CHARGER: [12,8,74],
   PRISM_TURRET: [11,12,72], CRYSTAL_SPIRIT: [8,9,36],
   MASON_GOLEM: [12, 13, 135],
@@ -23,6 +24,14 @@ export const enemyStats: Record<Kind, [number, number, number]> = {
 
 /** Mutable per-enemy state. Position and extents are in world pixels, velocity in pixels per tick. */
 export class Enemy {
+  declare birthHp?: number;
+  declare crust?: number;
+  declare glazed?: boolean;
+  declare focus?: number;
+  declare vendetta?:boolean;
+  declare beam?: number;
+  declare bend?: number;
+  declare beamAngle?: number;
   readonly combatant = true;
   encounter?: number;
   onWatch = false;
@@ -115,6 +124,7 @@ export class Enemy {
     this.width = w + (elite ? 2 : 0);
     this.height = h + (elite ? 2 : 0);
     this.hp = Math.round(hp * (1 + 0.12 * (depth - 1)) * (elite ? 1.75 : 1));
+    if(kind==='molten_silica_form') this.birthHp=this.hp;
   }
   get wet() {
     return this.stains.wet;
@@ -132,6 +142,8 @@ export class Enemy {
   }
   hurt(n: number, source: string, projectile?: string, front = true) {
     if (this.dead || n <= 0) return;
+    n=nativeHit(this,n,source);
+    if (this.dead || n<=0) return;
     const direct = !source.startsWith('环境') && !['电击', '火焰', '熔岩', '腐蚀'].includes(source);
     const hit = direct ? (projectile ?? source) : source;
     if (this.response) {

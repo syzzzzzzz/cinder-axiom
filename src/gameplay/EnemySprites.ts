@@ -1,3 +1,4 @@
+import { nativeTones, nativeKind, drawNative } from './enemies/AbyssNativeEnemies';
 import { worldLabel } from '../ui/WorldLettering';
 import { isInteractive } from './enemies/BiomeInteractiveEnemies';
 import { drawInteractive, pigments } from './enemies/InteractiveSprites';
@@ -11,7 +12,7 @@ type Canvas = CanvasRenderingContext2D;
 type Tones = readonly [string, string, string, string];
 const white: Tones = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'];
 const tones: Record<EnemyKind, Tones> = {
-  ...pigments,
+  ...pigments, ...nativeTones,
   ARC_DRONE: ['#203a58', '#639fbd', '#79eaff', '#fffecb'],
   GAS_STALKER: ['#243226', '#49723e', '#9fc741', '#ffd85e'],
   ICE_CHARGER: ['#304661', '#67859e', '#b8e8ef', '#fcce80'],
@@ -186,7 +187,8 @@ export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[]
     if (e.elite && !corpse) elite(c, e, t);
     const scale = e.elite ? 1.2 : 1;
     c.scale(e.lastSide < 0 ? -scale : scale, scale);
-    if (isInteractive(e.kind)) drawInteractive(c,e,p,t,b);
+    if (nativeKind(e.kind)) drawNative(c,e,t,p===white);
+    else if (isInteractive(e.kind)) drawInteractive(c,e,p,t,b);
     else switch (e.kind) {
       case 'FIRE_WISP': case 'FROST_MOTH': case 'ARC_DRONE': case 'CRYSTAL_SPIRIT': flyers(c, e, p, t, b); break;
       case 'OIL_SLIME': case 'GAS_STALKER': case 'MIST_DAMPENER': soft(c, e, p, t, b); break;

@@ -1,3 +1,5 @@
+import { nearestChain, chainPrompt } from '../gameplay/events/MultiActChainRuntime';
+import { abyssGate } from '../gameplay/bosses/AbyssBossVariants';
 import { physicalBossDepth, crucibleDepth } from '../gameplay/PactProgression';
 import { local } from '../lore/ClueChainRegistry';
 import { t, term } from '../i18n/messages';
@@ -271,7 +273,8 @@ export class DungeonHUD {
       this.floor,
       depth +
         ' · ' +
-        term(this.lab.boss ? this.lab.layout.title : BIOMES[id]?.name || this.lab.layout.title) +
+        term(this.lab.boss || this.lab.tower?.native ? this.lab.layout.title :
+          BIOMES[id]?.name || this.lab.layout.title) +
         (terms.length ? ' [' + terms.join(' / ') + ']' : ''),
     );
     const climate=this.lab.sim.world.depthGradient, player=this.lab.wizard.player;
@@ -295,8 +298,10 @@ export class DungeonHUD {
     const tracking = contract?.state === 'active' || contract?.state === 'ready';
     const vault = VaultScene.nearby(this.lab), station = nearbyStation(this.lab);
     const offer = mountainAction(this.lab);
+    const chain=nearestChain(this.lab);
     const site = nearestEvent(this.lab);
-    this.portal.hidden = !offer && !site && !bossPortal && !this.lab.overExit && this.lab.chestNearby < 0 &&
+    this.portal.hidden = !offer && !site && !chain && !bossPortal
+       && !this.lab.overExit && this.lab.chestNearby < 0 &&
       !local && !tracking && !vault && !station;
     say(
       this.portal,
@@ -304,9 +309,10 @@ export class DungeonHUD {
       this.lab.overExit
         ? r.floor === 4
           ? t('拾取炼金核心 · E / ↓')
+          : this.lab.large && abyssGate(r) ? abyssGate(this.lab.run)
           : physicalBossDepth(r.floor) && this.lab.large ? t('进入法拉第牢笼 · E / ↓')
           : crucibleDepth(r.floor) && this.lab.large ? t('进入裂变圣堂 · E / ↓') : t('进入圣山 · E / ↓')
-        : site ? eventPrompt(this.lab, site) + ' · E'
+        : chain ? chainPrompt(this.lab,chain)+' · E' : site ? eventPrompt(this.lab, site) + ' · E'
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
           : this.lab.chestNearby >= 0 ? t('打开宝箱 · E / ↓')

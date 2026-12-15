@@ -1,0 +1,103 @@
+body.boss-intro > :not(#storyScene),
+body.boss-intro #stage > :not(canvas) { visibility: hidden !important; }
+body.boss-intro #stage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: min(100vw,calc(100dvh * var(--viewport-ratio,16 / 9))) !important;
+  min-width: 0 !important;
+  height: auto !important;
+  max-height: 100dvh !important;
+  margin: auto !important;
+}
+body.boss-intro #stage > :is(#actors,#world,#particles,#structuralFX,#compatLight) {
+  visibility: visible !important;
+}
+body.boss-intro #actors { filter: brightness(1.18); }
+#storyScene[open] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: #fff6de;
+  background: linear-gradient(#07090ce0, transparent 37%, transparent 63%, #050607ad);
+  font-family: var(--alch-font, sans-serif);
+  touch-action: manipulation;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+body dialog#storyScene::backdrop { background: #04091230; }
+.boss-intro #storyScene::before,.boss-intro #storyScene::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3.4dvh;
+  background: #030406;
+  animation: iris-open .6s ease-out;
+}
+.boss-intro #storyScene::after { inset: auto 0 0; }
+@keyframes iris-open { from {height:0} }
+#storyScene header {
+  position: absolute;
+  top: 7dvh;
+  left: 16%;
+  width: 68%;
+  text-align: center;
+  color: #efd99f;
+  text-shadow: 0 2px 3px #000, 0 0 16px #000;
+  font-size: clamp(13px,2.6dvh,18px);
+  line-height: 1.45;
+}
+#storyScene header small { font-size: max(13px,.86em); letter-spacing: .13em; }
+#storyScene h2 {
+  color: #fff7da;
+  margin: 0 0 .16em;
+  font: 750 clamp(23px,5.6dvh,46px)/1.25 var(--alch-font,sans-serif);
+  letter-spacing: .08em;
+}
+#storyScene section {
+  position: absolute;
+  inset: auto 0 6dvh;
+  margin: auto;
+  width: min(85vw,880px);
+  height: min(25dvh,132px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: min(18dvh,94px) 1fr auto;
+  align-items: center;
+  gap: 1.6vw;
+  padding: 0 2.2vw;
+  border: 1px solid #ae915c;
+  box-shadow: 0 6px 28px #000b,inset 0 0 0 3px #181819;
+  background: linear-gradient(110deg,#101b20f7,#0b0c12ef 55%,#1e1913f7);
+  font: 500 clamp(14px,2.9dvh,20px)/1.4 var(--alch-font,sans-serif);
+}
+#storyScene canvas { width: 100%; height: auto; position: static; image-rendering: auto; }
+#storyScene section strong,#storyScene section small { color: #efce87; font-size: max(13px,.83em); }
+#storyScene p { margin: .25em 0 0; color: #fff8e8; }
+#storyScene mark { background: transparent; color: #86f5e4; }
+#skipStory {
+  position: absolute;
+  inset: 6dvh max(3vw,env(safe-area-inset-right)) auto auto;
+  min-width: 86px;
+  height: 42px;
+  border: 1px solid #c69f61;
+  background: #12151cf0;
+  color: #ffe4a7;
+  font: 650 14px var(--alch-font,sans-serif);
+  letter-spacing: .08em;
+}
+#skipStory:is(:focus-visible,:hover) { outline: 2px solid #f8da9d; outline-offset: 2px; }
+#endingSequence.playing[open] { grid-template-columns: 1fr; }
+#endingSequence.playing section { display: none; }
+#endingSequence.playing canvas { object-fit: cover; width: 100%; }
+@media (prefers-reduced-motion:reduce) {
+  .boss-intro #storyScene::before,.boss-intro #storyScene::after { animation:none; }
+}

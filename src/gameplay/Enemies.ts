@@ -1,3 +1,4 @@
+import { nativeKind, nativeThink, type NativeKind } from './enemies/AbyssNativeEnemies';
 import { isInteractive, type InteractiveEnemyKind } from './enemies/BiomeInteractiveEnemies';
 import { stepInteractive, releaseReaction } from './enemies/InteractiveEnemyBehaviors';
 import { countDeath } from './meta/CombatWitness';
@@ -50,7 +51,8 @@ export class Enemies {
   onKill?: (kind: 'kill' | 'breach' | 'backdraft' | 'brittle' | 'chain', x: number, y: number,
     cause?: DeathCause) => void;
   private notices: { x: number; y: number; ttl: number; text: string }[] = [];
-  onPhysicalDeath?: (kind: InteractiveEnemyKind, origin: ReturnType<typeof enemyKillKind>, source: string) => void;
+  onPhysicalDeath?: (kind: InteractiveEnemyKind | NativeKind, origin: ReturnType<typeof enemyKillKind>,
+    source: string) => void;
   set clueMultiplier(fn: ((source: string) => number) | undefined) {
     for (const e of this.mobs) e.clueMultiplier = fn;
     this.activeClue = fn;
@@ -358,7 +360,7 @@ export class Enemies {
       this.onKill?.(breach ? 'breach' : e.fatalSource === '环境回燃' ? 'backdraft' :
         e.fatalSource === '环境断链' ? 'chain' : e.brittleExecution ? 'brittle' : 'kill', x, y, deathCauseOf(e));
       if (e.env) {
-        if (isInteractive(e.kind)) this.onPhysicalDeath?.(e.kind, kind, e.fatalSource);
+        if (isInteractive(e.kind) || nativeKind(e.kind)) this.onPhysicalDeath?.(e.kind, kind, e.fatalSource);
         this.ne++;
         this.onEnvironmentReward?.(x, y, breach ? 3 : 2);
         this.onNotice?.(breach ? 'BREACH KILL! +3x GOLD' : 'ENV KILL! +2x GOLD', x, y);
@@ -396,7 +398,7 @@ export class Enemies {
     }
     for (const e of this.mobs) if (!e.dead) {
       preparePhysicalContact(s, e, this.tick, this.onNotice);
-      this.think(s, p, e);
+      if (nativeKind(e.kind)) nativeThink(s,p,e); else this.think(s, p, e);
     }
     for (const e of this.mobs) if (e.sacBurst) this.tactical.burst(s, e, this.mobs, p);
     this.tactical.advance(s, p); this.specialists.step();

@@ -41,6 +41,8 @@ export default defineConfig({
           if (id.includes('/src/audio/')) return 'audio-engine';
           if (id.includes('/src/render/')) return 'render-engine';
           if (/\/src\/(core|physics)\//.test(id)) return 'simulation';
+          if (/\/(DungeonBackdrop|DungeonDecorationBudget|KarstSpillway|NaturalFluids)\.ts$/.test(id))
+            return 'terrain-art';
           if (id.includes('/src/gameplay/')) return 'dungeon';
           return undefined;
         },

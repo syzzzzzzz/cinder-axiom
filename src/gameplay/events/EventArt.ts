@@ -1,9 +1,12 @@
+import { drawChains } from './MultiActChainRuntime';
+import { expanded, mechanism } from './ExpandedEvents';
 import type { DungeonLab } from '../DungeonLab';
 import { worldLabel } from '../../ui/WorldLettering';
 import { eventText, line } from '../../i18n/Expedition';
 import { nearestEvent, eventPrompt } from './RandomEventSolvers';
 
 export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
+  drawChains(d,c);
   const now = d.run.activeTicks, nearest = nearestEvent(d);
   for (const q of d.run.expedition.events) {
     const { x, y, id, state } = q;
@@ -23,6 +26,8 @@ export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
         c.fillRect(i * 10 - 12, -10, 4, 4);
         c.fillRect(i * 10 - 11, -12, 2, 2);
       }
+    } else if (expanded(q) && !done) {
+      mechanism(c,q,now);
     } else if (id === 'trapped_miner' || id === 'acid_trapped_smuggler') {
       c.fillRect(-6, -7, 4, 5);
       c.fillRect(-5, -10, 3, 3);

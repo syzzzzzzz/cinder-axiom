@@ -1,7 +1,7 @@
 import { earnedProgram } from './meta/CombatWitness';
 import { rigStats } from './ModularWeapons';
-import { discharge, rigContact } from './RigPhysics';
-import { RIG_CAPACITY, rigCharge, recoverSlots, rigPower } from './RigEnergy';
+import { tunedDischarge, rigContact } from './RigPhysics';
+import { RIG_CAPACITY, rigCharge, recoverSlots } from './RigEnergy';
 import type { FieldResult } from './WandFieldSpells';
 import { FOUNDATION } from '../core/TerrainHardness';
 import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
@@ -67,7 +67,7 @@ export class Wands extends WandFrames {
     this.programs.clear(); this.carry.clear();
     this.roles.reset(); this.lastPrismRays = []; this.lastField = undefined;
     this.emission = 0;
-    this.tuning = { glass: false, penetrate: false, cooling: 1, siphon: false };
+    this.tuning = { overclock:false, cores:0, glass: false, penetrate: false, cooling: 1, siphon: false };
     this.programs.damage = 1;
     this.programs.bonus = false;
     this.rogue = false;
@@ -327,14 +327,13 @@ export class Wands extends WandFrames {
       else w.mana -= cost;
       this.casts++;
       this.emission=3;
-      beginRecovery(w, this.carry, this.ascensions);
+      beginRecovery(w,this.carry,this.ascensions,this.tuning.overclock?1.2:1);
       if(w.program)this.shots++;
     }
     this.programs.step(sim,target);
     if(accepted&&!w.program){
       const infusion = reserveInfusion(w), role=this.roles.ticket(w.modifier);
-      const power = rigPower(w, this.tuning.siphon);
-      const venting = discharge(w, aimX-x, aimY-y, this.owner);
+      const {power,venting}=tunedDischarge(w,aimX-x,aimY-y,this.tuning,this.owner);
       if (w.overheated && this.tuning.siphon) this.owner?.hurt?.(8, '热能过载');
       const hammer = isBolt(w.projectile) && this.ascensions.includes('hammer');
       const speed = w.amplifier === 'HIGH_PRESSURE' || hammer ? 1.8 : 1;

@@ -1,3 +1,5 @@
+import { rigPower } from './RigEnergy';
+import type { WandFrames } from './WandFrames';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { WandOwner } from './WandChains';
@@ -8,7 +10,17 @@ import { clear } from './PocketBottlePhysics';
 import { castFieldSpell, type FieldResult } from './WandFieldSpells';
 import { FOUNDATION } from '../core/TerrainHardness';
 
-export function discharge(w: WandSlot, dx: number, dy: number, owner?: WandOwner) {
+export function tunedDischarge(w:WandSlot,dx:number,dy:number,t:WandFrames['tuning'],owner?:WandOwner) {
+  const {overclock,cores}=t;
+  const risk=!!(cores&2) && w.rig?.COUPLER==='twin';
+  const power=rigPower(w,t.siphon)*(risk?1.45:cores&8 && w.rig?.FIELD_MOD==='flux'?1.25:1);
+  const capacity=cores&4?Infinity:(overclock?1.2:1)*(cores&1?1.6:1);
+  const venting=discharge(w,dx,dy,owner,capacity);
+  if(w.overheated && (overclock||risk)) owner?.hurt?.(cores&1?3:11,'电弧反噬');
+  return {power,venting};
+}
+
+export function discharge(w: WandSlot, dx: number, dy: number, owner?: WandOwner, capacity=1) {
   if (!w.rig) return false;
   const stats = rigStats(w.rig);
   if (owner) {
@@ -16,7 +28,7 @@ export function discharge(w: WandSlot, dx: number, dy: number, owner?: WandOwner
     owner.vx -= dx * kick;
     owner.vy -= dy * kick;
   }
-  w.heat = Math.min(100, (w.heat ?? 0) + stats.heat);
+  w.heat = Math.min(100, (w.heat ?? 0) + stats.heat / capacity);
   if (w.rig.COUPLER === 'vent' && w.heat >= 65) {
     w.heat -= 60;
     return true;

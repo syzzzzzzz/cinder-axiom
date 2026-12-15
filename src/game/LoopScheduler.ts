@@ -1,3 +1,4 @@
+import { inIntro } from '../ui/DialogueDirector';
 import { reducedMotion } from '../ui/MotionPreference';
 import { createProfilerHUD } from '../ui/ProfilerHUD';
 import type { GameSession } from './GameSession';
@@ -49,7 +50,7 @@ export function createLoopScheduler(
   }
   function shouldStop() {
     return (
-      session.paused || document.hidden ||
+      session.paused || document.hidden || inIntro() ||
       (session.isDungeon() && !reducedMotion() && (session.dungeon.juice.hitStopped || session.lore.dramaFrozen))
     );
   }
@@ -63,7 +64,7 @@ export function createLoopScheduler(
       requestAnimationFrame(frame);
       return;
     }
-    updateInput?.();
+    if(!inIntro()) updateInput?.();
     telemetry.sync();
     // The benchmark owns a different world and context; don't render the current game underneath.
     if (session.benchmarkActive) {

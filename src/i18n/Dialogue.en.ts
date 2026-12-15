@@ -1,0 +1,31 @@
+import type { zh } from './Dialogue.zh';
+export const en:typeof zh = {
+  bosses:{
+    faraday:['Coil cage','Faraday Core','Cross the Curie point to release the ring.',
+      'Every scrap of iron bows to me.','Listen. The third pillar sings.'],
+    crucible:['Cathedral','Crucible Heart','Break the chains. Trace the heat.',
+      'This vault was cast from city bells.','Strike. Let them hear you.'],
+    faraday_superconducting:['Capacitor well','Superconducting Core','Divert brine and open a vent.',
+      'One ring for air. One for light.','Count to twenty-five. Hold your breath.'],
+    crucible_fission_corona:['Fission ring','Fission Corona','Redirect the melt before quenching.',
+      'Outer ring heating. Give up your shadow.','When the field turns, black rain rises.'],
+    pascal_hydro_titan:['Sluice vault','Pascal Hydro Titan','Drop the weights. Open the drains.',
+      'Hydrostatic pressure remembers every name.','The gates are closing. Yours is next.'],
+  },
+  endings:{
+    ending_ascend:['A breeze. The ember stirs in your palm.','Frost coats your {rig}. You {way} across {depth} levels.',
+      '{witness}','A lamp on the headframe carries dawn all the way down.'],
+    ending_abyss_conqueror:['Depth {depth}. Both ends of the compass point down.',
+      'You strap on your {rig}. On the way here, you {way}.','{witness}',
+      'You mark the way home on the wall and swim deeper.'],
+    ending_true_axiom:['Six fields meet. A city glows inside the singularity.',
+      'For every hearth lit above, one family below endured winter.',
+      'Your {rig} bears the scars. You {way} to find the circuit.','{witness}',
+      'Law reconstruction complete. Snow falls above for the first time in three centuries.'],
+  },
+  ways:['broke through with rockfalls','followed the backdraft','set off chain reactions',
+    'turned the terrain to your advantage','cast with precision','passed in silence'],
+  witnesses:['Only your echo returns.','The surveyor hands you the last map.',
+    'The apprentice waits with a lamp.','The surveyor unfolds a map. The apprentice lights it.'],
+  voices:['Observer','Surveyor','Apprentice','Relay'],
+};

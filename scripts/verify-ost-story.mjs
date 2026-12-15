@@ -68,6 +68,7 @@ try {
   await page.evaluate(()=>{
     const a=window.__GAME_API__,d=window.__MININOITA__.dungeon;
     a.jumpToBoss();
+    document.getElementById('skipStory')?.click();
     const b=d.boss,p=d.wizard.player;
     if(!b)throw Error('Expected real Boss arena');
     a.setPaused(true);
@@ -86,6 +87,7 @@ try {
     await page.evaluate(id=>{
       const a=window.__GAME_API__,d=window.__MININOITA__.dungeon,p=d.wizard.player;
       if(id==='abyss')a.jumpToBoss();
+      document.getElementById('skipStory')?.click();
       a.setPaused(true);
       const b=d.boss, q=d.tower.cathedral.portals[id];
       // Drive the real damage/defeat code quickly, then use an authentic end portal by keyboard.

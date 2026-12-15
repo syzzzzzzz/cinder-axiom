@@ -1,6 +1,11 @@
 import { english } from '../../i18n/locale';
 
 const script = {
+  pascal_hydro_titan: [
+    ['水闸开启。', 'Gates opening.'],
+    ['封顶。让压力替我说话。', 'Vents sealed. Let pressure speak.'],
+    ['主舱破裂，回流！', 'Hull breached. Reverse flow!'],
+  ],
   faraday: [
     ['磁笼谐振校准——清除非授权热源。', 'Cage calibrated. Purge stray heat.'],
     ['警告：线圈温度突破居里点，解除安全限幅。', 'Curie point breached. Limiters off.'],
@@ -29,6 +34,7 @@ export type DramaCue = 'coilChord' | 'coreChord';
 export const DRAMA_HOLD_MS = 120;
 
 export function speaker(physical: boolean, variant?: unknown): DramaBoss {
+  if (variant === 'pascal_hydro_titan') return variant;
   if (variant === 'faraday_superconducting' || variant === 'crucible_fission_corona') return variant;
   return physical ? 'faraday' : 'crucible';
 }

@@ -33,7 +33,7 @@ export class MobileFieldHUD {
   update(d: DungeonLab) {
     const r = d.run, mountain = r.expedition.mountain?.active;
     const name = r.expedition.hybrid ? hybridLabel(r.expedition.hybrid) :
-      term(d.boss || mountain ? d.layout.title : BIOMES[r.biomeId]?.name || d.layout.title);
+      term(d.boss || mountain || d.tower?.native ? d.layout.title : BIOMES[r.biomeId]?.name || d.layout.title);
     this.gold.hidden = r.state !== 'playing';
     this.tally.hidden = false;
     const gold = String(r.gold), tally = t('第 ') + r.floor + t(' 层 · ') + name + t(' · 击杀 ') + r.kills +

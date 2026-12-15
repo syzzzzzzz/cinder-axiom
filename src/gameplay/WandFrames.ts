@@ -9,7 +9,7 @@ import { volleyCost } from './WandVolley';
 export abstract class WandFrames {
   abstract reset(): void;
   protected readonly carry = new Map<object, number>();
-  tuning = { glass: false, penetrate: false, cooling: 1, siphon: false };
+  tuning = { overclock:false, cores:0, glass: false, penetrate: false, cooling: 1, siphon: false };
   ascensions: readonly string[] = [];
   slots = defaults();
   rogue = false;

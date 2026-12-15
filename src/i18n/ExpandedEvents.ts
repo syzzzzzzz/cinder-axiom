@@ -1,0 +1,17 @@
+export const expandedText = {
+  steam_turbine_cache: ['蒸汽涡轮密匣','Turbine cache','注水再加热','Fill then boil'],
+  siphon_oil_cistern: ['虹吸储油窖','Oil siphon','破隔板，忌明火','Breach seal without fire'],
+  cryo_seal_vault: ['急冷脆封门','Quench vault','烧红后急冷再踢','Heat, quench, kick'],
+  prism_beam_lock: ['三棱镜对焦锁','Prism lock','分侧踢击或磁调','Kick each lens or pull'],
+  resonance_bell_shrine: ['谐振古钟台','Bell shrine','每秒下砸一次，共三次','Slam three times, 1s apart'],
+  smoke_sensor_trap: ['烟幕遮断密室','Trip beam','用烟雾或蒸汽遮光','Blind with smoke or steam'],
+  counterweight_bridge: ['配重悬桥机关','Bascule bridge','填重物或液体','Load debris or liquid'],
+  fragile_stalactite_nest: ['钟乳石悬巢','Acid roost','冻住酸面或磁吸，忌爆','Freeze or pull, no blasts'],
+  blast_furnace_sluice: ['鼓风熔渣闸','Slag sluice','开风门助燃','Open the damper'],
+  eddy_brake_pendulum: ['涡流制动钟摆','Eddy brake','交变磁通制动','Brake with flux'],
+  thermite_weld_safe: ['铝热熔焊保险箱','Welded safe','填铁屑或铝热剂后加热','Load iron or thermite, heat'],
+  acid_etch_circuit: ['酸蚀蚀刻电路板','Etched circuit','微酸蚀左桥，保右线','Acid left, spare right'],
+  thermal_overclock_bench: ['过载超频工台','Overclock','射速、热容 +20% · 过热反噬','+20% rate/cap · shock risk'],
+  vacuum_pressure_bet: ['真空减压赌舱','Vacuum wager','守舱八秒，不破门','Stay 8s, keep seal intact'],
+  alchemist_blood_distiller: ['炼金蒸馏换血仪','Blood still','25 血换 4 充能','25 HP for 4 charge'],
+} as const;

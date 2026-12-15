@@ -1,3 +1,4 @@
+import { inIntro } from '../ui/DialogueDirector';
 import { conclude, abandon } from '../gameplay/meta/Campaign';
 import { writeDebrief } from '../ui/MetaUnlockModal';
 import type { GameSession } from './GameSession';
@@ -51,7 +52,7 @@ export function createRunTelemetry(session: GameSession) {
       client.finish(run.state === 'dead' ? 'death' : 'victory');
       entered = false;
     } else client.setPlaying(run.state === 'playing' && !session.paused && !session.benchmarkActive &&
-      !session.pendingStarter && !document.hidden);
+      !session.pendingStarter && !document.hidden && !inIntro());
   }
 
   function leave() {
@@ -77,5 +78,11 @@ export function createRunTelemetry(session: GameSession) {
   }
 
   return { begin, sync, leave, pick, benchmark };
+}
+export function recordCast(d:GameSession['dungeon'],delta:number) {
+  if(delta<1) return;
+  const w=d.wizard.wands,id=w.slots[w.selected]?.rig?.CHASSIS;
+  const tally=d.run.expedition.chassis;
+  if(id) tally[id]=(tally[id]??0)+delta;
 }
 export type RunTelemetry = ReturnType<typeof createRunTelemetry>;

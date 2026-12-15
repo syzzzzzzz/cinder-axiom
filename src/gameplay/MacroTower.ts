@@ -1,3 +1,4 @@
+import { markEventRoute } from './events/EventRooms';
 import { type LandmarkId } from './Landmarks';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { BiomeId } from './Biomes';
@@ -58,7 +59,9 @@ export function* macroSteps(sim: SimulationEngine, seed: string, depth: number, 
         placeRouteElite(sim.world, draft, walk, poses);
         sim.enableWorldElectromagnetism();
       }
-      return { ...draft, plaque, validation, attempts: i + 1 };
+      const ready={ ...draft, plaque, validation, attempts: i + 1 };
+      markEventRoute(ready,poses,walk);
+      return ready;
     }
     failed = Object.entries(validation).filter(([, v]) => v === false).map(([k]) => k).join(', ');
   }

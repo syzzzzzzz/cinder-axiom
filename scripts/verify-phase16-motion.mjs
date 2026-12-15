@@ -108,6 +108,7 @@ async function exercise(browser, tier) {
       const api = window.__GAME_API__, d = window.__MININOITA__.dungeon;
       await api.startRoguelike(seed, { starterKit: 'oil' });
       api.jumpToDepth(8);
+      document.getElementById('skipStory')?.click();
       if (d.run.seed !== seed || d.run.floor !== 8) throw new Error('Wrong matched scenario');
       api.setLightingBackend('auto');
       api.setPaused(false);

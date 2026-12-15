@@ -47,7 +47,7 @@ export class CrucibleHUD {
     msg(this.phase,term(b.name ?? '炼金聚合炉心')+' · '+b.phaseText);
     const state=b.dead?'炉心熄灭 · 出口已开启':b.falling?'警告：炉心坠落，撤离正下方！':
       b.overloadTicks>0?'重摔过载 · 易伤 ×1.8':b.stunTicks>0?'护壳碎裂 · 炉心硬直':
-      b.telegraphTicks>0?'蓄力预警 · 立即进入掩体！':'承重锚链 '+b.anchors.filter(a=>!a.broken).length+' / 3';
+      b.telegraphTicks>0?'蓄力预警 · 立即进入掩体！':'承重锚链 '+b.anchors.filter(a=>!a.broken).length+' / '+b.anchors.length;
     msg(this.status,state);
     const direction=portal?'[E / ↓] 开启结算 / 深渊抉择':'从核心门进入后，再选择归档或继续探索';
     const advice = b.hint ? term(b.hint) : tips[b.phase] ?? '';

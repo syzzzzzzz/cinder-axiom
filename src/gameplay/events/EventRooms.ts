@@ -1,3 +1,4 @@
+import { expanded, mountExpanded } from './ExpandedEvents';
 import * as M from '../../core/materials';
 import type { DungeonLab } from '../DungeonLab';
 import type { TowerLayout } from '../TowerGen';
@@ -6,18 +7,33 @@ import { eventDeck, makeEvent, type EventSite } from './RandomEventRegistry';
 
 type Point = { x: number; y: number };
 
+// Keep generation-only navigation out of PHS3. Optional devices must not block a swept jump.
+type Sweep={left:number;right:number;top:number;bottom:number};
+const routes=new WeakMap<TowerLayout,{poses:readonly Point[];path:Sweep[]}>();
+export function markEventRoute(t:TowerLayout,poses:readonly Point[],walk:readonly Point[]) {
+  // Falls can start anywhere along a ledge. Keep the full horizontal and vertical sweep clear.
+  const path=walk.map((b,i)=>{
+    const a=walk[i-1]??b;
+    return {left:Math.min(a.x,b.x)-20,right:Math.max(a.x,b.x)+20,
+      top:Math.min(a.y,b.y)-48,bottom:Math.max(a.y,b.y)+18};
+  });
+  routes.set(t,{poses,path});
+}
+
 /** Find a real air pocket with a walkable sill. Never excavate a new opening into a seal. */
 export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfWidth: number, height: number) {
   const w = d.sim.world, stride = w.width;
+  const route=d.tower && routes.get(d.tower);
   const free = (x: number, y: number) => {
     if (x < halfWidth + 4 || x >= stride - halfWidth - 4 || y < height + 5 || y >= w.height - 3) return false;
     const m = w.mat[y * stride + x];
     if (!m || M.phase[m] !== M.SOLID || w.mat[(y - 1) * stride + x]) return false;
+    if(route?.path.some(b=>x>=b.left && x<=b.right && y>=b.top && y<=b.bottom)) return false;
     if (excluded.some(a => Math.abs(a.x - x) < 38 && Math.abs(a.y - y) < 29)) return false;
     for (let a = x - halfWidth; a <= x + halfWidth; a++) {
       for (let b = y - 1; b >= y - height; b--) if (w.mat[b * stride + a]) return false;
     }
-    return true;
+    return !route || route.poses.some(b=>Math.abs(x-b.x)<18 && Math.abs(y-b.y)<11);
   };
   for (const at of targets) {
     const x = Math.floor(at.x), y = Math.floor(at.y);
@@ -25,6 +41,7 @@ export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfW
       for (let b = y - 6; b <= y + 46; b++) if (free(x + dx, b)) return {x: x + dx, y: b};
     }
   }
+  if(route) for(const p of route.poses) if(free(p.x,p.y))return {x:p.x,y:p.y};
 }
 
 export function mountEvent(d: DungeonLab, q: EventSite) {
@@ -33,6 +50,7 @@ export function mountEvent(d: DungeonLab, q: EventSite) {
     for (let i = l; i <= r; i++) for (let j = b; j <= t; j++) w.set(q.x + i, q.y - j, m, true);
   };
   bar(-9, 9, 1, 1, M.CERAMIC);
+  if(expanded(q)) return mountExpanded(q,bar);
   switch (q.id) {
     case 'trapped_miner':
       bar(0, 6, 2, 5, M.ROCK);
@@ -73,7 +91,8 @@ export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
   const road = t.grammar?.route?.map(q => ({x: q.x * 16 + 8, y: q.y * 16 + 8})) ?? [];
   const rooms = t.rooms.map(q => ({x: q.x + q.width / 2, y: q.y + q.height - 16}));
   const side = anchors.map(q => ({ x: q.x + (q.x > t.spawn.x ? -48 : 48), y: q.y }));
-  for (const id of eventDeck(r.seed, r.floor, r.expedition.glass)) {
+  const seen=r.expedition.seen??=[];
+  for (const id of eventDeck(r.seed,r.floor,r.expedition.glass,seen,t.biomeId)) {
     const roll = hash(r.seed + '/' + r.floor + '/' + id);
     const offset = roll % Math.max(1, road.length);
     const near = [...side, ...road.slice(offset), ...road.slice(0, offset), ...rooms, ...t.enemies];
@@ -82,7 +101,7 @@ export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
     if (!pt) continue;
     const event = makeEvent(id, pt.x, pt.y, roll);
     mountEvent(d, event);
-    out.push(event);
+    out.push(event);seen.push(id);
     taken.push(pt);
   }
 }

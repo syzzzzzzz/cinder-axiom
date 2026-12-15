@@ -1,3 +1,4 @@
+import { abyssGate } from './bosses/AbyssBossVariants';
 import { physicalBossDepth, crucibleDepth } from './PactProgression';
 import { t } from '../i18n/messages';
 import { worldLabel } from '../ui/WorldLettering';
@@ -22,7 +23,8 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
         l = d.overExit
           ? d.run.floor === 4
             ? t('[E / ↓] 拾取炼金核心')
-            : d.large && physicalBossDepth(d.run.floor) ? t('[E / ↓] 进入法拉第牢笼')
+            : d.large && abyssGate(d.run) ? abyssGate(d.run)
+          : d.large && physicalBossDepth(d.run.floor) ? t('[E / ↓] 进入法拉第牢笼')
             : d.large && crucibleDepth(d.run.floor) ? t('[E / ↓] 进入裂变圣堂') : t('[E / ↓] 进入圣山')
           : t('[E / ↓] 打开宝箱'),
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),

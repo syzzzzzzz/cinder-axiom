@@ -1,3 +1,5 @@
+import { recordCast } from './RunTelemetry';
+import { inIntro } from '../ui/DialogueDirector';
 import { pushActor } from '../gameplay/WaveImpulse';
 import type { GameSession } from './GameSession';
 import type { GameHud } from './GameHud';
@@ -24,7 +26,7 @@ export function createGameStep(
       pushActor(session.wizard.player,x,y,radius,3);
   }
   function tick() {
-    if (session.pendingStarter) return;
+    if (session.pendingStarter || inIntro()) return;
     const blasts=session.sim.explosions;
     if(session.training&&!session.isDungeon()&&!blasts.onImpact)blasts.onImpact=trainingImpact;
     else if(!session.training&&blasts.onImpact===trainingImpact)blasts.onImpact=undefined;
@@ -98,6 +100,7 @@ export function createGameStep(
         });
         hud.wizardHUD.sync();
       } else session.dungeon.step();
+      recordCast(session.dungeon,session.wizard.wands.casts-castBefore);
       hud.onboarding.tick(jump, session.wizard.wands.casts > castBefore);
       session.lore.step();
       audio.afterCombat(castBefore);

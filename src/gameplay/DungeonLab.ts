@@ -1,11 +1,15 @@
+import { nearestChain, useChain, stepChains } from './events/MultiActChainRuntime';
+import { stepHabitat, nativeTower } from './biomes/AbyssNativeBiomes';
+import { deepArena } from './DungeonBossHost';
+import type { PascalHydroTitan } from './bosses/PascalHydroTitan';
 import { drawFinish } from './meta/WeaponCosmetics';
 import { abyssChoice } from './Endings';
 import { observeInvestigation } from '../lore/Investigation';
-import { blendLayer, stepHybrid, drawHybrid } from './AbyssLayers';
+import { stepHybrid, drawHybrid } from './AbyssLayers';
 import { lightDungeon, ambientDungeon } from './DungeonLighting';
 import { buildMountain, drawMountain, mountainAction } from './HolyMountain';
 import { activeMarket, watchMarket } from './HolyMarket';
-import { seedEvents } from './events/EventRooms';
+import { installExpedition } from './Expedition';
 import { nearestEvent, solveEvent, useEvent } from './events/RandomEventSolvers';
 import { drawEvents } from './events/EventArt';
 import { attune, lootFactor } from './Expedition';
@@ -66,7 +70,7 @@ export class DungeonLab {
   private trackedBackdraft = 0;
   private trackedChain = 0;
   private chainKills = 0;
-  boss?: BossCrucible | PhysicalBoss;
+  boss?: BossCrucible | PhysicalBoss | PascalHydroTitan;
   contraptions?: Contraptions;
   biomeContraptions?: BiomeContraptions;
   get runKillKinds() {
@@ -112,11 +116,11 @@ export class DungeonLab {
       this.wizard.wands.startRigKit();
     }
   }
-  jump(depth: number, biomeId?: string, mutatorIds?: readonly string[], fixture?: LandmarkId) {
+  jump(depth: number, biomeId?: string, mutatorIds?: readonly string[], fixture?: LandmarkId, approach = false) {
     this.ensureLargeRun();
     this.run.debugAssisted = true;
     this.run.jumpToDepth(depth, biomeId, mutatorIds);
-    this.load(false, true, fixture, !biomeId && !fixture);
+    this.load(false, true, fixture, !biomeId && !fixture, false, approach ? nativeTower(this) : undefined);
   }
   jumpToBoss() {
     if (!this.cathedralFactory) return false;
@@ -159,7 +163,9 @@ export class DungeonLab {
     if (this.large) {
       const n = this.run.floor, arena = annex || test && openBoss && n >= 7;
       const hall = n === 4 ? !test && this.cathedralFactory : arena && crucibleDepth(n);
-      const t = prepared ?? (arena && physicalBossDepth(n) ? generateBossHall(this.sim,this.run.seed,n) :
+      const t = prepared ?? (!arena && (!test || openBoss) ? nativeTower(this) : undefined) ??
+        (arena && n >= 7 ? deepArena(this.sim,this.run.seed,n) : undefined) ??
+        (arena && physicalBossDepth(n) ? generateBossHall(this.sim,this.run.seed,n) :
         hall ? (this.cathedralFactory ?? generateBossCathedral)(this.sim,this.run.seed,n) : this.towerFactory(
           this.sim, this.run.seed, this.run.floor, this.run.biomeId as BiomeId, this.run.mutatorIds, true, fixture,
         ));
@@ -178,7 +184,8 @@ export class DungeonLab {
     }
     attachDungeonBoss(this);
     const g = this.tower?.grammar, depth = this.run.floor, known = this.run.projectiles;
-    this.cursed = this.boss || mountain ? undefined : new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
+    this.cursed = this.boss || mountain || this.tower?.native ? undefined :
+      new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
       g?.challengeRoom ? 'cursed' : undefined);
     this.challenge = g?.challengeRoom ? new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
       'breach',g.challengeGate) : undefined;
@@ -187,21 +194,12 @@ export class DungeonLab {
     this.contraptions = new Contraptions(this.sim, marks, this.run.biomeId);
     if (this.tower) this.tower.entities = marks.filter((_, i) => !this.contraptions?.chains.some(c => c.id === i));
     this.biomeContraptions = undefined;
-    if (this.tower?.grammar || this.tower?.cathedral) {
+    if (this.tower?.native || this.tower?.grammar || this.tower?.cathedral) {
       configureDepthGradient(this.sim, this.boss instanceof PhysicalBoss ? 2 : this.run.floor, this.tower.biomeId);
       this.biomeContraptions = new BiomeContraptions(this.sim,this.tower.biomeDevices ?? []);
       this.biomeContraptions.onWarn = () => p.onDangerCue?.('attack');
     }
-    this.run.expedition.events = [];
-    if (this.tower?.grammar || this.tower?.macro || this.tower?.cathedral && depth === 4) {
-      seedEvents(this, this.tower, OptionalRoom.sideAnchors(this.cursed, this.challenge));
-    }
-    this.run.expedition.hybrid = undefined;
-    this.run.expedition.until = 0;
-    if (depth >= 7 && this.tower?.grammar) {
-      blendLayer(this, this.tower);
-      this.effects?.restoreOxygen();
-    }
+    installExpedition(this, this.cursed, this.challenge);
     this.gear.floor();
     if (mountain) this.gear.items = [];
     DungeonCombat.floor(this);
@@ -258,7 +256,7 @@ export class DungeonLab {
     const p = this.wizard.player;
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
-    attune(this);
+    attune(this); stepHabitat(this);
     stepRigging(this);
     const mountain = activeMarket(this), guard = mountain?.guardian;
     const extra = guard && !guard.dead ? [guard] : this.boss?.targets;
@@ -274,6 +272,7 @@ export class DungeonLab {
     this.chainKills += chain - (this.trackedChain ?? 0); this.trackedChain = chain;
     this.gear.step(); DungeonCombat.step(this);
     this.cursed?.step(this.enemies); this.challenge?.step(this.enemies);
+    stepChains(this);
     for (const q of this.run.expedition.events) solveEvent(this, q);
     this.effects?.step(this.sim);
     stepHybrid(this);
@@ -347,6 +346,8 @@ export class DungeonLab {
     if (!this.overExit) {
       const offer = mountainAction(this);
       if (offer) return offer.activate();
+      const story=nearestChain(this);
+      if(story) return useChain(this,story);
       const site = nearestEvent(this);
       if (site) return useEvent(this, site);
       const contract = this.contract;

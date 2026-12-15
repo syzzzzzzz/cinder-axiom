@@ -1,3 +1,5 @@
+import { validStories } from '../gameplay/events/MultiActChains';
+import { PascalHydroTitan } from '../gameplay/bosses/PascalHydroTitan';
 import { abyssBossAt } from '../gameplay/bosses/AbyssBossVariants';
 import { activeMarket } from '../gameplay/HolyMarket';
 import { expeditionState } from '../gameplay/Expedition';
@@ -111,6 +113,10 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   d.run.savedMiners ??= [];
   const legacy = !d.run.expedition;
   d.run.expedition ??= expeditionState();
+  const journey=d.run.expedition;
+  journey.chains??=[];journey.storySites??=[];journey.seen??=[];
+  journey.chassis??={};journey.cores??=0;journey.overclock??=-1;journey.halfPrice??=-1;
+  insist(validStories(journey.chains,journey.storySites,w.width,w.height),'invalid stories');
   insist(p.resources && validLivingResources(p.resources, d.run.expedition.glass), 'invalid living resources');
   insist(!p.dead && [p.x, p.y, p.hp, p.vx, p.vy].every(position) && p.x >= 0 && p.y >= 0 &&
     p.x + p.width <= w.width && p.y + p.height <= w.height && p.hp <= p.maxHp &&
@@ -136,7 +142,12 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   d.cathedralFactory = generateBossCathedral;
   d.contraptions?.bindTargets();
   d.biomeContraptions?.bindOptics();
-  if (d.boss?.variantId) insist(d.boss.variantId === abyssBossAt(d.run.floor), 'invalid boss depth');
+  if (d.boss?.variantId) {
+    const expected = d.tower?.arena ? abyssBossAt(d.run.floor,d.run.seed) :
+      d.run.floor%4===3 ? 'faraday_superconducting' : 'crucible_fission_corona';
+    insist(d.run.floor >= 7 && d.boss.variantId === expected, 'invalid boss depth');
+  }
+  if (d.boss instanceof PascalHydroTitan) d.boss.bindTargets();
   if (d.boss instanceof BossCrucible) d.boss.bindTargets();
   bindDungeonBoss(d);
   wands.owner = p; wands.importRuntime(host.wand, targets(d), sim);

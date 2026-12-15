@@ -1,3 +1,4 @@
+import { nativeIndex, nativeSteps } from '../gameplay/biomes/AbyssNativeBiomes';
 import { macroSteps } from '../gameplay/MacroTower';
 import type { FloorStage } from '../gameplay/GrammarTower';
 import type { GameSession } from './GameSession';
@@ -41,7 +42,9 @@ export async function prepareFloor(session: GameSession, next?: ReturnType<GameS
   document.body.append(dialog);
   try {
     dialog.showModal();
-    const steps = macroSteps(session.sim, run.seed, plan.depth, plan.biomeId, plan.mutatorIds);
+    const habitat = nativeIndex(run.seed,plan.depth);
+    const steps = habitat >= 0 ? nativeSteps(session.sim,run.seed,plan.depth,habitat) :
+      macroSteps(session.sim, run.seed, plan.depth, plan.biomeId, plan.mutatorIds);
     for (;;) {
       const result = steps.next();
       if (result.done) return result.value;

@@ -1,3 +1,4 @@
+import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
 import { mountainAction } from '../gameplay/HolyMountain';
 import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
 import { line } from '../i18n/Expedition';
@@ -18,6 +19,8 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   if (d.overExit) return target(d.boss?.core ?? d.layout.exit, '下潜');
   const offer = mountainAction(d);
   if (offer) return target(offer, offer.label);
+  const chain=nearestChain(d);
+  if(chain) return target(chain,line('交互','Use'));
   const site = nearestEvent(d);
   if (site) return target(site, site.state === 'shop' ? line('购买', 'Buy') : line('交互', 'Use'));
   const contract = d.contract;

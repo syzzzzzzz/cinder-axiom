@@ -19,7 +19,8 @@ import {
   H,
 } from '../core/materials';
 
-export type EnemyKind = import('./enemies/BiomeInteractiveEnemies').InteractiveEnemyKind
+export type EnemyKind = import('./enemies/AbyssNativeEnemies').NativeKind
+  | import('./enemies/BiomeInteractiveEnemies').InteractiveEnemyKind
   | 'OIL_SLIME' | 'FIRE_WISP' | 'STONE_TURRET' | 'POWDER_BEETLE' | 'MIST_DAMPENER'
   | 'MASON_GOLEM' | 'FROST_MOTH' | 'ACID_CARRIER'
   | 'ARC_DRONE' | 'GAS_STALKER' | 'ICE_CHARGER' | 'PRISM_TURRET' | 'CRYSTAL_SPIRIT';

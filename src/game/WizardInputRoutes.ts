@@ -1,3 +1,5 @@
+import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
+import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
 import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { nearbyStation } from '../gameplay/DungeonRigging';
@@ -63,7 +65,8 @@ export function createWizardInputRoutes(
       // An airborne down gesture belongs to movement even inside a chest or exit radius.
       const interact = code === 'KeyE' || d.wizard.player.grounded;
       if ((interact && (d.overExit || d.chestNearby >= 0 || d.nearContract)) || (code === 'KeyE' &&
-          (d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
+          (nearestChain(d) || nearestEvent(d) ||
+           d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
             d.biomeContraptions?.nearPressure(d.wizard.player.x + 3, d.wizard.player.y + 6)))) {
         actions.enterPortal();
         return;

@@ -18,7 +18,7 @@ function fixture(id, roll = 0) {
   mountEvent(d, q);
   return q;
 }
-test('Optional rooms: 12 reachable draws; seeded without replacement, cold reload preserves soot & state', async () => {
+test('Optional rooms: 27 reachable draws; seeded without replacement, cold reload preserves soot & state', async () => {
   const ids = new Set();
   for (let n = 0; n < 256; n++) {
     const deck = eventDeck('trial'+n, 2);
@@ -27,7 +27,7 @@ test('Optional rooms: 12 reachable draws; seeded without replacement, cold reloa
     assert.ok(deck.length > 0 && deck.length <= 2);
     deck.forEach(id => ids.add(id));
   }
-  assert.equal(ids.size, 12);
+  assert.equal(ids.size, 27);
   const game = dungeon('PHYSICAL-ROOMS');
   const events = game.run.expedition.events;
   assert.equal(events.length, eventDeck('PHYSICAL-ROOMS',1).length);

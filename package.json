@@ -1,6 +1,6 @@
 {
   "name": "cinder-axiom",
-  "version": "2.3.2-rc.5",
+  "version": "2.3.2-rc.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "tsc -p tsconfig.test.json && node tests/setup.cjs && node --test",
     "verify:first-hour": "node scripts/verify-first-hour.mjs",
+    "verify:abyss": "node scripts/verify-abyss-expansion.mjs",
     "verify:puzzles": "tsc -p tsconfig.test.json && node tests/setup.cjs && node scripts/verify-puzzles.cjs",
     "check:hygiene": "node scripts/lint-hygiene.cjs",
     "verify": "node scripts/verify.mjs",

@@ -1,3 +1,4 @@
+import { cameraFocus } from '../ui/DialogueDirector';
 import { WorldLettering } from '../ui/WorldLettering';
 import '../ui/world-lettering.css';
 import { presentationZoom, screenShake } from '../ui/MotionPreference';
@@ -220,23 +221,14 @@ export function createSceneView(session: GameSession) {
   }
   function render(now: number, delta: number, tickBefore: number, hud: GameHud) {
     const juice = session.isDungeon() ? session.dungeon.juice : null;
+    const origin=(axis:'x'|'y',size:number)=>cameraFocus(axis,session.dungeon.camera[axis],size,now);
     const ox = session.isDungeon()
-      ? Math.max(
-          0,
-          Math.min(
-            session.sim.world.width - session.viewport.width,
-            Math.round(session.dungeon.camera.x + screenShake(juice?.shakeX)),
-          ),
-        )
+      ? Math.max(0, Math.min(session.sim.world.width-session.viewport.width,
+          Math.round(origin('x',session.viewport.width)+screenShake(juice?.shakeX))))
       : session.menuCamera.x;
     const oy = session.isDungeon()
-      ? Math.max(
-          0,
-          Math.min(
-            session.sim.world.height - session.viewport.height,
-            Math.round(session.dungeon.camera.y + screenShake(juice?.shakeY)),
-          ),
-        )
+      ? Math.max(0, Math.min(session.sim.world.height-session.viewport.height,
+          Math.round(origin('y',session.viewport.height)+screenShake(juice?.shakeY))))
       : session.menuCamera.y;
     session.viewport.x = ox;
     session.viewport.y = oy;

@@ -17,7 +17,8 @@ try{
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port);
   await page.waitForFunction(()=>!!window.__GAME_API__);
   await page.evaluate(()=>{
-    const api=window.__GAME_API__;api.setLightingBackend('legacy');api.jumpToBoss();api.setPaused(true);
+    const api=window.__GAME_API__;api.setLightingBackend('legacy');api.jumpToBoss();
+    document.getElementById('skipStory')?.click();api.setPaused(true);
   });
   const view=page.locator('#crucibleHud');
   await view.waitFor({timeout:60000});

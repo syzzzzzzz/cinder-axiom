@@ -1,4 +1,3 @@
-import { abyssBossAt } from './bosses/AbyssBossVariants';
 import type { BiomeId } from './Biomes';
 import { DEPTH_PACTS, DEPTH_PACT_DEPTH, type MutatorId } from './Mutators';
 
@@ -8,8 +7,8 @@ export interface FloorPlan {
   mutatorIds: MutatorId[];
 }
 
-export const physicalBossDepth = (depth: number) => depth === 3 || abyssBossAt(depth) === 'faraday_superconducting';
-export const crucibleDepth = (depth: number) => depth === 4 || abyssBossAt(depth) === 'crucible_fission_corona';
+export const physicalBossDepth = (depth: number) => depth === 3 || depth >= 7 && depth % 4 === 3;
+export const crucibleDepth = (depth: number) => depth === 4 || depth >= 8 && depth % 4 === 0;
 export const pactLimit = (depth: number) => depth < 6 ? 1 : 2;
 // A scripted hall has no drip vents or natural reservoirs, and its circuitry must not auto-solve.
 const hallPacts: readonly MutatorId[] = ['VOLATILE_PRESSURE', 'PERPETUAL_DARKNESS'];

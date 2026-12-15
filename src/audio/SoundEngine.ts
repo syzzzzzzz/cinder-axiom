@@ -167,16 +167,11 @@ export class SoundEngine {
       },
     });
   }
-  private tone(
-    t: number,
-    d: number,
-    amount: number,
-    hi: number,
-    lo: number,
-    shape: OscillatorType,
-    limit = 39,
-  ) {
-    if (!this.can(2, limit)) return;
+  syllable(hz:number,metal:boolean) {
+    this.tone(this.mixer.ctx?.currentTime??0,.053,.016,hz,hz*.78,metal?'triangle':'sine',30,true);
+  }
+  private tone(t:number,d:number,amount:number,hi:number,lo:number,shape:OscillatorType,limit=39,ui=false) {
+    if (!this.can(2,limit,ui)) return;
     const c = this.mixer.ctx!,
       o = c.createOscillator(),
       g = c.createGain();
@@ -185,7 +180,7 @@ export class SoundEngine {
     o.frequency.exponentialRampToValueAtTime(lo, t + d);
     this.envelope(g, t, d, amount);
     o.connect(g);
-    g.connect(this.mixer.sfxBus!);
+    g.connect(ui?this.mixer.uiBus!:this.mixer.sfxBus!);
     this.track(o, g);
     o.start(t);
     o.stop(t + d + 0.012);

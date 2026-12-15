@@ -89,6 +89,7 @@ export class GameLore {
     if (b && d.tower) {
       const id = speaker(b instanceof PhysicalBoss, 'variantId' in b ? b.variantId : undefined);
       const memory: TowerLayout & DramaMemory = d.tower;
+      memory.dramaMask??=1;
       const beat = nextDrama(memory, id, b.hp, b.maxHp, b.phase === 4 && !b.dead);
       if (beat) {
         this.drama?.show(beat.line);

@@ -25,6 +25,7 @@ function shelves(d: DungeonLab, revision: number) {
     { ...lot(194, 16), mod: choices.length ? choices[n % choices.length] : mods[n % mods.length] },
     { ...lot(231, 21), health: 10 + 2 * (n % 4) },
   ];
+  if(r.expedition.halfPrice===r.floor) for(const q of goods) q.price=Math.ceil(q.price/2);
   return goods;
 }
 export function holyMarket(d: DungeonLab) {

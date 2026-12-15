@@ -60,6 +60,10 @@ function change(d: DungeonLab, index: number, slot: RigSlot, id: PartId | null, 
   return true;
 }
 
+export function upgradeChassis(d:DungeonLab) {
+  const i=d.wizard.wands.selected;
+  return change(d,i,'CHASSIS','superrail',true);
+}
 export function changeAtBench(d: DungeonLab, index: number, slot: RigSlot, id: PartId | null) {
   return canBuild(d) && change(d, index, slot, id, true);
 }

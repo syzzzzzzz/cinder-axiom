@@ -1,3 +1,7 @@
+import { showIntro,setupDialogue } from '../ui/DialogueView';
+import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
+import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
+import { habitats, nativeIndex } from '../gameplay/biomes/AbyssNativeBiomes';
 import { playEnding, bindAbyssShortcut } from './EndingFlow';
 import { completedChains } from '../lore/ClueChainBonuses';
 import { renderChains } from '../ui/CompendiumChainView';
@@ -43,6 +47,7 @@ export function createRunMode(
   actions: Pick<RuntimeActions, 'transition' | 'toggle' | 'showWorldState' | 'enterMenu' | 'stopInput'>,
   telemetry: RunTelemetry,
 ) {
+  setupDialogue((hz,metal)=>audio.sound.syllable(hz,metal));
   let reselect=false;
   const unlocked=()=>metaBonuses(session.runOptions.unlockAllForLab===true);
   const dailyNotice=document.createElement('strong');
@@ -154,6 +159,7 @@ export function createRunMode(
     hud.dungeonHUD.update();
     hud.hint.textContent = runHint;
     if (session.paused && !session.pendingStarter) actions.toggle();
+    showIntro(d,preserveStructures);
   }
   function enterPortal() {
     const before = session.dungeon.tower;
@@ -162,7 +168,7 @@ export function createRunMode(
     const player = d.wizard.player;
     const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
     if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
-        nearbyStation(d) && hud.openRigging()) return;
+        !nearestChain(d) && !nearestEvent(d) && nearbyStation(d) && hud.openRigging()) return;
     if (!d.enter()) return;
     if (before !== d.tower && d.run.state === 'playing') enterDepth();
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');
@@ -321,7 +327,8 @@ export function createRunMode(
     if (session.isDungeon() && isDaily(session.dungeon.run)) return gameState(session);
     if (!Number.isInteger(depth) || depth < 1 || depth > 10000)
       throw new RangeError('深度必须是 1–10000 的整数。');
-    validatePlan(biomeId, ids);
+    const native = biomeId && habitats[nativeIndex(session.dungeon.run.seed,depth)]?.[0]===biomeId;
+    validatePlan(native ? undefined : biomeId, ids);
     closeStarter();
     if (!session.isDungeon()) {
       actions.transition('ROGUELIKE');
@@ -340,7 +347,7 @@ export function createRunMode(
     }
     hud.preset.value = '8';
     if (cathedral) session.dungeon.jumpToBoss();
-    else session.dungeon.jump(depth, biomeId, ids, fixture);
+    else session.dungeon.jump(depth, native ? undefined : biomeId, ids, fixture, !!native);
     hud.wizardHUD.visible(true);
     hud.wizardHUD.setRun(session.dungeon.run);
     hud.dungeonHUD.visible(true);

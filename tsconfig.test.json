@@ -20,6 +20,7 @@
     "src/progression/**/*.ts",
     "src/lore/**/*.ts",
     "src/perf/**/*.ts",
+    "src/ui/DialogueDirector.ts",
     "src/ui/LoreOverlay.ts",
     "src/physics/**/*.ts",
     "src/audio/**/*.ts",

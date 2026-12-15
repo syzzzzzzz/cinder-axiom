@@ -29,9 +29,9 @@ export function volleyCost(w: WandSlot, owned: readonly string[]) {
   return rapid(w, owned, price) ? price * 2 : price;
 }
 
-export function beginRecovery(w: WandSlot, carry: Map<object, number>, owned: readonly string[]) {
+export function beginRecovery(w: WandSlot, carry: Map<object, number>, owned: readonly string[], rate=1) {
   const delay = rapid(w, owned, basePrice(w)) ? Math.min(castDelayTicks(w), 2) : castDelayTicks(w);
-  const period = delay + (carry.get(w) ?? 0);
+  const period = delay/rate + (carry.get(w) ?? 0);
   w.cooldown = Math.ceil(period - 1e-9);
   carry.set(w, period - w.cooldown);
   if (--w.remaining <= 0) {

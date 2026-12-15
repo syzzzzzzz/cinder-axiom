@@ -1,5 +1,13 @@
 // zh-CN source strings → en. Kept separate from combat saves and species identifiers.
 export const bestiary = {
+  '超导真空井':'Vacuum Rail Well','高压卤水裂渊':'Pressurized Brine Trench','余烬硅玻璃炉膛':'Cinder Kiln',
+  '真空电弧水母':'Arc Jelly','磁轨牵引傀儡':'Rail Golem','盐晶析出蟹':'Halite Crab',
+  '泄压喷管虫':'Siphon Worm','熔硅凝塑体':'Silica Form','聚光窑眼':'Kiln Eye',
+  '帕斯卡闸压巨构': 'Pascal Hydro Titan', '深渊闸压仓': 'Sluice Vault',
+  '裂变环室': 'Fission Ring', '电容深井': 'Capacitor Well',
+  '蓄压': 'Filling', '超压': 'Overpressure', '负压': 'Suction', '泄压': 'Drained',
+  '远离吸入口，爆震后反击': 'Avoid suction, strike after the surge',
+  '破底阀、冻水管或切断悬柱': 'Break drains, freeze inlets or drop weights',
   '[E / ↓] 进入裂变圣堂': '[E / ↓] Enter the Fission Cathedral',
   '进入裂变圣堂 · E / ↓': 'Enter the Fission Cathedral · E / ↓',
   '缺氧 · 破开两侧铜风道中的木闸': 'Hypoxia · Break the vent seals on both sides',

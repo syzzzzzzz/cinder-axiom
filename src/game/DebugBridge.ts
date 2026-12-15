@@ -1,3 +1,4 @@
+import { inIntro } from '../ui/DialogueDirector';
 import { thermalStatus } from './BrowserThermal';
 import type { BootCalibration } from './BootCalibration';
 import type { GameSession } from './GameSession';
@@ -264,7 +265,8 @@ export function installDebugBridge(
     return true;
   }
   function stepTicks(n: number): PublicState {
-    if (session.pendingStarter || session.loading || session.isDungeon() && session.dungeon.run.campaign?.daily)
+    if (inIntro() || session.pendingStarter || session.loading ||
+        session.isDungeon() && session.dungeon.run.campaign?.daily)
       return gameState(session);
     if (!Number.isSafeInteger(n) || n < 0 || n > 2000)
       throw new RangeError('步进数量必须是 0–2000 的整数。');

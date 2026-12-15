@@ -290,11 +290,11 @@ test('D6: two distinct seeded mutations, toggles and FIFO replacement survive th
   assert.equal(new Set(forecast).size,2);
   descend(resumed, undefined);
   assert.equal(resumed.d.run.floor,8);
-  assert.ok(resumed.d.tower.grammar);
+  assert.equal(resumed.d.tower.native.id,'pressurized_brine_trench');
   const gate = resumed.d.layout.exit;
   resumed.d.wizard.player.reset(gate.x,gate.y);
   assert.ok(resumed.d.enter());
-  assert.equal(resumed.d.tower.title,'炉心大圣堂');
+  assert.equal(resumed.d.tower.title,'裂变环室');
   assert.equal(resumed.d.boss.variantId,'crucible_fission_corona');
   assert.deepEqual(resumed.d.run.mutatorIds,forecast);
   assert.equal(resumed.d.ambient === .04,forecast.includes('PERPETUAL_DARKNESS'));

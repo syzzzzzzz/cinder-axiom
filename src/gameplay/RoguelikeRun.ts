@@ -1,3 +1,4 @@
+import { selectChains } from './events/MultiActChains';
 import { investigation, newInvestigation } from '../lore/Investigation';
 import { expeditionState } from './Expedition';
 import { perks, perkCards, starterMods, starterShots, shots, gear, hash } from './RewardDealer';
@@ -183,6 +184,7 @@ export class RoguelikeRun {
     this.seed = seed;
     this.savedMiners = [];
     this.expedition = expeditionState();
+    if(opts.large) this.expedition.chains=selectChains(seed);
     this.ascension = newAscension(); this.investigation = newInvestigation();
     this.workshopVisited = false;
     this.parts = opts.large ? newToolbox(BASE_RIG) : undefined;

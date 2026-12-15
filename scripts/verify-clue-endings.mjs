@@ -67,8 +67,15 @@ async function verify(viewport, lang, truth) {
   await page.evaluate(() => {
     const api = window.__GAME_API__;
     api.jumpToBoss();
+    document.querySelector('#skipStory').click();
     api.setPaused(true);
     api.stepTicks(1);
+  });
+  await page.evaluate(()=>{
+    const b=window.__MININOITA__.dungeon.boss;
+    b.core.hurt(300,'ACID_FLASK');
+    b.core.hurt(540,'SPARK_BOLT');
+    window.__GAME_API__.stepTicks(1);
   });
   await page.clock.fastForward(100);
   const line = await page.evaluate(() => {
@@ -85,14 +92,7 @@ async function verify(viewport, lang, truth) {
   assert.ok(line.height > 0 && line.height <= 36 && line.pointer === 'none', JSON.stringify(line));
   assert.equal(line.overflow, 0, JSON.stringify(line));
   assert.deepEqual(line.overlaps, []);
-  assert.match(line.text, lang === 'en' ? /Rekindled/ : /坩埚重燃/);
-  await page.evaluate(() => {
-    const d = window.__MININOITA__.dungeon, b = d.boss;
-    b.core.hurt(300,'ACID_FLASK');
-    b.core.hurt(540,'SPARK_BOLT');
-    window.__GAME_API__.stepTicks(1);
-  });
-  assert.match(await page.locator('#bossDrama').textContent(), lang === 'en' ? /Corona/ : /日冕/);
+  assert.match(line.text,lang==='en'?/Corona/:/日冕/);
   await page.evaluate(() => {
     const b = window.__MININOITA__.dungeon.boss;
     b.core.hurt(420,'SPARK_BOLT');
@@ -127,6 +127,7 @@ async function verify(viewport, lang, truth) {
     await page.clock.fastForward(17);
     await click('#finishRun');
   }
+  await click('#skipStory');
   const ending = await page.evaluate(audit, '#endingSequence');
   assert.equal(ending.collisions + ending.overflowX + ending.overflowY, 0, JSON.stringify(ending));
   assert.equal(ending.controls, truth ? 2 : 3);
@@ -164,7 +165,8 @@ async function verify(viewport, lang, truth) {
       return window.__MININOITA__.dungeon.boss?.variantId;
     });
     assert.equal(variant,'crucible_fission_corona');
-    assert.match(await page.locator('#bossDrama').textContent(), /裂变日冕/);
+    assert.match(await page.locator('#storyScene h2').textContent(), /裂变日冕/);
+    await click('#skipStory');
     await page.evaluate(() => {
       const d = window.__MININOITA__.dungeon, b = d.boss, p = d.wizard.player;
       b.core.hurt(2000,'FIREBALL');
@@ -180,6 +182,7 @@ async function verify(viewport, lang, truth) {
     await page.keyboard.press('e');
     await page.clock.fastForward(17);
     await click('#finishRun');
+    await click('#skipStory');
     const deep = await page.evaluate(audit, '#endingSequence');
     assert.equal(deep.collisions + deep.overflowX + deep.overflowY, 0, JSON.stringify(deep));
     assert.equal(deep.controls, 3);

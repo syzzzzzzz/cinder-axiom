@@ -1,3 +1,4 @@
+import { PascalHydroTitan } from '../gameplay/bosses/PascalHydroTitan';
 import { HolyMountainGuardian } from '../gameplay/HolyMountainGuardian';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { PhysicalBoss } from '../gameplay/PhysicalBoss';
@@ -33,6 +34,7 @@ const row = (id: string, c: { prototype: object }, omit?: readonly string[]): Ho
   ({ id, prototype: c.prototype, omit });
 
 export const dungeonSaveTypes: HostAdapter[] = [
+  row('pascal-hydro', PascalHydroTitan, ['core', 'targets']),
   row('sanctum-guardian', HolyMountainGuardian),
   row('anvil', AlchemyAnvil), row('devices', BiomeContraptions), row('predators', BiomePredators),
   row('crucible', BossCrucible, ['core', 'targets']), row('contraptions', Contraptions, ['targets']),

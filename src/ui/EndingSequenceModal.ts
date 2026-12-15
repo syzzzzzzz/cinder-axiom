@@ -1,3 +1,5 @@
+import { present } from './DialogueView';
+import { endingScript,endingRecord } from '../lore/EndingScripts';
 import { english } from '../i18n/locale';
 import { local } from '../lore/ClueChainRegistry';
 import type { EndingId } from '../gameplay/Endings';
@@ -96,4 +98,9 @@ export function showEnding(d: DungeonLab, id: EndingId, choose: (action: Choice)
   document.body.append(card);
   card.showModal();
   const stop = endingCanvas(canvas, id);
+  card.classList.add('playing');
+  present(endingScript(id,endingRecord(d),english),()=>{
+    card.classList.remove('playing');
+    actions.querySelector('button')?.focus({preventScroll:true});
+  });
 }

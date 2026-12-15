@@ -25,6 +25,8 @@ type Point = { x: number; y: number };
 export type TowerRect = Point & { width: number; height: number };
 type Feature = TowerRect & { material: number };
 export interface TowerLayout extends FloorLayout {
+  native?: import('./biomes/AbyssNativeBiomes').Habitat;
+  arena?: 'AbyssSluiceArena' | 'FissionRingArena' | 'CapacitorWellArena';
   riggingStation?: Point;
   encounters?: import('./EncounterTrail').Encounter[];
   vault?: import('./PhysicalVault').PhysicalVault;

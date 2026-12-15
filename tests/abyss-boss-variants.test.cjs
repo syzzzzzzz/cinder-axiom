@@ -52,7 +52,7 @@ test('production tower approaches and same-depth arenas preserve D3/4 while alte
     d.jump(depth,'MINES',[]);
     assert.ok(!d.boss && d.tower.grammar);
     gate(d);
-    assert.equal(d.boss.variantId,depth===7 ? 'faraday_superconducting' : 'crucible_fission_corona');
+    assert.equal(d.boss.variantId,depth===7 ? 'pascal_hydro_titan' : 'crucible_fission_corona');
     assert.equal(d.run.floor,depth);
     assert.ok(bestiary[d.boss.snapshot().name]);
     const exit = d.layout.exit;
@@ -61,15 +61,17 @@ test('production tower approaches and same-depth arenas preserve D3/4 while alte
   }
   for (const depth of [11,12,15,16]) {
     d.jump(depth);
-    assert.equal(d.boss.variantId,abyssBossAt(depth));
-    assert.equal(d.boss.variantId,depth%4===3?'faraday_superconducting':'crucible_fission_corona');
+    assert.equal(d.boss.variantId,abyssBossAt(depth,d.run.seed));
+    assert.ok(d.tower.arena);
+    if (depth===11) assert.equal(d.boss.variantId,'faraday_superconducting');
+    if (depth===15) assert.equal(d.boss.variantId,'pascal_hydro_titan');
   }
   for (const depth of [3,4,5,6,9,10,13,14]) assert.equal(abyssBossAt(depth),undefined);
 });
 
-test('D7 arc feedback, counter-rotation, oxygen pulse at 25s, real vent, PHS3 continuation', async () => {
+test('D11 arc feedback, counter-rotation, oxygen pulse at 25s, real vent, PHS3 continuation', async () => {
   const d = create();
-  d.jump(7);
+  d.jump(11);
   const s = d.sim, w = s.world, b = d.boss, p = d.wizard.player;
   const step = () => { s.ticks++; b.step(p,d.enemies); b.step(p,d.enemies); };
   b.core.hurt(25,'CHAIN_LIGHTNING');
@@ -103,7 +105,7 @@ test('D7 arc feedback, counter-rotation, oxygen pulse at 25s, real vent, PHS3 co
 test('layered bath or an iron rail jam feeds heat into real solder, not a synthetic phase skip', () => {
   for (const rail of [false,true]) {
     const d = create();
-    d.jump(7);
+    d.jump(11);
     const s = d.sim, w = s.world, b = d.boss, p = d.wizard.player, wand = d.wizard.wands;
     s.setActiveWindow(570,530,1070,820);
     const tick = () => {

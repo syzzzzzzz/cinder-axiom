@@ -22,6 +22,8 @@ export function hitWhite(actor: object, health: number, recent = false) {
 
 // Windup lengths mirror the actual release clocks. A cooldown or broken line of sight clears charge in AI.
 const durations: Record<Exclude<EnemyKind, InteractiveEnemyKind>, number> = {
+  vacuum_arc_jelly: 84, rail_anchor_golem: 30, halite_crust_crab: 45,
+  jet_siphon_worm: 90, molten_silica_form: 30, kiln_focus_eye: 110,
   ARC_DRONE: 42, GAS_STALKER: 36, ICE_CHARGER: 44, PRISM_TURRET: 48, CRYSTAL_SPIRIT: 33,
   MASON_GOLEM: 39, FROST_MOTH: 33, ACID_CARRIER: 36, MIST_DAMPENER: 36, OIL_SLIME: 32,
   FIRE_WISP: 36, STONE_TURRET: 48, POWDER_BEETLE: 42,

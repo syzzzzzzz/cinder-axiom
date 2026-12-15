@@ -1,3 +1,6 @@
+import { hitChain } from './MultiActChainRuntime';
+import { expanded } from './ExpandedEvents';
+import { impactExpanded, solveExpanded, useExpanded } from './ExpandedEventSolvers';
 import * as M from '../../core/materials';
 import { line, partName, eventText } from '../../i18n/Expedition';
 import type { DungeonLab } from '../DungeonLab';
@@ -14,6 +17,7 @@ export function nearestEvent(d: DungeonLab) {
 }
 
 export function eventPrompt(d: DungeonLab, q: EventSite) {
+  if(q.id==='vacuum_pressure_bet' && q.progress) return Math.ceil((481-q.progress)/60)+' s';
   if (q.state !== 'shop') return eventText(q.id, true);
   const i = vendorIndex(d, q);
   return partName(blackMarket[i]) + ((q.sold >> i) & 1 ? line(' · 已售', ' · Sold') : ' · 12g');
@@ -22,6 +26,10 @@ export function eventPrompt(d: DungeonLab, q: EventSite) {
 export function useEvent(d: DungeonLab, q: EventSite) {
   if (q.state === 'shop') return buySmuggled(d, q);
   if (q.state !== 'active') return false;
+  if(expanded(q)) {
+    const used=useExpanded(d,q);
+    if(used!==undefined) return used;
+  }
   const r = d.run, p = d.wizard.player, e = r.expedition;
   switch (q.id) {
     case 'thermal_altar':
@@ -75,8 +83,10 @@ function scan(d: DungeonLab, q: EventSite) {
 }
 
 export function contactEvent(d: DungeonLab, x: number, y: number, rig: Rig, blast = 0, slam = 0) {
+  hitChain(d,x,y,rig,blast,slam);
   for (const q of d.run.expedition.events) {
     if (q.state !== 'active' || Math.hypot(x - q.x, y - q.y + 4) > Math.max(10, slam, blast)) continue;
+    if(expanded(q)) {impactExpanded(d,q,x,rig,blast,slam);continue;}
     if (q.id === 'trapped_miner') {
       if (blast || rig.PAYLOAD === 'acid') {
         q.damaged = true;
@@ -113,6 +123,7 @@ export const sector = (ticks: number, roll: number) => Math.floor((ticks + roll)
 
 export function solveEvent(d: DungeonLab, q: EventSite) {
   if (q.state !== 'active') return;
+  if(expanded(q)) return solveExpanded(d,q);
   const e = d.run.expedition, w = d.sim.world, field = scan(d, q);
   if (q.powered > 0) q.powered--;
   switch (q.id) {
