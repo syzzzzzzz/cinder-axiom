@@ -7,6 +7,8 @@ import { chromium } from 'playwright-core';
 import tools from './audio-browser.cjs';
 
 const dist = process.env.FLOW_DIST || 'dist';
+// Opt in to the Depth 1–6 gear and contract journey; keep the original save gate unchanged.
+const progression = process.env.FLOW_PROGRESSION === '1';
 const runner = await preview({ build:{outDir:dist}, preview:{host:'127.0.0.1',port:0,open:false} });
 let browser;
 const results = [];
@@ -103,6 +105,7 @@ try {
       selected:wizard.wands.selected, parts:d.run.parts, world,
       oxy:await digest(d.sim.atmosphere.oxygen), wind:await digest(d.sim.airflow.vy),
       boss:d.boss?.snapshot() ?? null, pose:[wizard.player.x,wizard.player.y],
+      mutators:[...d.run.mutatorIds], blastRadiusScale:d.sim.explosions.radiusScale,
       archetype:d.run.archetype ?? null, visited:d.run.workshopVisited, debug:d.run.debugAssisted };
   });
   async function saveAndCold(label,depth) {
@@ -145,6 +148,8 @@ try {
     const result={label,depth,tick:observed.tick,layout:observed.layout,phs3Sha256:hash,
       matchingWorldLanes:Object.keys(observed.world).length,oxygenAndWindMatch:true,hostStateMatch:true,
       weapon:observed.weapon.map(a=>a.rig??a.projectile),parts:observed.parts.counts,
+      ...(progression ? {mutators:observed.mutators, radius:observed.blastRadiusScale,
+        affixes:observed.weapon.map(a=>a.affix??null), programs:observed.weapon.map(a=>a.program??null)} : {}),
       boss:observed.boss && {hp:observed.boss.hp,phase:observed.boss.phase}};
     results.push(result);
     console.log(JSON.stringify(result));
@@ -163,22 +168,73 @@ try {
     await press('e');
     return floor();
   }
-  async function descend() {
+  const pactIds = () => page.evaluate(() => [...window.__MININOITA__.dungeon.run.mutatorIds]);
+  const earned = [];
+  async function collectRelic(name, affix) {
+    const q = await page.evaluate(name => {
+      const d = window.__MININOITA__.dungeon;
+      const q = d.gear.items.find(item => item.beacon && item.wand?.name === name);
+      return q && { x:q.x, y:q.y, affix:q.wand.affix };
+    }, name);
+    assert.ok(q, 'Missing real floor drop: ' + name);
+    assert.equal(q.affix, affix);
+    await pose(q.x-3,q.y-6);
+    await press('e');
+    const r = await page.evaluate(({name,affix}) => {
+      const d = window.__MININOITA__.dungeon, w = d.wizard.wands;
+      const slot = w.slots.findIndex(item => item.name === name && item.affix === affix);
+      return {depth:d.run.floor, slot, equipped:w.selected === slot, frames:w.slots.slice(0,2).map(s=>s.rig),
+        taken:!d.gear.items.some(item=>item.wand?.name === name)};
+    }, {name,affix});
+    assert.ok(r.slot >= 2 && r.equipped && r.taken, JSON.stringify(r));
+    assert.equal(r.frames[0].CHASSIS, 'jet');
+    assert.ok(r.frames[1]);
+    earned.push({name,affix,...r});
+    console.log(JSON.stringify({stage:'actual relic pickup',...earned.at(-1)}));
+  }
+  async function selectPacts(ids) {
+    for (const id of ids) await click('#depthPacts [data-pact=' + id + ']');
+    for (const id of ids) {
+      assert.equal(await page.locator('#depthPacts [data-pact=' + id + ']').getAttribute('aria-pressed'), 'true');
+    }
+  }
+  async function descend(ids = []) {
     assert.equal((await floor()).state,'rest');
+    if (progression) await selectPacts(ids);
     await click('#rewardGrid button:not([disabled])');
     await click('#descendFloor');
     await page.locator('.floor-loading').waitFor({state:'detached'});
     await page.evaluate(()=>window.__GAME_API__.setPaused(true));
     await step(2);
+    if (progression && ids.length) assert.deepEqual((await pactIds()).sort(), [...ids].sort());
   }
   await portal();
-  await descend();
+  await descend(['VOLATILE_PRESSURE']);
+  if (progression) await collectRelic('油纹引火杖','OIL_SIGIL');
   await saveAndCold('second floor',2);
   await portal();
-  await descend();
+  await descend(['VOLATILE_PRESSURE']);
   const main = await floor();
   assert.equal(main.depth,3);
   assert.ok(main.tower&&!main.boss,'normal Depth 3 map must precede mandatory boss hall');
+  if (progression) {
+    await collectRelic('磁葬感应杖','FLUX_WAKE');
+    const inspect = () => page.evaluate(() => {
+      const w = window.__MININOITA__.wizard.wands;
+      return { program:w.slots[3].program, donor:w.slots[2].program, affix:w.slots[3].affix, casts:w.casts };
+    });
+    const before = await inspect();
+    await click('#riggingDock [data-rig=bench]');
+    await page.locator('#rigging-bench[data-page=relics]').waitFor({state:'visible'});
+    await click('#rigging-bench [data-program-preset=copy-2]');
+    const borrowed = await inspect();
+    assert.deepEqual(borrowed.program, before.donor);
+    assert.equal(borrowed.affix, 'FLUX_WAKE');
+    await click('#rigging-bench [data-program-preset=copy-3]');
+    await click('#rigging-bench [data-rig-action=close]');
+    assert.deepEqual(await inspect(), before);
+    console.log(JSON.stringify({stage:'workshop borrows sequence without changing affix', borrowed}));
+  }
   await saveAndCold('third floor route',3);
   await portal();
   await page.evaluate(()=>window.__GAME_API__.setPaused(true));
@@ -213,7 +269,8 @@ try {
   await page.evaluate(()=>window.__MININOITA__.dungeon.boss.core.hurt(330,'SPARK_BOLT'));
   assert.equal((await floor()).boss.dead,true);
   await portal('abyss');
-  await descend();
+  await descend(['VOLATILE_PRESSURE']);
+  if (progression) await collectRelic('炽印熔心杖','CINDER_OATH');
   await saveAndCold('fourth floor active Crucible',4);
   assert.equal((await portal('victory')).state,'playing','no end branch before final boss');
   // Controlled damage stimuli use the production damage/defeat callbacks, never mutate run/phase.
@@ -240,15 +297,26 @@ try {
     b.core.hurt(300,'ACID_FLASK'); b.core.hurt(1300,'SPARK_BOLT');
   });
   assert.equal((await portal('victory')).state,'choice');
+  if (progression) await selectPacts(['VOLATILE_PRESSURE']);
   await click('#enterAbyss');
-    await page.locator('.floor-loading').waitFor({state:'detached'});
+  await page.locator('.floor-loading').waitFor({state:'detached'});
   const abyss=await floor();
   assert.equal(abyss.depth,5);assert.equal(abyss.state,'playing');
+  if (progression) {
+    assert.deepEqual(await pactIds(), ['VOLATILE_PRESSURE']);
+    await portal();
+    await click('#depthPacts [data-pact=skip]');
+    const pair = await page.locator('#depthPacts [data-pact]:not([data-pact=skip])')
+      .evaluateAll(nodes => nodes.slice(0,2).map(n => n.dataset.pact));
+    assert.equal(new Set(pair).size, 2);
+    await descend(pair);
+    await saveAndCold('sixth floor with two contracts',6);
+  }
   assert.deepEqual(errors,[]);
   const report={browser:browser.version(),dist,seed,assistance:'pose and controlled combat stimuli; no factory or save mock',
-    rounds:results,branches:{ archived:archived.floor, abyss:abyss.depth },errors};
+    rounds:results, ...(progression ? {earned} : {}), branches:{ archived:archived.floor, abyss:abyss.depth },errors};
   if(process.argv[2])await writeFile(process.argv[2],JSON.stringify(report,null,2)+'\n');
-  console.log(JSON.stringify({pass:true,floors:[1,2,3,4],coldSaves:results.length,branches:report.branches}));
+  console.log(JSON.stringify({pass:true,floors:progression?[1,2,3,4,5,6]:[1,2,3,4],coldSaves:results.length,branches:report.branches}));
 } finally {
   await browser?.close();
   await new Promise(resolve=>runner.httpServer.close(resolve));

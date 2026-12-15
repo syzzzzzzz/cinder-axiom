@@ -13,7 +13,8 @@ import { DungeonLab, DEFAULT_DUNGEON_SEED } from '../gameplay/DungeonLab';
 import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
 import { AMPS } from '../gameplay/WandChains';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../gameplay/Biomes';
-import { DEPTH_PACTS, DEPTH_PACT_DEPTH, MUTATOR_IDS, MUTATOR_NAMES, type DepthPactId } from '../gameplay/Mutators';
+import { DepthPactOffer } from './DepthPactOffer';
+import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
 import { Wayfinder } from './Wayfinder';
 import { TacticalMap } from './TacticalMap';
 import { get } from './HUD';
@@ -47,7 +48,7 @@ export class DungeonHUD {
   private readonly title = get('restTitle');
   private readonly note = get('restNote');
   private readonly grid = get('rewardGrid');
-  private readonly pacts = node('div');
+  private readonly pacts = new DepthPactOffer();
   private readonly equip = get('restEquip');
   private readonly end = get('finalWands');
   private readonly reroll = get<HTMLButtonElement>('rerollReward');
@@ -106,22 +107,7 @@ export class DungeonHUD {
     this.tools.append(node('summary', t('可选 · 商人 / 铁砧 / 法杖换装')), this.forge.box, this.equip);
     this.footer.setAttribute('role', 'status');
     this.reroll.before(this.footer);
-    this.pacts.id = 'depthPacts';
-    this.pacts.hidden = true;
-    this.pacts.setAttribute('role', 'group');
-    this.pacts.setAttribute('aria-label', t('二层契约'));
-    this.pacts.append(node('strong', t('二层契约 · 选一项或跳过，只影响下一层')));
-    const offers = node('div', '', 'reward-grid');
-    const offer = (id: DepthPactId | null, title: string, brief: string) => {
-      const b = control('', () => { if (this.lab.run.choosePact(id)) this.refresh(); });
-      b.dataset.pact = id ?? 'skip';
-      b.append(node('b', title), node('span', brief));
-      offers.append(b);
-    };
-    for (const p of DEPTH_PACTS) offer(p.id, term(MUTATOR_NAMES[p.id]), term(p.brief));
-    offer(null, t('跳过契约'), t('下一层保持无异变。'));
-    this.pacts.append(offers);
-    this.grid.after(this.pacts);
+    this.grid.after(this.pacts.root);
     this.shrineRig = control(t('圣山工坊 · 改装 / 图鉴 / 配方'), openRigging);
     this.shrineRig.id = 'shrineRigging';
     this.tools.before(this.shrineRig);
@@ -350,13 +336,7 @@ export class DungeonHUD {
     this.end.hidden = rest || closed || choice;
     this.grid.replaceChildren();
     this.end.replaceChildren();
-    const offerPacts = rest && this.lab.large && r.floor === DEPTH_PACT_DEPTH - 1;
-    this.pacts.hidden = !offerPacts;
-    if (offerPacts) {
-      const chosen = r.pact ?? 'skip';
-      for (const b of this.pacts.querySelectorAll('button'))
-        b.setAttribute('aria-pressed', String(b.dataset.pact === chosen));
-    }
+    this.pacts.update(r, () => this.refresh());
     if (!rest && !closed && !choice && r.isSandboxed) {
       const badge = document.createElement('strong');
       badge.textContent = '[SANDBOXED]';

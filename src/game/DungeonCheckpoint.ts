@@ -1,3 +1,4 @@
+import { hallEffects } from '../gameplay/PactProgression';
 import { livingResources, validLivingResources } from '../gameplay/LivingResources';
 import { isModular, toolbox } from '../gameplay/DungeonRigging';
 import { mayAssemble, validateToolbox } from '../gameplay/PartsInventory';
@@ -34,6 +35,7 @@ type Pocket = ReturnType<typeof pocketBottleState>;
 type DiscoveryIds = import('../progression/DiscoverySignals').DiscoveryId[];
 type FullHost = {
   terrainVersion?: 1;
+  pactVersion?: 1;
   dungeon: DungeonLab;
   actorCells: DungeonActorWake['positions'];
   mutators?: MutatorState;
@@ -70,7 +72,7 @@ export function captureDungeonFrame(input: DungeonSaveInput, quiescentWorker = f
   const d = input.dungeon, sim = d.sim, w = sim.world, tick = sim.ticks;
   insist(d.layout && d.run.state === 'playing' && !d.wizard.player.dead, 'live dungeon required');
   const host: FullHost = {
-    terrainVersion: 1,
+    terrainVersion: 1, pactVersion: 1,
     dungeon: d, actorCells: input.actorWake.positions, mutators: d.effects?.checkpoint(),
     loot: DungeonCombat.loot(d), lesson: lessonFor(d), pocket: pocketBottleState(d),
     wand: d.wizard.wands.exportRuntime(targets(d)), lore: input.lore, options: input.options,
@@ -133,8 +135,11 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
     insist(rigs.length === 2 && wands.slots.slice(2).every(q => !q.rig) && validateToolbox(box) &&
       mayAssemble(box, rigs, 0, rigs[0]), 'invalid hardware inventory');
   }
+  const annex = isPhysicalBossHall(d.tower?.title);
+  insist(host.pactVersion === undefined || host.pactVersion === 1, 'unknown pact version');
+  if (host.pactVersion === undefined) d.run.restoreLegacyPacts(annex);
   d.effects = d.tower && host.mutators ?
-    applyMutators(sim, d.tower, isPhysicalBossHall(d.tower.title) ? [] : d.run.mutatorIds,
+    applyMutators(sim, d.tower, annex ? hallEffects(d.run.mutatorIds) : d.run.mutatorIds,
       d.run.seed + ':' + d.run.floor, host.mutators) : null;
   if (d.tower?.oneWayPlatforms) registerOneWayPlatforms(w, d.tower.oneWayPlatforms);
   Object.assign(pocketBottleState(d), host.pocket);

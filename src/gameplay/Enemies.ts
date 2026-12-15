@@ -53,6 +53,7 @@ export class Enemies {
     text: string;
   }[] = [];
   private rng = 1;
+  declare private traitSeed?: number;
   private tick = 0;
   private blastTick = -1;
   private nk = 0;
@@ -71,7 +72,7 @@ export class Enemies {
       this.mobs.length + this.deaths.active.length >= DEATH_LIMIT
     )
       return false;
-    const e = new Enemy(kind as Kind, Math.floor(x), Math.floor(y), elite, this.depth);
+    const e = new Enemy(kind as Kind, Math.floor(x), Math.floor(y), elite, this.depth, this.traitSeed);
     if (
       e.x < 0 ||
       e.y < 0 ||
@@ -88,7 +89,6 @@ export class Enemies {
     if (spawns.length > DEATH_LIMIT) throw new RangeError('enemy admission capacity');
     this.deaths = deathJournal();
     this.depth = Math.max(1, Math.floor(depth));
-    this.mobs = spawns.map(v => Enemy.atSpawn(v, this.depth));
     this.pickups.reset(seed);
     this.boltPool.clear(); this.tactical.reset(); this.specialists.reset();
     this.notices = [];
@@ -97,6 +97,8 @@ export class Enemies {
     this.waveTick=this.blastTick=-1;
     this.rng = 2166136261;
     for (const c of seed) this.rng = Math.imul(this.rng ^ c.charCodeAt(0), 16777619);
+    this.traitSeed = this.rng;
+    this.mobs = spawns.map(v => Enemy.atSpawn(v, this.depth, this.traitSeed));
     for (const e of this.mobs) e.timer = Math.floor(this.rand() * 25);
   }
   private rand() {

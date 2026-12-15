@@ -1,5 +1,6 @@
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, FIRE, LAVA, SOLID, SPARK, STONE, phase } from '../core/materials';
+import { BIOMES } from './Biomes';
 import { enemyStats } from './EnemyBody';
 import type { TowerLayout } from './TowerGen';
 import type { InstalledRoom } from './GrammarBlueprints';
@@ -73,6 +74,44 @@ export function placeDeepWorkshop(w: GridWorld, tower: TowerLayout, path: readon
       if (!p || !safe(w, p) || blocked.some(q => dist(p, q) < 40)) continue;
       tower.riggingStation = { x: p.x, y: p.y - 6 };
       return;
+    }
+  }
+}
+
+/** D2–3: one guard on an existing reachable landing if no elite rolled. Never cut the map
+ * or retry a seed to force an encounter. Check the final raster after pressure fixtures. */
+export function placeRouteElite(w: GridWorld, tower: TowerLayout, walk: readonly Point[], poses: readonly Point[]) {
+  if (!tower.grammar || tower.depth < 2 || tower.depth > 3 || tower.enemies.some(e => e.elite)) return;
+  const blocked: Point[] = [...tower.enemies, ...tower.entities ?? [], ...tower.chests,
+    ...tower.biomeDevices ?? []];
+  const pair = BIOMES[tower.biomeId].enemies;
+  const tryAt = (p: Point) => {
+    if (dist(p, tower.spawn) < 180 || dist(p, tower.exit) < 96 ||
+        tower.riggingStation && dist(p, tower.riggingStation) < 96 ||
+        blocked.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 40 ** 2) || !safe(w, p)) return false;
+    for (let k = 0; k < pair.length; k++) {
+      const kind = pair[(k + tower.depth) % pair.length];
+      const [width, height] = enemyStats[kind];
+      if (!berth(w, p, width + 2, height + 2)) continue;
+      const x = p.x - ((width + 2) >> 1), y = p.y - height - 2;
+      tower.enemies.push({ kind, x, y, elite: true });
+      tower.entities?.push({ kind: 'E', x, y });
+      return true;
+    }
+    return false;
+  };
+  const mid = Math.round(walk.length * .4);
+  for (let i = 0; i < walk.length; i++) {
+    if (walk[mid + i] && tryAt(walk[mid + i])) return;
+    if (i && walk[mid - i] && tryAt(walk[mid - i])) return;
+  }
+  // The jet route can consist entirely of narrow lips. Only search nearby reachable
+  // poses at eight main-route samples, never traverse the full poses × walk product.
+  for (const u of [.4, .6, .3, .7, .2, .8, .5, .9]) {
+    const q = walk[Math.floor(walk.length * u)];
+    if (!q) continue;
+    for (const p of poses) {
+      if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 <= 120 ** 2 && tryAt(p)) return;
     }
   }
 }

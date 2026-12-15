@@ -19,11 +19,11 @@ const rapid = (w: WandSlot, owned: readonly string[], price: number) =>
 export function volleyCost(w: WandSlot, owned: readonly string[]) {
   if (w.program) {
     const cached = costs.get(w.program);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return cached + affixMana(w.affix);
     const preview = previewProgram(w.program);
     if (!preview.ok) return Infinity;
     costs.set(w.program, preview.cost);
-    return preview.cost;
+    return preview.cost + affixMana(w.affix);
   }
   const price = basePrice(w);
   return rapid(w, owned, price) ? price * 2 : price;

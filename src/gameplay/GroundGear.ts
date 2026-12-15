@@ -4,6 +4,7 @@ import { ownedParts, TOOLBOX_CAPACITY } from './PartsInventory';
 import { choosePart, readPartsArchive } from './PartsCodex';
 import type { VaultKind } from './PhysicalVault';
 import { APPRENTICE_WAND, equipLoot } from './WandBelt';
+import { routeWand } from './WandRoute';
 import { AFFIX_NAMES, gearAffix } from './WandAffixes';
 import type { DungeonLab } from './DungeonLab';
 import { AIR, SOLID, phase } from '../core/materials';
@@ -13,6 +14,7 @@ import { BOTTLES, recipeHash, type Element } from './AlchemyAnvil';
 
 export interface GroundGear {
   beacon?: boolean;
+  exchanged?: boolean;
   kind: 'scroll' | 'wand' | 'bottle' | 'part';
   part?: PartId;
   spell?: Projectile;
@@ -61,9 +63,18 @@ export class GroundGearPool {
       kind: 'scroll', spell: open[this.seed % open.length], x: 72, y: 0, price: 14 + priceDepth * 2,
     });
     this.market.push(this.item(2, this.seed + 1, 72, 0, 23 + priceDepth * 3));
-    const cathedral = this.lab.tower?.cathedral;
+    const tower = this.lab.tower, cathedral = tower?.cathedral;
+    if (tower && isModular(this.lab) && (cathedral ? run.floor === 4 : run.floor === 2 || run.floor === 3)) {
+      // Deeper floors have no opening encounter. Keep the guaranteed relic on a verified
+      // workshop landing, or the entry terminal if generation could not place a second bench.
+      const item = routeWand(run.floor)!;
+      const point = cathedral ? { x: cathedral.station.x + 17, y: cathedral.station.y } :
+        tower.riggingStation ?? { x: layout.spawn.x + 15, y: layout.spawn.y + 7 };
+      this.items.push({ kind: 'wand', beacon: true, wand: item, spell: item.projectile, price: 0,
+        x: Math.round(point.x), y: Math.round(point.y) });
+    }
     if (cathedral) {
-      this.items.push({kind:'scroll',spell:'CRYO_JET',...cathedral.station,price:0});
+      this.items.push({kind:'scroll',spell:'CRYO_JET',...cathedral.station,price:0,beacon:run.floor===4});
       return;
     }
     const p = layout.spawn, sign = p.x < this.w.width / 2 ? 1 : -1;
@@ -177,6 +188,9 @@ export class GroundGearPool {
     for (const q of this.items) {
       if (q.part && !this.isAvailable(q)) continue;
       const d = Math.hypot(wizard.player.x + 3 - q.x, wizard.player.y + 6 - q.y);
+      // After a full-belt swap, leave the displaced wand on the floor but yield E at the
+      // pickup point to the bench, exit or scroll. Step aside to deliberately reclaim it.
+      if (q.exchanged && (d < 7 || this.lab.overExit)) continue;
       if (d >= 28 || (result?.beacon && !q.beacon)) continue;
       if (d < distance || (q.beacon && !result?.beacon)) { distance = d; result = q; }
     }
@@ -216,7 +230,7 @@ export class GroundGearPool {
       if (index < 0) return false;
       const replaced = before[index];
       if (replaced && !replaced.rig) this.items.push({
-        kind: 'wand', beacon: true, wand: replaced, spell: replaced.projectile, price: 0,
+        kind: 'wand', beacon: true, exchanged: true, wand: replaced, spell: replaced.projectile, price: 0,
         x: Math.round(wizard.player.x + 3), y: Math.round(wizard.player.y + 6),
       });
       wizard.resetCast();

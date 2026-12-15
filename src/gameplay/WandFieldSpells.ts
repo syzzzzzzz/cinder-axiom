@@ -16,12 +16,37 @@ export type FieldResult=ReturnType<typeof castFieldSpell>;
 const N=32,H=16;
 const windows=new WeakMap<SimulationEngine,SimulationEngine>();
 
+// Eddy cells require an intact 4×4 conductor. Phase-lock the local grid to the nearest
+// intact solid tile, not to the last air pixel of a moving shot. Never bridge an insulator.
+function alignPulse(w: SimulationEngine['world'], x: number, y: number) {
+  let dx = 0, dy = 0, best = 13 ** 2;
+  for (let j = -14; j <= 11; j++) {
+    tile: for (let i = -14; i <= 11; i++) {
+      const d2 = (i + 1.5) ** 2 + (j + 1.5) ** 2;
+      if (d2 >= best || w.isBedrock(x + i, y + j) || w.isBedrock(x + i + 3, y + j + 3)) continue;
+      for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+        const m = w.mat[(y + j + b) * w.width + x + i + a];
+        if (M.phase[m] !== M.SOLID || !M.properties[m].sigma) continue tile;
+      }
+      best = d2;
+      // Equivalent grid phase, smallest translation (at most two pixels per axis).
+      dx = ((i + 2) & 3) - 2;
+      dy = ((j + 2) & 3) - 2;
+    }
+  }
+  return { dx, dy };
+}
+
 /** Temporary insulating patch; all quantities in solver units. Never enables scene-wide field ticking. */
 export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:number,angle:number,
-  polarity:number,targets:readonly SpellTarget[]=[],retract=false){
-  const w=s.world,x=Math.floor(px),y=Math.floor(py),ox=x-H,oy=y-H;
+  polarity:number,targets:readonly SpellTarget[]=[],retract=false,childSeq=0){
+  const w=s.world,x=Math.floor(px),y=Math.floor(py);
   const result={card,x,y,polarity,placed:0,current:0,fluxRate:0,heat:0,hydrogen:0,dissolved:0,impulse:0};
   if(!Number.isFinite(px+py+angle)||w.isBedrock(x,y))return result;
+  const pulse = card === 'FLUX_PULSE', rail = card === 'RAIL_IMPULSE';
+  const offset = pulse ? alignPulse(w, x, y) : undefined;
+  const ox = x - H + (offset?.dx ?? 0), oy = y - H + (offset?.dy ?? 0);
+  const cx = x - ox, cy = y - oy;
   function heat(a:number,b:number,q:number,kind:'eddy'|'joule'){
     const solder=w.mat[b*w.width+a]===M.SOLDER;
     const dose=s.thermal.depositEnergy(a,b,q);
@@ -45,7 +70,9 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
   const back=(vertical?Math.sin(angle):Math.cos(angle))>=0?-1:1;
   if (card === 'EMBER_SEED') {
     // Plant real fire in exposed air only. Combustion, liquids and damage stay in the simulation.
-    for (let d = 0; d < 3; d++) for (let t = -1; t <= 1; t++) put(t, d * back, M.FIRE);
+    // Fan out MULTI along the near face. The original line-of-sight check still gates each pixel.
+    const offset = (childSeq % 2 ? -1 : 1) * Math.ceil(childSeq / 2) * 3;
+    for (let d = 0; d < 3; d++) for (let t = -1; t <= 1; t++) put(t + offset, d * back, M.FIRE);
     return result;
   }
   if(card==='MERCURY_ORB'||card==='BRINE_ORB'){
@@ -120,18 +147,19 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
       g.oxygen[k]=Math.min(1,g.oxygen[k]+local.atmosphere.oxygen[j*8+i]);
     }
   }
-  const pulse=card==='FLUX_PULSE',rail=card==='RAIL_IMPULSE';
   if(pulse||rail){
     // A temporary axial source outside the collision raster. No permanent free terrain.
     field.step(0);
-    field.step(1,undefined,[{x:H,y:H,mx:0,my:0,mz:polarity*8,vx:0,vy:0}]);
-    result.fluxRate=field.flux({x0:H-3,y0:H-3,x1:H+3,y1:H+3}).rate;
+    field.step(1,undefined,[{x:cx,y:cy,mx:0,my:0,mz:polarity*8,vx:0,vy:0}]);
+    result.fluxRate=field.flux({x0:cx-3,y0:cy-3,x1:cx+3,y1:cy+3}).rate;
   }else{
     if(card==='MAGNET_PIN')field.setPolarization(H,H,0,0,polarity);
     field.step(0,electric);
   }
   for(let i=0;i<N*N;i++){
     const a=i%N,b=i>>5,xx=a+ox,yy=b+oy;
+    // A shifted solve must never extend the original spell footprint.
+    if (xx < x-H || xx >= x+H || yy < y-H || yy >= y+H) continue;
     const q=field.heatAt(a,b);
     if(q>0&&!w.isBedrock(xx,yy))heat(xx,yy,Math.min(120,q),'eddy');
   }
@@ -172,7 +200,7 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
   for(const t of targets){
     if(t.dead||(!t.magneticArmor&&!t.magneticAnchorTicks))continue;
     const a=t.x+t.width/2-ox,b=t.y+t.height/2-oy;
-    if(Math.hypot(a-H,b-H)>13)continue;
+    if(Math.hypot(a-cx,b-cy)>13)continue;
     if(pulse){
       const {rate}=field.flux({x0:a-2,y0:b-2,x1:a+2,y1:b+2});
       if(Math.abs(rate)>.28)t.hurt(Math.min(12,Math.abs(rate)),'环境涡流','FLUX_PULSE');

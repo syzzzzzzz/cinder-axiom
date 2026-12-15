@@ -3,7 +3,7 @@ const {RoguelikeRun}=require('../.test-build/gameplay/RoguelikeRun'),{Wands}=req
 test('forecasts match entry, four distinct biomes and persistent endless rewards',()=>{
  const r=new RoguelikeRun(),w=new Wands(),p={hp:50};r.start('abyss',{large:true,biomeId:'CRYSTAL_HALL'});a.equal(r.biomeId,'CRYSTAL_HALL');
  const seen=[];r.addLoot(121,2,1);
- for(let depth=1;depth<=50;depth++){const expected=r.nextPlan();if(depth<=4)seen.push(r.biomeId);a.equal(r.mutatorIds.length,depth<5?0:depth<10?1:2);a.ok(r.reachExit(p));
+ for(let depth=1;depth<=50;depth++){const expected=r.nextPlan();if(depth<=4)seen.push(r.biomeId);a.equal(r.mutatorIds.length,depth<5?0:depth<6?1:2);a.ok(r.reachExit(p));
  if(depth===4){a.equal(r.state,'choice');a.ok(r.enterAbyss());a.equal(r.gold,121);}
  else{a.equal(new Set(r.choices.map(x=>x.id)).size,3);a.ok(r.choose(depth%3,p,w));a.ok(r.descend());}
  a.equal(r.biomeId,expected.biomeId);a.deepEqual(r.mutatorIds,expected.mutatorIds);}

@@ -1,5 +1,5 @@
-// Live Chromium check of the Depth 2 pact offer: it appears at the Depth 1 shrine only,
-// reads as a one-sentence choice, fits the smallest Android landscape and reaches Depth 2 once.
+// Exercise the real shrine and loading path in a production bundle. Position at the exit to
+// isolate pact selection from combat. Boss / victory transitions are covered by verify-standard-save.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { preview } from 'vite';
@@ -29,16 +29,20 @@ try {
     try {
       await page.goto(url+'?skipBench=1'+(mobile?'&native=android&touch=1':''));
       await waitForGame(page);
-      await page.evaluate(async seed => {
-        const api = window.__GAME_API__;
-        await api.startRoguelike(seed, { starterKit: 'oil' });
-        api.setPaused(true);
-        const d = window.__MININOITA__.dungeon;
-        d.wizard.player.reset(d.layout.exit.x, d.layout.exit.y);
-        api.stepTicks(1);
-        d.enter();
-        api.setPaused(true);
-      }, SEED);
+      const shrine = async (start = 0) => {
+        await page.evaluate(async ({seed, start}) => {
+          const api = window.__GAME_API__;
+          if (start) await api.startRoguelike(seed, { starterKit: 'oil', direct: start === 5 });
+          api.setPaused(true);
+          const d = window.__MININOITA__.dungeon;
+          d.wizard.player.reset(d.layout.exit.x, d.layout.exit.y);
+          api.stepTicks(1);
+          d.enter();
+          api.setPaused(true);
+        }, {seed: SEED, start});
+        await page.locator('#depthPacts').waitFor({state:'visible'});
+      };
+      await shrine(1);
       const run = () => page.evaluate(() => {
         const d = window.__MININOITA__.dungeon, panel = document.querySelector('#dungeonRest');
         return { state: d.run.state, floor: d.run.floor, pact: d.run.pact, mutators: [...d.run.mutatorIds],
@@ -46,7 +50,6 @@ try {
           fits: panel.scrollHeight <= innerHeight + 1, scrollHeight: panel.scrollHeight, innerHeight,
           label: document.querySelector('#floorLabel').textContent };
       });
-      await page.locator('#depthPacts').waitFor({state:'visible'});
       let s = await run();
       assert.equal(s.state,'rest'); assert.equal(s.floor,1);
       assert.equal(s.pact,null); assert.deepEqual(s.mutators,[]);
@@ -70,23 +73,51 @@ try {
       s = await run();
       assert.equal(s.pact,'VOLATILE_PRESSURE'); assert.match(s.note,/高爆气压/);
       assert.ok(s.fits, JSON.stringify({width,height,scrollHeight:s.scrollHeight,innerHeight:s.innerHeight}));
-      const card = page.locator('#rewardGrid button').first();
-      if (mobile) { const r = await card.boundingBox(); await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2); }
-      else await card.click();
-      const onward = page.locator('#descendFloor');
-      if (mobile) { const r = await onward.boundingBox(); await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2); }
-      else await onward.click();
-      await page.waitForFunction(() => {
-        const s = window.__GAME_API__.getState();
-        return s.depth === 2 && !s.paused && s.ticks > 0;
-      }, null, { timeout: 90000 });
+      const go = async depth => {
+        const card = page.locator('#rewardGrid button').first();
+        if (mobile) { const r = await card.boundingBox(); await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2); }
+        else await card.click();
+        const onward = page.locator('#descendFloor');
+        if (mobile) { const r = await onward.boundingBox(); await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2); }
+        else await onward.click();
+        await page.waitForFunction(target => {
+          const s = window.__GAME_API__.getState();
+          return s.depth === target && !s.paused && s.ticks > 0;
+        }, depth, { timeout: 90000 });
+      };
+      await go(2);
       s = await run();
       assert.equal(s.floor,2); assert.equal(s.pact,'VOLATILE_PRESSURE');
       assert.deepEqual(s.mutators,['VOLATILE_PRESSURE']); assert.equal(s.radiusScale,1.25);
       assert.match(s.label,/高爆气压/);
       assert.equal(await page.locator('#depthPacts').isVisible(),false,'the offer closes after the descent');
+      const depth2 = s;
+      await shrine();
+      assert.deepEqual(await pressed(page), {VOLATILE_PRESSURE:'false',PERPETUAL_DARKNESS:'false',skip:'true'});
+      await choose('PERPETUAL_DARKNESS');
+      assert.deepEqual((await run()).mutators, ['VOLATILE_PRESSURE']);
+      await go(3);
+      const depth3 = await run();
+      assert.deepEqual(depth3.mutators, ['PERPETUAL_DARKNESS']);
+      assert.equal(depth3.radiusScale, 1);
+      await shrine(5);
+      const menu = await pressed(page);
+      assert.equal(Object.values(menu).filter(v => v === 'true').length, 2);
+      const pair = ['VOLATILE_PRESSURE','PERPETUAL_DARKNESS'];
+      await choose('skip');
+      assert.equal((await pressed(page)).skip, 'true');
+      for (const id of pair) await choose(id);
+      const picked = await pressed(page);
+      for (const id of pair) assert.equal(picked[id], 'true');
+      const depth6Menu = await run();
+      assert.ok(depth6Menu.fits, JSON.stringify({width,height,depth6Menu}));
+      await go(6);
+      const depth6 = await run();
+      assert.deepEqual(depth6.mutators, pair);
+      assert.equal(depth6.radiusScale, 1.25);
       assert.deepEqual(errors,[]);
-      const result={width,height,mobile,fits:s.fits,scrollHeight:s.scrollHeight,pact:s.pact,mutators:s.mutators,radiusScale:s.radiusScale};
+      const result={width,height,mobile,depth2:depth2.mutators,depth3:depth3.mutators,depth6:depth6.mutators,
+        fits:depth6Menu.fits,scrollHeight:depth6Menu.scrollHeight,radiusScale:depth6.radiusScale};
       results.push(result); console.log(JSON.stringify(result));
     } finally { await context.close(); }
   }
