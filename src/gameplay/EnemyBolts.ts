@@ -8,6 +8,7 @@ export type Bolt = {
   y: number;
   vx: number;
   vy: number;
+  source?: string;
   fire: boolean;
   life: number;
 };
@@ -64,7 +65,7 @@ function advance(s: SimulationEngine, p: Player, b: Bolt, tick: number) {
           return false;
         }
         if (!p.dead && xx >= p.x && xx < p.x + p.width && yy >= p.y && yy < p.y + p.height) {
-          p.hurt(b.fire ? 8 : 12, b.fire ? '游火灵' : '石炮塔');
+          p.hurt(b.fire ? 8 : 12, b.source ?? (b.fire ? '游火灵' : '石炮塔'));
           if (b.fire) put(s, xx, yy, FIRE);
           return false;
         }
@@ -79,9 +80,10 @@ export class BoltPool {
     // 256 enemies, shot life 115 ticks. Even enraged turrets cannot fire every tick.
     for (let i = 0; i < 2048; i++) this.free.push({ x: 0, y: 0, vx: 0, vy: 0, fire: false, life: 0 });
   }
-  fire(x: number, y: number, vx: number, vy: number, flame: boolean) {
+  fire(x: number, y: number, vx: number, vy: number, flame: boolean, source?: string) {
     const b = this.free.pop();
     if (!b) return;
+    b.source = source;
     b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.fire = flame; b.life = 115;
     this.active.push(b);
   }

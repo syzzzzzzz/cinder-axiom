@@ -1,3 +1,6 @@
+import { mountainAction } from '../gameplay/HolyMountain';
+import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
+import { line } from '../i18n/Expedition';
 import { nearbyStation, nearbyCartridge } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
@@ -13,6 +16,10 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   const gear = d.gear.nearby;
   if (gear?.beacon) return target(gear, '拾取');
   if (d.overExit) return target(d.boss?.core ?? d.layout.exit, '下潜');
+  const offer = mountainAction(d);
+  if (offer) return target(offer, offer.label);
+  const site = nearestEvent(d);
+  if (site) return target(site, site.state === 'shop' ? line('购买', 'Buy') : line('交互', 'Use'));
   const contract = d.contract;
   if (d.nearContract && contract) return target(contract.pos, '领取');
   const chest = d.tower?.chests[d.chestNearby];

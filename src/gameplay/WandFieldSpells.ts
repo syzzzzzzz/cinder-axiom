@@ -1,3 +1,5 @@
+import { noteElectrolysis } from './meta/CombatWitness';
+import { coefficients } from '../core/WorldModifiers';
 import * as M from '../core/materials';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { ElectricField } from '../physics/ElectricField';
@@ -136,7 +138,9 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
       if(w.isBedrock(a,b))continue;
       const m=patch.mat[i];
       if((m===M.HYDROGEN||m===M.BRINE)&&m!==w.mat[j]){
+        const saline=powered&&m===M.HYDROGEN&&w.mat[j]===M.BRINE;
         w.reactAt(a,b,m,true);s.dirty.touch(a,b);s.changed=true;
+        if (saline && w.mat[j]===M.HYDROGEN) noteElectrolysis(s,a,b);
       }
       if(m===M.ACID)w.acidStrength[j]=patch.acidStrength[i];
     }
@@ -152,6 +156,7 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
     field.step(0);
     field.step(1,undefined,[{x:cx,y:cy,mx:0,my:0,mz:polarity*8,vx:0,vy:0}]);
     result.fluxRate=field.flux({x0:cx-3,y0:cy-3,x1:cx+3,y1:cy+3}).rate;
+    if (pulse) for (const t of targets) if (!t.dead) t.onFlux?.(x,y,result.fluxRate);
   }else{
     if(card==='MAGNET_PIN')field.setPolarization(H,H,0,0,polarity);
     field.step(0,electric);
@@ -163,6 +168,7 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
     const q=field.heatAt(a,b);
     if(q>0&&!w.isBedrock(xx,yy))heat(xx,yy,Math.min(120,q),'eddy');
   }
+  const gain=coefficients(w).magnet;
   if(rail){
     // Integrate the sampled magnetic impulse on each exposed conductor, including off-centre torque.
     for(const body of s.explosions.rigid?.bodies??[]){
@@ -179,9 +185,9 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
         force+=f;torque+=f*(dx*Math.sin(angle)-dy*Math.cos(angle));
       }
       if(!force)continue;
-      const dv=Math.max(-6,Math.min(6,force/body.mass));
+      const dv=Math.max(-6,Math.min(6,force/body.mass))*gain;
       body.vx+=lorentzX(Math.cos(angle),dv);body.vy+=lorentzY(-Math.sin(angle),dv);
-      body.omega+=Math.max(-.35,Math.min(.35,torque/body.inertia));
+      body.omega+=Math.max(-.35,Math.min(.35,torque/body.inertia))*gain;
       body.rest=0;result.impulse=dv;s.changed=true;
       return result;
     }
@@ -191,7 +197,7 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
       if(Math.max(Math.abs(i),Math.abs(j))!==r||w.isBedrock(a,b))continue;
       const m=w.mat[k];
       if(!M.properties[m].sigma||M.phase[m]===M.SOLID||!clear(w,px,py,a+.5,b+.5))continue;
-      const bz=Math.max(-6,Math.min(6,field.magneticZ(H+i,H+j)));
+      const bz=Math.max(-6,Math.min(6,field.magneticZ(H+i,H+j)))*gain;
       const vx=lorentzX(Math.cos(angle),bz),vy=lorentzY(-Math.sin(angle),bz);
       if(bz&&s.particles.lift(k,vx,vy)){result.impulse=bz;s.changed=true;}
       return result;
@@ -206,7 +212,8 @@ export function castFieldSpell(s:SimulationEngine,card:FieldCard,px:number,py:nu
       if(Math.abs(rate)>.28)t.hurt(Math.min(12,Math.abs(rate)),'环境涡流','FLUX_PULSE');
     }
     if(card==='MAGNET_PIN'&&result.placed){
-      const strength=Math.min(1,Math.abs(field.magneticZ(a,b)))*polarity;
+      const strength=Math.min(1,Math.abs(field.magneticZ(a,b)))*polarity*gain;
+      if(Math.abs(strength)>.01)t.onMagnet?.();
       if(t.vx!==undefined)t.vx+=(H-a)*strength*.25;
       if(t.vy!==undefined)t.vy+=(H-b)*strength*.25;
     }

@@ -1,4 +1,4 @@
-import { PARTS, readyRig, isRig, type PartId, type Rig } from './ModularWeapons';
+import { ALL_PARTS as PARTS, readyRig, isRig, type PartId, type Rig } from './ModularWeapons';
 import { isPart } from './PartsInventory';
 import type { VaultKind } from './PhysicalVault';
 
@@ -10,7 +10,7 @@ export const VAULT_PARTS: Record<VaultKind, readonly PartId[]> = {
   GALVANIC: ['mercury', 'galvanic', 'acid', 'brine'],
 };
 export const START_KNOWN: readonly PartId[] = ['jet', 'empty', 'oil', 'igniter', 'direct'];
-const common: readonly PartId[] = ['brine', 'iron', 'pulse', 'coolant', 'twin', 'electrode'];
+const common: readonly PartId[] = ['brine', 'iron', 'pulse', 'coolant', 'electrode'];
 const elite: readonly PartId[] = ['rail', 'flux', 'mercury', 'delay'];
 export interface RigRecipe { name: string; rig: Rig }
 export interface PartArchive { known: PartId[]; recipes: RigRecipe[] }
@@ -50,19 +50,20 @@ export function bankParts(ids: readonly PartId[]) {
   return writePartsArchive(archive);
 }
 
-export function saveRigRecipe(raw: string, rig: Rig) {
+export function saveRigRecipe(raw: string, rig: Rig, limit = 24) {
   const name = raw.trim();
   if (!validName(name) || !isRig(rig) || !readyRig(rig)) return false;
   const archive = readPartsArchive();
   const i = archive.recipes.findIndex(r => r.name === name);
   const entry = { name, rig: { ...rig } };
   if (i >= 0) archive.recipes[i] = entry;
-  else if (archive.recipes.length < 24) archive.recipes.push(entry);
+  else if (archive.recipes.length < Math.min(limit, 24)) archive.recipes.push(entry);
   else return false;
   return writePartsArchive(archive);
 }
 
 export function partClue(id: PartId) {
+  if (id === 'superrail' || id === 'thermite') return 'Depth ' + (id === 'superrail' ? 8 : 12);
   const vault = Object.entries(VAULT_PARTS).find(([, ids]) => ids.includes(id))?.[0];
   const place = vault === 'THERMAL' ? '热相密库' : vault === 'MAGNETIC' ? '磁通密库' :
     vault === 'FUSE' ? '熔断密库' : vault === 'GALVANIC' ? '原电池密库' : '遭遇据点';

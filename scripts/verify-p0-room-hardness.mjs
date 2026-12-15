@@ -28,6 +28,8 @@ try {
     const api = window.__GAME_API__;
     api.setLightingBackend('legacy');
     await api.startRoguelike('P0-ROOM-FIXTURE', { biomeId: 'MINES' });
+    // Isolate the synthetic slabs: killing nearby ecologies can legitimately open an ascension mid-volley.
+    window.__MININOITA__.dungeon.enemies.reset([]);
     api.setPaused(false);
   });
   await page.clock.fastForward(280);

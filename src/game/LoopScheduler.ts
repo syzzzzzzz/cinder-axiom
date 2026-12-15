@@ -11,7 +11,7 @@ import * as ui from '../ui/HUD';
 import { menuDelta, snapDisplayDelta, type FrameClock } from './FrameClock';
 import type { PerformanceRuntime } from './PerformanceRuntime';
 import type { RunTelemetry } from './RunTelemetry';
-/** Advances at most five fixed simulation ticks per displayed frame, keeping hit-stop/death time independent of the GPU. */
+/** At most five fixed ticks per frame. Hit-stop and death clocks do not depend on GPU throughput. */
 export function createLoopScheduler(
   session: GameSession,
   hud: GameHud,
@@ -49,7 +49,8 @@ export function createLoopScheduler(
   }
   function shouldStop() {
     return (
-      session.paused || document.hidden || (session.isDungeon() && !reducedMotion() && session.dungeon.juice.hitStopped)
+      session.paused || document.hidden ||
+      (session.isDungeon() && !reducedMotion() && (session.dungeon.juice.hitStopped || session.lore.dramaFrozen))
     );
   }
   function frame(now: number) {

@@ -1,3 +1,6 @@
+import { words } from './ArchiveDOM';
+import { KIT_IDS } from '../gameplay/meta/MetaMilestones';
+import type { BasicKitId } from '../gameplay/StarterKits';
 import { t, term } from '../i18n/messages';
 import type { StarterKitId } from '../game/GameTypes';
 import { ELEMENT_IDS } from '../gameplay/ElementSpells';
@@ -122,7 +125,13 @@ export class RunKitPicker {
     this.groups[1].hidden = !this.more.open || !second;
     this.page.textContent = second ? t('上一组职业') : t('下一组职业');
   }
-  show(count = 0, boss = false) {
+  show(count = 0, boss = false, kits: readonly BasicKitId[] = KIT_IDS) {
+    for (const card of this.dialog.querySelectorAll<HTMLButtonElement>('[data-starter-kit]')) {
+      const kit=KIT_IDS.find(id=>id===card.dataset.starterKit);
+      if (!kit) continue;
+      card.disabled=!kits.includes(kit);
+      card.title=card.disabled ? words.lockedKit : '';
+    }
     this.cards.forEach(update => update(count, boss));
     this.recipe.value = '';
     this.more.open = false;

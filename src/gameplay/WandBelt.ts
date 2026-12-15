@@ -1,3 +1,4 @@
+import { noteProgramLoot } from './meta/CombatWitness';
 import { originalPlan } from './WandRoute';
 import { rigStats } from "./ModularWeapons";
 import type { Wands } from './Wands';
@@ -55,6 +56,7 @@ export function equipLoot(wands: Wands, wand: WandSlot) {
   const index = empty ? wands.slots.length : selected.rig ?
     wands.slots.findIndex(s => !s.rig) : wands.selected;
   if (index === -1) return -1;
+  noteProgramLoot(wand);
   wands.swapLoot(index, wand);
   return index;
 }

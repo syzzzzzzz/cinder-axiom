@@ -1,0 +1,31 @@
+#bossDrama {
+  position: absolute;
+  z-index: 12;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: min(54%, 510px);
+  height: 34px;
+  line-height: 30px;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 600 clamp(14px,1.85vw,17px)/32px var(--alch-font);
+  padding-inline: 12px;
+  border: 1px solid #cca46094;
+  background: rgba(11,13,18,.82);
+  color: #f2e8d5;
+  text-shadow: 0 1px 3px #000;
+}
+#bossDrama[data-kind=clue] {
+  height: 27px;
+  line-height: 25px;
+  border-radius: 16px;
+  color: #eed29c;
+}
+#stage:has(#bossDrama:not([hidden])) :is(.lore-top,#discoveryToast,#onboarding,#mobileDepthCue) {
+  visibility: hidden;
+}
+@media (orientation: portrait), (max-width: 695px) {
+  #bossDrama { max-width: 95%; top: calc(env(safe-area-inset-top) + 132px); padding-inline: 5px; font-size: 13px; }
+}

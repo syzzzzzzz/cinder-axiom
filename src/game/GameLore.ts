@@ -1,4 +1,7 @@
-import { BossCrucible } from '../gameplay/BossCrucible';
+import { PhysicalBoss } from '../gameplay/PhysicalBoss';
+import { recordWitness } from '../lore/Investigation';
+import { BossDramaOverlay } from '../ui/BossDramaOverlay';
+import { nextDrama, speaker, type DramaMemory } from '../gameplay/bosses/BossDramaScript';
 import type { BiomeId } from '../gameplay/Biomes';
 import { LoreArchive } from '../lore/LoreArchive';
 import { LoreDirector, type LoreCheckpoint } from '../lore/LoreDirector';
@@ -24,12 +27,25 @@ export class GameLore {
   private overlay?:LoreOverlay;
   private tower:TowerLayout|null=null;
   constructor(private readonly session:GameSession) {}
-  mount(host:HTMLElement){this.overlay=new LoreOverlay(host);}
+  onTruth?: () => void;
+  private drama?: BossDramaOverlay;
+  get dramaFrozen() { return !!this.drama?.frozen; }
+  mount(host:HTMLElement) {
+    this.overlay = new LoreOverlay(host);
+    this.drama = new BossDramaOverlay(host);
+  }
+  private bindClues() {
+    this.session.dungeon.onClue = text => {
+      this.drama?.show(text, false);
+      document.dispatchEvent(new Event('cinder:clue'));
+    };
+  }
   start(seed:string) {
     this.leave();
     this.director.startRun(seed);
   }
   leave() {
+    this.drama?.clear();
     this.tower=null;this.readBiome=undefined;this.readUntil=this.endingUntil=0;this.endingMusic=undefined;
     this.overlay?.clear();
   }
@@ -37,8 +53,10 @@ export class GameLore {
     this.leave();
     this.director.restore(state);
     this.tower = tower;
+    this.bindClues();
   }
   ending(which:'core'|'abyss') {
+    this.drama?.clear();
     this.overlay?.clear();
     if(this.endingMusic!==which){
       this.endingMusic=which;this.endingUntil=which==='core'?Infinity:performance.now()+12000;
@@ -50,6 +68,8 @@ export class GameLore {
     if(!s.isDungeon()||s.pendingStarter||!d.tower||d.tower===this.tower)return;
     this.tower=d.tower;this.readBiome=undefined;this.readUntil=0;
     this.overlay?.clear();
+    this.drama?.clear();
+    this.bindClues();
     this.director.enter(d.tower.biomeId,d.run.floor);
   }
   step() {
@@ -61,7 +81,20 @@ export class GameLore {
       const y=Math.max(0,Math.min(w.height-1,Math.floor(p.y+p.height/2)));
       this.director.sample(g.temperature[y],g.oxygen[y],g.pressure[y]);
     }
-    if(d.boss instanceof BossCrucible&&!d.boss.dead)this.director.bossPhase(d.boss.phase);
+    const b = d.boss;
+    if (b?.dead && 'reconstruction' in b && b.reconstruction && !p.dead) {
+      this.onTruth?.();
+      return;
+    }
+    if (b && d.tower) {
+      const id = speaker(b instanceof PhysicalBoss, 'variantId' in b ? b.variantId : undefined);
+      const memory: TowerLayout & DramaMemory = d.tower;
+      const beat = nextDrama(memory, id, b.hp, b.maxHp, b.phase === 4 && !b.dead);
+      if (beat) {
+        this.drama?.show(beat.line);
+        d.onAudioCue?.(beat.cue, p.x, p.y);
+      }
+    }
   }
   plaqueAvailable() { return Boolean(this.available()); }
   private available() {
@@ -99,6 +132,8 @@ export class GameLore {
     if(!mark)return false;
     const p=LANDMARK_PLAQUES[mark.biome];
     this.archive.read(mark.biome);
+    const d = this.session.dungeon;
+    recordWitness(d, 'plaque', String(d.run.floor), mark.biome);
     this.readBiome=mark.biome;this.readUntil=performance.now()+7500;
     overlay.openPlaque(p.title,p.body);
     return true;

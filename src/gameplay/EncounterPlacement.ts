@@ -177,7 +177,8 @@ export function stageEncounters(w: GridWorld, tower: TowerLayout, poses: readonl
   const reserved = [...tower.chests, ...tower.entities ?? [], tower.exit];
   const candidates = poses.filter(q => safe(w, q) && !reserved.some(r => dist(q, r) < 24));
   for (const fraction of [.32, .55, .83]) {
-    const group = sites.length === 1 ? ['OIL_SLIME', local[0]] as const : local;
+    const group = sites.length === 1 ? ['OIL_SLIME', local[0]] as const :
+      sites.length === 2 ? BIOMES[tower.biomeId].enemies.slice(2) : local;
     const site = pickSite(w, candidates, path, sites, fraction, group, sites.length);
     if (site) sites.push(site);
   }

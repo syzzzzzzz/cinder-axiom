@@ -1,3 +1,5 @@
+import { abyssBossNames, restoreRings, ringState, type Rings } from './bosses/AbyssBossVariants';
+import { cageImpact, cageHint, drawCage, installVents, routeArc, stepRings } from './bosses/SuperconductingCage';
 import { worldLabel } from '../ui/WorldLettering';
 import { drawBossBody } from './BossSprites';
 import type { SimulationEngine } from '../core/SimulationEngine';
@@ -14,7 +16,9 @@ import { PhysicalBossStorm } from './PhysicalBossStorm';
 
 const phases = ['磁约束铁壳', '楞次风暴', '裸露熔核', '感应已熄灭'];
 export class PhysicalBoss {
-  readonly name = '感应巨像 · 法拉第熔核';
+  declare rings?: Rings;
+  get variantId() { return this.rings ? 'faraday_superconducting' as const : undefined; }
+  get name() { return this.variantId ? abyssBossNames[this.variantId] : '感应巨像 · 法拉第熔核'; }
   readonly x = 800;
   readonly y = 620;
   readonly radius = 38;
@@ -29,7 +33,11 @@ export class PhysicalBoss {
   onDefeated?: () => void;
   readonly events = { quenches: 0, chainsBroken: 0, slams: 0, volleys: 0, spawns: 0, heatPulses: 0, defeats: 0 };
   private data = { hp: 640, stun: 0, warn: 0, stormTicks: 0, aimX: 0, aimY: 0, clock: 0, lastTick: -1 };
-  constructor(readonly sim: SimulationEngine, readonly mainline = false) {
+  constructor(readonly sim: SimulationEngine, readonly mainline = false, superconducting = false) {
+    if (superconducting && !mainline) {
+      this.rings = ringState();
+      installVents(sim);
+    }
     this.maxHp = this.data.hp = mainline ? 330 : 640;
     this.storm = new PhysicalBossStorm(mainline ? 8 : 16);
     const boss = this;
@@ -37,7 +45,13 @@ export class PhysicalBoss {
       combatant: true, get hp() { return boss.hp; }, get dead() { return boss.dead; },
       x: this.x - 38, y: this.y - 38, width: 77, height: 77, wet: 0,
       containsPoint: (x, y) => Math.hypot(x - this.x, y - this.y) <= 38,
-      hurt: amount => this.damage(amount),
+      onRigImpact: rig => {
+        if (this.rings && this.phase === 1) cageImpact(this.rings,rig);
+      },
+      hurt: (amount,source,projectile) => {
+        if (this.phase === 1 && routeArc(this.rings,amount,projectile ?? source)) return;
+        this.damage(amount);
+      },
       onFieldHeat: (x, y, dose, kind) => {
         if (!(dose > 0) || !Number.isFinite(dose)) return;
         for (const a of this.anchors) {
@@ -57,6 +71,7 @@ export class PhysicalBoss {
   get shellHp() { return 3 - this.events.chainsBroken; }
   get phase(): 1 | 2 | 3 | 4 { return this.dead ? 4 : this.shellHp ? 1 : !this.storm.recovered ? 2 : 3; }
   get hint() {
+    if (this.rings && !this.dead && (this.phase === 1 || this.rings.airTicks)) return cageHint(this.rings);
     return this.phase === 1 ? '靠近节点 E 加装线圈 · 或过流熔断 / 刚体撞击' :
       this.phase === 2 ? '靠近核下 E 放磁锚反弹铁屑 · 或点燃电解气泡' :
       this.dead ? '出口已解封' : '失磁 · 击破熔核';
@@ -110,6 +125,11 @@ export class PhysicalBoss {
     const s = this.sim, d = this.data;
     if (this.dead || d.lastTick === s.ticks) return;
     d.lastTick = s.ticks;
+    if (this.rings) {
+      stepRings(s,this.rings,this.anchors,this.phase === 1);
+      if (this.rings.age%1500 === 1440) this.onCue?.('charge');
+      if (this.rings.age%1500 === 0) this.onCue?.('slam',this.x,this.y);
+    }
     if (this.phase === 1) {
       for (const a of this.anchors) if (a.step(s)) {
         this.events.chainsBroken++;
@@ -165,11 +185,13 @@ export class PhysicalBoss {
     }
     c.translate(800, 620);
     const warn = this.phase === 2 && !this.storm.shard ? Math.max(0, 45 - d.stormTicks % 90) : 0;
+    if (this.rings) drawCage(c,this.rings,this.phase === 1);
     drawBossBody(c, this, d.lastTick, true, this.storm.bz, warn);
     c.restore();
   }
   snapshot() {
-    return { name: this.name, hp: this.hp, maxHp: this.maxHp, shellHp: this.shellHp, shellMax: this.shellMax,
+    return { ...(this.rings ? { variantId:this.variantId, rings:{...this.rings} } : {}),
+      name: this.name, hp: this.hp, maxHp: this.maxHp, shellHp: this.shellHp, shellMax: this.shellMax,
       x: this.x, y: this.y, phase: this.phase, phaseText: phases[this.phase - 1], dead: this.dead,
       hint: this.hint, anchors: this.anchors.map(a => a.snapshot()),
       stunTicks: this.stunTicks, overloadTicks: this.overloadTicks,
@@ -178,6 +200,7 @@ export class PhysicalBoss {
   }
   save() {
     return { version: 1, ...(this.mainline ? { mainline: true } : {}),
+      ...(this.rings ? { rings: { ...this.rings } } : {}),
       state: { ...this.data }, events: { ...this.events }, storm: this.storm.save(),
       nodes: this.anchors.map(a => a.save()) };
   }
@@ -196,6 +219,8 @@ export class PhysicalBoss {
     if (v.events.chainsBroken !== nodes.filter(a => a.broken).length ||
       (storm.recovered && v.events.chainsBroken < 3) || (!storm.recovered && d.hp !== this.maxHp) ||
       v.events.defeats !== Number(!d.hp)) throw RangeError('Inconsistent regulator record');
+    if (v.rings && this.mainline) throw RangeError('Unexpected cage');
+    this.rings = v.rings ? restoreRings(v.rings) : undefined;
     this.data = { ...d };
     Object.assign(this.events, v.events);
     this.anchors = nodes; this.storm = storm;

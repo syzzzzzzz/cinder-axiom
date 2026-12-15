@@ -1,9 +1,10 @@
+import { interactiveKinds, speciesBook } from '../gameplay/enemies/BiomeInteractiveEnemies';
 import { english } from '../i18n/locale';
 import { t, term } from '../i18n/messages';
 import { dismissOnBackdrop } from './MobileDismiss';
 import { SHOWCASES } from './Presets';
 import { BIOMES, BIOME_IDS } from '../gameplay/Biomes';
-import { MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
+import { BASE_MUTATOR_IDS as MUTATOR_IDS, MUTATOR_NAMES } from '../gameplay/Mutators';
 import { PUZZLE_LEVELS } from '../puzzle/PuzzleLevels';
 import { puzzleStars } from '../puzzle/PuzzleHUD';
 import { labInks } from './LabBrushes';
@@ -49,6 +50,7 @@ const inks: [number, string][] = [
   ...labInks,
 ];
 const enemies: [EnemyKind, string][] = [
+  ...interactiveKinds.map((k): [EnemyKind,string] => [k, term(speciesBook[k].name)]),
   ['OIL_SLIME', '焦油史莱姆'],
   ['FIRE_WISP', '熔岩火灵'],
   ['STONE_TURRET', '岩石炮台'],
@@ -77,9 +79,12 @@ const seed = () =>
     v.toString(36).toUpperCase().padStart(3, '0'),
   ).join('-');
 const art = [
-  '<path d="M2 31h48v4H2zm4-4h5v-9h4v-6h5V8h6V5h4v3h6v4h5v6h4v9h3v4H34V19h-4v-4h-6v4h-4v12H6z"/><path opacity=".45" d="M3 9h4V5h3v4h4v2h-4v5H7v-5H3z"/>',
-  '<path d="M17 4h19v4h-3v10l11 13v4H8v-4l12-14V8h-3zm8 4v11l-8 10h18l-7-10V8z"/><path opacity=".6" d="M6 11h4v4H6zm30 4h4v4h-4zm3-10h4v4h-4z"/>',
-  '<path d="M3 29h45v6H3zm5-6h13v5H8zm18-6h16v11H26zm-16-4h12v8H10zm18-4h10v6H28z"/><path opacity=".65" d="M10 2h3v3h3v2h-3v4h-3V7H6V5h4zm32 0h3v3h-3z"/>',
+  '<path d="M2 31h48v4H2zm4-4h5v-9h4v-6h5V8h6V5h4v3h6v4h5v6h4v9h3v4H34V19h-4v-4h-6v4h-4v12H6z"/>' +
+    '<path opacity=".45" d="M3 9h4V5h3v4h4v2h-4v5H7v-5H3z"/>',
+  '<path d="M17 4h19v4h-3v10l11 13v4H8v-4l12-14V8h-3zm8 4v11l-8 10h18l-7-10V8z"/>' +
+    '<path opacity=".6" d="M6 11h4v4H6zm30 4h4v4h-4zm3-10h4v4h-4z"/>',
+  '<path d="M3 29h45v6H3zm5-6h13v5H8zm18-6h16v11H26zm-16-4h12v8H10zm18-4h10v6H28z"/>' +
+    '<path opacity=".65" d="M10 2h3v3h3v2h-3v4h-3V7H6V5h4zm32 0h3v3h-3z"/>',
   '<path d="M3 6h44v25H3zm3 3v19h38V9z"/><path d="M8 21h6l4-8 6 12 5-9 3 3h10v2H31l-2-2-5 10-6-12-3 6H8z"/>',
 ];
 export class ModeHub {
@@ -263,6 +268,7 @@ export class ModeHub {
   }
   setMode(mode: string) {
     this.mode = mode;
+    if (mode !== 'ROGUELIKE') document.body.classList.remove('daily-run');
     document.body.dataset.mode = mode;
     el('modeHub').hidden = mode !== 'MENU';
     el('playhead').hidden = mode === 'MENU';

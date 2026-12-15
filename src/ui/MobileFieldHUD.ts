@@ -1,3 +1,4 @@
+import { hybridLabel } from '../gameplay/AbyssLayers';
 import { t, term } from '../i18n/messages';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { BIOMES, type BiomeId } from '../gameplay/Biomes';
@@ -30,17 +31,20 @@ export class MobileFieldHUD {
   }
 
   update(d: DungeonLab) {
-    const r = d.run, name = term(d.boss ? d.layout.title : BIOMES[r.biomeId]?.name || d.layout.title);
+    const r = d.run, mountain = r.expedition.mountain?.active;
+    const name = r.expedition.hybrid ? hybridLabel(r.expedition.hybrid) :
+      term(d.boss || mountain ? d.layout.title : BIOMES[r.biomeId]?.name || d.layout.title);
     this.gold.hidden = r.state !== 'playing';
     this.tally.hidden = false;
     const gold = String(r.gold), tally = t('第 ') + r.floor + t(' 层 · ') + name + t(' · 击杀 ') + r.kills +
       t(' · 环境击杀 ') + r.envKills;
     if (this.gold.textContent !== gold) this.gold.textContent = gold;
     if (this.tally.textContent !== tally) this.tally.textContent = tally;
-    const mark = r.seed + '/' + r.floor + '/' + name;
+    const e = r.expedition;
+    const mark = r.seed + '/' + r.floor + '/' + name + '/' + e.serial;
     if (mark === this.identity || r.state !== 'playing') return;
     this.identity = mark;
-    this.depth.textContent = t('第 ') + r.floor + t(' 层 · ') + name;
+    this.depth.textContent = e.until > r.activeTicks ? e.notice : t('第 ') + r.floor + t(' 层 · ') + name;
     this.depth.hidden = true;
     requestAnimationFrame(() => {
       if (this.identity === mark && d.run.state === 'playing') this.depth.hidden = false;

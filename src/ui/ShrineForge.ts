@@ -1,4 +1,4 @@
-import { PARTS } from '../gameplay/ModularWeapons';
+import { ALL_PARTS as PARTS } from '../gameplay/ModularWeapons';
 import { BOTTLES, ELEMENT_NAMES, type Socket } from '../gameplay/AlchemyAnvil';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { PROJECTILE_NAMES } from '../gameplay/Wands';

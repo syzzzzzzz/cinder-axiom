@@ -1,3 +1,8 @@
+import { abyssBossNames, coronaState, validateCorona, type Corona } from './bosses/AbyssBossVariants';
+import { stepCorona, crack, focusFlux, drawCorona } from './bosses/FissionCorona';
+import type { Shot } from './ShotPool';
+import { drawLaws, intercept, lawHint, lawState, stepLaws, type LawState } from './bosses/TrueEndingPhase';
+import { local } from '../lore/ClueChainRegistry';
 import { drawBossBody } from './BossSprites';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import * as M from '../core/materials';
@@ -16,6 +21,8 @@ const phaseNames = ['护壳剥离', '断链重创', '过载核心', '炉心已�
 /** One update per fixed simulation tick; never advanced by draw or wall time. */
 export class BossCrucible {
   readonly maxHp = 1200;
+  reconstructionEligible = false;
+  reconstruction?: LawState;
   readonly shellMax = 300;
   hp = 1200;
   shellHp = 300;
@@ -47,11 +54,15 @@ export class BossCrucible {
   private tilt = 0;
   private supports: Enemy[] = [];
   private artillery = new CrucibleArtillery();
-  constructor(readonly sim:SimulationEngine) {
+  declare corona?: Corona;
+  get variantId() { return this.corona ? 'crucible_fission_corona' as const : undefined; }
+  constructor(readonly sim:SimulationEngine, fission = false) {
+    if (fission) this.corona = coronaState();
     this.anchors = [680,800,920].map(x=>new CrucibleAnchor(sim,x,()=>this.sever(x)));
     this.bindTargets();
   }
   bindTargets() {
+    if (this.corona !== undefined) validateCorona(this.corona);
     for (const a of this.anchors) a.bindSever(() => this.sever(a.anchorX));
     const b=this;
     this.core={
@@ -60,12 +71,15 @@ export class BossCrucible {
       width:R*2+1,height:R*2+1,
       get wet(){ return b.wetTicks>0 ? 75 : 0; },
       get dead(){ return b.dead; },
+      onFlux: (x,y,rate) => {
+        if (b.corona && b.phase === 3 && Math.hypot(x-b.x,y-b.y) < 95) focusFlux(b.corona,rate);
+      },
       containsPoint:(x,y)=> (x-b.x)**2+(y-b.y)**2 <= R*R,
       hurt:(amount,source,p)=>b.damage(amount,source,p),
     };
     this.targets=[this.core,...this.anchors];
   }
-  get phase():1|2|3|4 { return this.dead?4:this.shellHp>0?1:this.hp>450?2:3; }
+  get phase():1|2|3|4 { return this.dead||this.reconstruction?4:this.shellHp>0?1:this.hp>450?2:3; }
   get dead(){ return this.hp<=0; }
 
   private strip(n:number) {
@@ -80,6 +94,7 @@ export class BossCrucible {
   }
   private damage(n:number, source:string,p?:string) {
     if(this.dead || !(n>0) || !Number.isFinite(n)) return;
+    if (this.reconstruction && intercept(this.reconstruction, source, p)) return;
     const carrier=p??source;
     if(carrier==='CRYO_JET'){this.brittleTicks=270;this.wetTicks=90;}
     const acid=carrier==='ACID_FLASK' || source==='腐蚀';
@@ -90,6 +105,7 @@ export class BossCrucible {
   }
   private sever(x:number) {
     if(this.dead) return;
+    if (this.reconstruction) { this.reconstruction.fractured = true; return; }
     this.events.chainsBroken++;
     this.onCue?.('chain',x,this.y);
     this.tilt+=(800-x)/1300;
@@ -205,17 +221,37 @@ export class BossCrucible {
     this.artillery.fire(this.x,this.y,this.aimX,this.aimY,this.shellHp>0);
     this.events.volleys++;
   }
-  step(p:Player,enemies:Enemies,view?:BossView) {
+  step(p:Player,enemies:Enemies,view?:BossView,shots:readonly Shot[] = []) {
     if(this.dead) return;
     this.tick++;
     this.wetTicks=Math.max(0,this.wetTicks-1);this.brittleTicks=Math.max(0,this.brittleTicks-1);
     this.overloadTicks=Math.max(0,this.overloadTicks-1);this.stunTicks=Math.max(0,this.stunTicks-1);
+    if (this.reconstruction) {
+      for (const a of this.anchors) a.step(this.tick);
+      stepLaws(this.reconstruction, this.sim, this.x, Math.round(this.y), p);
+      this.telegraphTicks = this.reconstruction.charge;
+      this.artillery.step(this.sim, p);
+      return;
+    }
     const broken=this.events.chainsBroken;
     for(const a of this.anchors) a.step(this.tick);
     if(this.dead) return;
     this.contact(); if(this.dead) return;
     if(this.falling) this.fall();
+    if (this.reconstruction) return;
     if(this.phase===3) {
+      if (this.corona && !this.dead) {
+        const c = this.corona, y = Math.round(this.y);
+        stepCorona(this.sim,p,shots,this.x,y,c);
+        if (c.age%210 === 1) this.onCue?.('charge');
+        if (c.age%210 === 55) this.onCue?.('slam',this.x,y);
+        if (crack(this.sim,this.x,y,c)) {
+          this.stunTicks = 60;
+          this.onCue?.('break');
+          this.damage(240,'环境热冲击');
+          if (this.dead) return;
+        }
+      }
       if(this.tick%20===0) this.heat();
       if(++this.addClock>=720){ this.addClock=0; this.summon(enemies); }
     }
@@ -224,6 +260,14 @@ export class BossCrucible {
   }
   private defeat() {
     if(this.events.defeats) return;
+    if (this.reconstructionEligible && !this.reconstruction) {
+      this.hp = 360;
+      this.falling = false;
+      this.stunTicks = this.overloadTicks = this.telegraphTicks = 0;
+      this.artillery.clear();
+      this.reconstruction = lawState();
+      return;
+    }
     emitDiscovery(this.sim.world,'D09');
     this.events.defeats++; this.telegraphTicks=0;
     this.artillery.clear();
@@ -250,6 +294,8 @@ export class BossCrucible {
     if(this.dead) return;
     c.save();c.translate(this.x-ox,this.y-oy);c.rotate(this.tilt+(this.falling?Math.sin(this.tick/7)*0.04:0));
     drawBossBody(c, this, this.tick, false);
+    if (this.corona && this.phase === 3) drawCorona(c,this.corona);
+    if (this.reconstruction) drawLaws(c, this.reconstruction);
     if(this.telegraphTicks) {
       const a=Math.atan2(this.aimY-this.y,this.aimX-this.x)-this.tilt;
       const len=40+Math.floor((42-this.telegraphTicks)/4);
@@ -259,8 +305,14 @@ export class BossCrucible {
     c.restore(); c.save(); c.translate(-ox,-oy); this.artillery.draw(c); c.restore();
   }
   snapshot() {
-    return {hp:this.hp,maxHp:1200,shellHp:this.shellHp,shellMax:300,x:this.x,y:this.y,
-      phase:this.phase,phaseText:phaseNames[this.phase-1],dead:this.dead,anchors:this.anchors.map(a=>a.snapshot()),
+    const variant = this.variantId, law = !this.dead && this.reconstruction;
+    const hint = this.corona?.exposed ? '回流成功 · 趁热急冷' : '磁约束吸入铁屑 · 交变磁通引导熔金回流';
+    return {...(variant ? {variantId:variant,name:abyssBossNames[variant],corona:{...this.corona},
+      hint:this.phase===3 ? hint : undefined} : {}),
+      ...(law ? { hint: lawHint(law) } : {}), hp:this.hp,maxHp:law ? 360 : 1200,
+      shellHp:this.shellHp,shellMax:300,x:this.x,y:this.y,phase:this.phase,
+      phaseText:law ? local('法则重构','Law rewrite') : phaseNames[this.phase-1],
+      dead:this.dead,anchors:this.anchors.map(a=>a.snapshot()),
       stunTicks:this.stunTicks,overloadTicks:this.overloadTicks,telegraphTicks:this.telegraphTicks,falling:this.falling,
       landed:this.landed,adds:this.supports.filter(e=>!e.dead).length,shots:this.artillery.count,
       events:{...this.events}};

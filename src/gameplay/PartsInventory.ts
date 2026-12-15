@@ -1,4 +1,4 @@
-import { PARTS, SLOTS, isRig, readyRig, type PartId, type Rig, type RigSlot } from './ModularWeapons';
+import { ALL_PARTS as PARTS, SLOTS, isRig, readyRig, type PartId, type Rig, type RigSlot } from './ModularWeapons';
 
 export const TOOLBOX_CAPACITY = 64;
 export const RELOAD_TICKS = 24;

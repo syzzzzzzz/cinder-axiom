@@ -14,12 +14,12 @@ export const livingResources = () => ({
 export type LivingResources = ReturnType<typeof livingResources>;
 const unit = (v: number) => Math.max(0, Math.min(1, v));
 
-export function validLivingResources(r: LivingResources) {
+export function validLivingResources(r: LivingResources, glass = false) {
   return Array.isArray(r.wounds) && r.wounds.length <= 13 &&
     r.wounds.every(w => w && Number.isFinite(w.amount) && w.amount > 0 &&
       Number.isSafeInteger(w.left) && w.left > 0 && w.left <= WOUND_TICKS) &&
     Math.abs(r.wounds.reduce((n, w) => n + w.amount, 0) - r.wound) < 1e-8 &&
-    Number.isSafeInteger(r.maxHealth) && r.maxHealth >= BASE_HEALTH &&
+    Number.isSafeInteger(r.maxHealth) && r.maxHealth >= BASE_HEALTH * (glass ? .75 : 1) &&
     Number.isFinite(r.pressure) && r.pressure >= 0 && r.pressure <= PRESSURE_CAPACITY &&
     Number.isFinite(r.breath) && r.breath >= 0 && r.breath <= 1 &&
     Number.isFinite(r.wound) && r.wound >= 0 && r.wound <= r.maxHealth &&

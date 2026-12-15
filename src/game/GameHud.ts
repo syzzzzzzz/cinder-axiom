@@ -1,5 +1,4 @@
 import { prepareFloor } from './PrepareFloor';
-import { physicalBossDepth } from '../gameplay/DungeonBossHost';
 import { canBuild, changeAtBench, nearbyStation, restoreRigRecipe,
   saveMountedRig, toolbox } from '../gameplay/DungeonRigging';
 import { ownedParts } from '../gameplay/PartsInventory';
@@ -107,7 +106,7 @@ export function createGameHud(
     const d = session.dungeon, run = d.run;
     if (session.loading || (abyss ? run.state !== 'choice' : run.state !== 'rest' || run.selected < 0)) return;
     const plan = run.nextPlan();
-    const macro = d.large && plan.depth !== 4 && (plan.depth === 3 || !physicalBossDepth(plan.depth));
+    const macro = d.large && plan.depth !== 4;
     try {
       const prepared = macro ? await prepareFloor(session, plan) : undefined;
       if (macro && !prepared) return;
@@ -134,7 +133,7 @@ export function createGameHud(
       if (session.paused) actions.toggle();
     },
     telemetry.pick,
-    rigging, openRigging,
+    rigging, openRigging, () => actions.enterDepth(),
   );
   wizardHUD.visible(false);
   wizardHUD.setRun(null);
@@ -173,7 +172,7 @@ export function createGameHud(
     freshRun: () => actions.startRoguelike(randomSeed(), session.runOptions),
   });
 
-  return { hub, dungeonHUD, rigging, riggingBench, openRigging, onboarding,
+  return { hub, dungeonHUD, onward, randomSeed, rigging, riggingBench, openRigging, onboarding,
     wizardHUD, puzzleHUD, preset, hint, labRun, extra };
 }
 export type GameHud = ReturnType<typeof createGameHud>;

@@ -13,9 +13,9 @@ function scene(kind,biome,x=34,px=90) {
   return {s,p,army,e,cues,run:n=>{while(n--)army.step(s,p,view,biome);}};
 }
 const count=(a,fn)=>a.reduce((n,v)=>n+Number(fn(v)),0);
-test('six biomes each own two unique combatants',()=>{
+test('six biomes each own four unique combatants',()=>{
   const roster=Object.values(BIOMES).map(b=>b.enemies);
-  assert.ok(roster.every(pair=>pair.length===2));assert.equal(new Set(roster.flat()).size,12);
+  assert.ok(roster.every(pair=>pair.length===4));assert.equal(new Set(roster.flat()).size,24);
 });
 test('arc drone requires both a visible target and live water; drained basin stays quiet',()=>{
   for(const mode of ['wet','drained','blocked']){

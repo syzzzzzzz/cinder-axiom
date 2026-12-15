@@ -113,7 +113,7 @@ export class SandboxTools {
   constructor(private readonly lab: DungeonLab) {}
   paintLine(mat: string | number, x1: number, y1: number, x2: number, y2: number, radius: number) {
     if (
-      this.lab.run.state !== 'playing' ||
+      this.lab.run.campaign?.daily || this.lab.run.state !== 'playing' ||
       !paintWorldLine(this.lab.sim, mat, x1, y1, x2, y2, radius)
     )
       return false;
@@ -122,7 +122,7 @@ export class SandboxTools {
   }
   spawnEnemy(kind: string, x: number, y: number, elite = false) {
     if (
-      this.lab.run.state !== 'playing' ||
+      this.lab.run.campaign?.daily || this.lab.run.state !== 'playing' ||
       !this.lab.enemies.spawnOne(this.lab.sim, kind, x, y, elite)
     )
       return false;
@@ -130,6 +130,6 @@ export class SandboxTools {
     return true;
   }
   toggleMutator(id: string) {
-    return this.lab.sandboxToggleMutator(id);
+    return !this.lab.run.campaign?.daily && this.lab.sandboxToggleMutator(id);
   }
 }

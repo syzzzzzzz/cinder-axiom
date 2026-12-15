@@ -1,3 +1,5 @@
+import { noteWound } from './meta/Campaign';
+import { coefficients } from '../core/WorldModifiers';
 import { absorbDamage, acquireShell, addWound, consumeWound, livingResources, PRESSURE_CAPACITY,
   sampleLivingResources } from './LivingResources';
 import { groundImpact, sweepKick, type CombatTarget, type CombatHit } from './CombatVerbs';
@@ -30,6 +32,7 @@ export class Player {
   vx = 0;
   vy = 0;
   hp = 100;
+  airRate = 1;
   stamina = 100;
   resources = livingResources();
   get maxHp() { return this.resources.maxHealth; }
@@ -198,6 +201,7 @@ export class Player {
     const saved = this.rogueFairness && this.hp > this.maxHp * .4 && amount >= this.hp &&
       !(voluntaryLava && source === '熔岩');
     this.hp = saved ? 1 : Math.max(0, this.hp - amount);
+    if (this.hp < previous) noteWound(this);
     if (this.rogueFairness && !this.dead && !saved) {
       addWound(r, (previous - this.hp) * .45);
     }
@@ -316,7 +320,7 @@ export class Player {
       }
     } else if (!input.thrust && !jumping)
       this.stamina = Math.min(this.staminaMax, this.stamina +
-        (this.grounded ? 1.5 : .45) * (this.rogueFairness ? r.breath : 1));
+        (this.grounded ? 1.5 : .45) * (this.rogueFairness ? r.breath * (this.airRate ?? 1) : 1));
     const foot=Math.floor(this.y+this.height+0.16)*s.world.width+Math.floor(this.x+this.width/2);
     const icy=this.grounded && s.world.mat[foot]===ICE;
     const cap=this.impulseTicks?6:1.65, friction=icy?0.987:this.stains.oiled>0?0.97:0.66;
@@ -365,7 +369,8 @@ export class Player {
           this.plunge = false;
           const footX = Math.floor(this.x + this.width / 2), footY = Math.round(this.y + this.height) - 1;
           if (footY + 1 < s.world.height) {
-            const radius = Math.round((14 + this.vy * 1.5) * (strength > 1 ? 1.2 : 1));
+            const span = coefficients(s.world).rock < 1 ? 1.6 : 1;
+            const radius = Math.round((14 + this.vy * 1.5) * (strength > 1 ? 1.2 : 1) * span);
             groundImpact(s, footX, footY, radius, strength);
             this.onSlam?.(footX, footY, radius, strength);
           }

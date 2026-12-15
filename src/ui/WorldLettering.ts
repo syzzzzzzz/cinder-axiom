@@ -21,7 +21,8 @@ type Box = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; y: number };
 type View = Point & { width: number; height: number };
 type Glyph = Point & { el: HTMLElement; width: number; height: number };
-const rails = '#wizardHUD,#tacticalMapDock,#dungeonBar,#riggingDock,#riggingDock [role=status],#wayfinder,' +
+const rails = '#mobileDepthCue,#mobileFieldHint,#wizardHUD,#tacticalMapDock,#dungeonBar,' +
+  '#riggingDock,#riggingDock [role=status],#wayfinder,' +
   '#touch-controls [data-touch-id],#portalHint,#onboarding,#onboarding-target,#discoveryToast,#profilerHUD';
 const priority: Record<Kind, number> = {
   warning: 5, action: 4, trait: 3, notice: 2, critical: 1, damage: 0,

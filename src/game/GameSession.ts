@@ -102,7 +102,7 @@ export class GameSession {
   onTimeStateChange?: () => void;
   get timeScale() { return this.cameraRate; }
   setTimeScale(value: number) {
-    this.cameraRate = checkedTimeScale(value);
+    this.cameraRate = this.isDungeon() && this.dungeon.run.campaign?.daily ? 1 : checkedTimeScale(value);
     this.onTimeStateChange?.();
     return this.cameraRate;
   }

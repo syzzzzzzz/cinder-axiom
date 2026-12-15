@@ -39,13 +39,17 @@ try {
     await open();
     const menu = () => page.locator('#modeHub').evaluate(n => {
       const r = n.getBoundingClientRect();
-      const controls = [...document.querySelectorAll('button,summary,a[href],input,select,[role=button]')]
+      const visible = [...document.querySelectorAll('button,summary,a[href],input,select,[role=button]')]
         .filter(e => {
           const q=e.getBoundingClientRect();
           return q.width && q.height && q.x < innerWidth && q.y < innerHeight && q.right > 0 && q.bottom > 0 &&
             !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden';
-        }).map(e => e.id || e.textContent.trim());
-      return { controls, fits:r.right<=innerWidth&&r.bottom<=innerHeight&&n.scrollHeight<=n.clientHeight+1,
+        });
+      const controls = visible.map(e => e.id || e.textContent.trim());
+      const rects = visible.map(e => e.getBoundingClientRect());
+      const clear = rects.every((a,i) => a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
+        rects.every((b,j) => i===j || a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top));
+      return { controls, clear, fits:r.right<=innerWidth&&r.bottom<=innerHeight&&n.scrollHeight<=n.clientHeight+1,
         primary:n.querySelectorAll('.hub-entry-primary:not([hidden])').length };
     });
     const hit = async selector => {
@@ -91,8 +95,9 @@ try {
     };
     await verifyQa(false);
     const fresh = await menu();
-    assert.equal(fresh.primary,1); assert.deepEqual(fresh.controls.sort(),['hubStart','hubUtility']);
-    assert.ok(fresh.fits);
+    assert.equal(fresh.primary,1);
+    assert.deepEqual(fresh.controls.sort(),['hubArchive','hubStart','hubUtility']);
+    assert.ok(fresh.fits && fresh.clear,JSON.stringify(fresh));
     async function guard() {
       const noCast = await state();
       assert.equal(noCast.floor,1); assert.equal(noCast.paused,false); assert.equal(noCast.held,false);
@@ -148,8 +153,9 @@ try {
     log('saved run validated in fresh document');
     await verifyQa(false);
     const returning = await menu();
-    assert.equal(returning.primary,2); assert.deepEqual(returning.controls.sort(),['hubContinue','hubStart','hubUtility']);
-    assert.ok(returning.fits);
+    assert.equal(returning.primary,2);
+    assert.deepEqual(returning.controls.sort(),['hubArchive','hubContinue','hubStart','hubUtility']);
+    assert.ok(returning.fits && returning.clear,JSON.stringify(returning));
     await click('#hubContinue');
     await live();
     assert.equal(await guard(),seed);

@@ -1,3 +1,4 @@
+import { ABYSS_PARTS } from './meta/AbyssParts';
 import { wand, type WandSlot } from './WandCatalog';
 import { RIG_CAPACITY } from './RigEnergy';
 
@@ -38,7 +39,9 @@ export const PARTS = Object.freeze({
   vent: part('vent', 'COUPLER', '蒸汽泄压阀', '热量转化为蒸汽冲击', 1, 0, .03, 0),
   reverse: part('reverse', 'COUPLER', '极性反转开关', '反转电极与磁场方向', 1, 1, .01, 0),
 });
-export type PartId = keyof typeof PARTS;
+// Core parts are a separate 23-entry codex; abyss gear is a bonus, not a requirement.
+export const ALL_PARTS = Object.freeze({ ...PARTS, ...ABYSS_PARTS });
+export type PartId = keyof typeof ALL_PARTS;
 export type Rig = Partial<Record<RigSlot, PartId>>;
 export const BASE_RIG = Object.freeze({
   CHASSIS: 'jet', PAYLOAD: 'empty', FIELD_MOD: 'igniter', COUPLER: 'direct',
@@ -47,38 +50,41 @@ export const BASE_RIG = Object.freeze({
 export function isRig(value: unknown): value is Rig {
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
   return Object.entries(value).every(([slot, id]) =>
-    typeof id === 'string' && Object.hasOwn(PARTS, id) && PARTS[id as PartId].slot === slot);
+    typeof id === 'string' && Object.hasOwn(ALL_PARTS, id) && ALL_PARTS[id as PartId].slot === slot);
 }
 export function readyRig(rig: Rig): rig is Required<Rig> {
   for (const key of SLOTS) {
     const id = rig[key];
-    if (!id || PARTS[id]?.slot !== key) return false;
+    if (!id || ALL_PARTS[id]?.slot !== key) return false;
   }
   return true;
 }
 const colors: Partial<Record<PartId, string>> = {
+  superrail:'#6ddaff', thermite:'#ff7533',
   igniter: '#ffa752', electrode: '#9fdcff', flux: '#ffa9fb', magnet: '#ea99ff',
   galvanic: '#f0bf76', coolant: '#87ffdd', drill: '#80f5ff', acid: '#c2ff78',
 };
 const short: Partial<Record<PartId, string>> = {
+  superrail:'超导', thermite:'铝热',
   jet: '喷流', rail: '铜轨', mortar: '臼炮', pulse: '振波', prism: '棱光', drill: '钻束',
   oil: '黑油', iron: '铁屑', brine: '盐水', acid: '酸液', mercury: '水银',
   igniter: '点火', electrode: '放电', flux: '涡流', magnet: '磁吸', coolant: '冷却', galvanic: '原电',
 };
-const delays: Partial<Record<PartId, number>> = { jet: 7, rail: 9, mortar: 15, pulse: 9, prism: 13, drill: 9 };
+const delays: Partial<Record<PartId, number>> = {
+  superrail: 9, jet: 7, rail: 9, mortar: 15, pulse: 9, prism: 13, drill: 9 };
 function calculate(r: Rig) {
   let energy = 0, heat = 0, recoil = 0, speed = 0;
   for (const slot of SLOTS) {
     const id = r[slot];
     if (!id) continue;
-    const p = PARTS[id];
+    const p = ALL_PARTS[id];
     energy += p.energy; heat += p.heat; recoil += p.recoil; speed += p.speed;
   }
   const { CHASSIS: body, PAYLOAD: load, FIELD_MOD: mod, COUPLER: valve } = r;
-  const ready = readyRig(r), danger = body === 'drill' || load === 'acid';
+  const ready = readyRig(r), danger = body === 'drill' || load === 'acid' || load === 'thermite';
   const count = valve === 'twin' ? 2 : 1;
   const metal = load === 'iron' || load === 'mercury';
-  if (body === 'rail' && metal) speed *= 1.9;
+  if (metal && (body === 'rail' || body === 'superrail')) speed *= body === 'rail' ? 1.9 : 2.1;
   if (body === 'prism' || body === 'drill') speed = 1; // ray direction length
   const color = ready ? colors[body!] ?? colors[load!] ?? colors[mod!]! : '#81939f';
   const name = ready ? short[body!] + ' · ' + (short[load!] ?? '') + short[mod!] :

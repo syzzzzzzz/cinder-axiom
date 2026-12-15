@@ -1,6 +1,7 @@
+import { earnedProgram } from './meta/CombatWitness';
 import { rigStats } from './ModularWeapons';
 import { discharge, rigContact } from './RigPhysics';
-import { RIG_CAPACITY, rigCharge, rigEnvironment, rigPower, stepRigEnergy } from './RigEnergy';
+import { RIG_CAPACITY, rigCharge, recoverSlots, rigPower } from './RigEnergy';
 import type { FieldResult } from './WandFieldSpells';
 import { FOUNDATION } from '../core/TerrainHardness';
 import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
@@ -32,6 +33,7 @@ export class Wands extends WandFrames {
   private readonly roles=new ArchetypeSpells();
   lastPrismRays: PrismRay[] = [];
   lastField?: FieldResult;
+  onFixture?: Wands['onRigContact'];
   onRigContact?: (x: number, y: number, rig: import('./ModularWeapons').Rig) => void;
   private emission = 0;
   private activeWorld?: SimulationEngine['world'];
@@ -46,6 +48,7 @@ export class Wands extends WandFrames {
   shots = 0;
   private seed = 37;
   private readonly shotPool = new ShotPool();
+  get inFlight() { return this.moving as readonly Shot[]; }
   private readonly moving: Shot[] = [];
   private readonly rigField = { thermal: 0, electric: 0, water: 0, mist: 0 };
   private readonly fx = new WandGlowPool();
@@ -64,6 +67,9 @@ export class Wands extends WandFrames {
     this.programs.clear(); this.carry.clear();
     this.roles.reset(); this.lastPrismRays = []; this.lastField = undefined;
     this.emission = 0;
+    this.tuning = { glass: false, penetrate: false, cooling: 1, siphon: false };
+    this.programs.damage = 1;
+    this.programs.bonus = false;
     this.rogue = false;
     this.ascensions = [];
     this.slots = defaults();
@@ -121,6 +127,7 @@ export class Wands extends WandFrames {
     if (t.dead) return;
     const crit = m === 'WET_CRIT' && t.wet > 15;
     const wetArc = p === 'CHAIN_LIGHTNING' && t.wet > 15 && t.combatant, hp = t.hp ?? 0;
+    if (this.tuning.penetrate) power *= 1.35;
     const n = power * affixDamage(affix, t) * (this.rogue && !isElement(p) && !environment && !crit ? 0.64 : 1) *
       (crit ? 2.5 : 1) * (p === 'CHAIN_LIGHTNING' && t.wet > 15 ? 1.5 : 1);
     const source = environment || (crit ? 'WET_CRIT' : p);
@@ -147,6 +154,7 @@ export class Wands extends WandFrames {
     if (!s.rig) return;
     creditInteraction(sim.world, x, y);
     this.lastField = rigContact(sim, s, x, y, px, py, group(t), s.rig);
+    this.onFixture?.(x, y, s.rig);
     this.onRigContact?.(x, y, s.rig);
     if (s.rig.COUPLER === 'delay') this.roles.scheduleValve(sim, px, py);
     const c = rigStats(s.rig).rgb;
@@ -160,6 +168,7 @@ export class Wands extends WandFrames {
     const direct = targetAt(t, x, y);
     if (!direct || !s.pierced.has(direct)) boltContact(this.ascensions, sim, s, x, y, direct);
     if (direct && !s.sprayHits?.has(direct) && !s.pierced.has(direct)) {
+      if (s.rig) direct.onRigImpact?.(s.rig);
       this.hit(direct, s.p, s.m, '', spells[s.p][1] * (s.rigPower ?? 1), x, y, s.affix);
       if (direct.dead && s.affix === 'FLUX_WAKE') releaseCombatFlux(sim,x,y,group(t),direct);
       s.sprayHits?.add(direct);
@@ -300,23 +309,18 @@ export class Wands extends WandFrames {
     this.activeWorld = sim.world;
     this.roles.step(); this.emission = Math.max(0, this.emission - 1);
     this.fx.tick();
-    const field = this.rigField;
-    if (this.slots[0]?.rig) rigEnvironment(sim.world, x, y, field);
-    for (const w of this.slots) {
-      if (w.rig) stepRigEnergy(w, field.thermal, field.electric, field.water, field.mist);
-      else w.mana = Math.min(w.manaMax, w.mana + w.manaRegen / 60);
-      w.cooldown = Math.max(0, w.cooldown - 1);
-    }
+    recoverSlots(this.slots, sim.world, x, y, this.rigField, this.tuning.cooling, this);
     const w = this.slots[this.selected],
       v = spells[w.projectile], stats = w.rig && rigStats(w.rig),
       paired = isBolt(w.projectile) && this.ascensions.includes('double'),
-      n = (w.modifier === 'TRIPLE_CAST' ? 3 : stats?.count ?? 1) * (paired ? 2 : 1),
+      n = (w.modifier === 'TRIPLE_CAST' ? 3 : stats?.count ?? 1) * (paired ? 2 : 1) + +this.tuning.glass,
       cost = this.manaCost();
     if (stats && (!stats.ready || w.overheated || (w.rig?.CHASSIS === 'drill' && !heldChannel))) fire = false;
     const charge = w.rig ? rigCharge(w) : w.mana;
     if (fire && !w.cooldown && charge < cost) this.onNotice?.(w.rig ? '电容蓄能中' : 'NO MANA', x, y);
     const allowed=fire&&!w.cooldown&&charge>=cost&&Math.hypot(aimX-x,aimY-y)>.01;
-    const accepted=allowed&&(!w.program||this.programs.launch(w.program,x,y,Math.atan2(aimY-y,aimX-x),w.affix));
+    const accepted=allowed&&(!w.program||
+      this.programs.launch(w.program,x,y,Math.atan2(aimY-y,aimX-x),w.affix,earnedProgram(w)));
     if(accepted){
       castCost(sim,w.amplifier,x,y,aimX-x,aimY-y,this.owner);
       if (w.rig) w.charge = charge - cost;
@@ -329,8 +333,9 @@ export class Wands extends WandFrames {
     this.programs.step(sim,target);
     if(accepted&&!w.program){
       const infusion = reserveInfusion(w), role=this.roles.ticket(w.modifier);
-      const power = rigPower(w);
+      const power = rigPower(w, this.tuning.siphon);
       const venting = discharge(w, aimX-x, aimY-y, this.owner);
+      if (w.overheated && this.tuning.siphon) this.owner?.hurt?.(8, '热能过载');
       const hammer = isBolt(w.projectile) && this.ascensions.includes('hammer');
       const speed = w.amplifier === 'HIGH_PRESSURE' || hammer ? 1.8 : 1;
       if (w.projectile === 'THERMITE_LANCE' && this.owner) {
@@ -392,7 +397,7 @@ export class Wands extends WandFrames {
         s.vx += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityX(s.x, s.y) * 0.055));
         s.vy += Math.max(-0.12, Math.min(0.12, sim.airflow.velocityY(s.x, s.y) * 0.055));
       }
-      const piercing = s.p === 'SPARK_BOLT' && this.ascensions.includes('pierce');
+      const piercing = this.tuning.penetrate || s.p === 'SPARK_BOLT' && this.ascensions.includes('pierce');
       const v = spells[s.p],
         dx = s.vx,
         dy = s.vy,
@@ -417,6 +422,7 @@ export class Wands extends WandFrames {
         if (hit && pass) {
           if (!s.pierced.has(hit) && !s.sprayHits?.has(hit)) {
             boltContact(this.ascensions, sim, s, a, b, hit);
+            if (s.rig) hit.onRigImpact?.(s.rig);
             this.hit(hit, s.p, s.m, '', v[1] * (s.rigPower ?? 1), a, b);
             s.sprayHits?.add(hit);
           }

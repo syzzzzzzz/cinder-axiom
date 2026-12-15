@@ -1,20 +1,32 @@
-import { hallEffects } from './PactProgression';
+import { drawFinish } from './meta/WeaponCosmetics';
+import { abyssChoice } from './Endings';
+import { observeInvestigation } from '../lore/Investigation';
+import { blendLayer, stepHybrid, drawHybrid } from './AbyssLayers';
+import { lightDungeon, ambientDungeon } from './DungeonLighting';
+import { buildMountain, drawMountain, mountainAction } from './HolyMountain';
+import { activeMarket, watchMarket } from './HolyMarket';
+import { seedEvents } from './events/EventRooms';
+import { nearestEvent, solveEvent, useEvent } from './events/RandomEventSolvers';
+import { drawEvents } from './events/EventArt';
+import { attune, lootFactor } from './Expedition';
+import { bindCombatNotifications } from './DungeonBindings';
+import { hallEffects, crucibleDepth } from './PactProgression';
 import { chestVitality, environmentVitality } from './DungeonResourceRewards';
 import { drawRiggingStations, settleParts, stepRigging } from './DungeonRigging';
-import { bindAscension, stepAscension } from './Ascension';
+import { stepAscension } from './Ascension';
 import { onDash } from './AscensionPowers';
 import { drawLandmarkPlaque } from '../lore/LandmarkPlaque';
 import { emitDiscovery } from '../progression/DiscoverySignals';
 import { DungeonDiscoveries } from '../progression/DungeonDiscoveries';
-import { portalAt, drawCathedralPortals, type generateBossCathedral } from './BossCathedral';
+import { portalAt, drawCathedralPortals, generateBossCathedral } from './BossCathedral';
 import type { BossCrucible } from './BossCrucible';
 import { PhysicalBoss } from './PhysicalBoss';
 import { drawEliteTraits } from './EliteTraits';
-import { attachDungeonBoss, generateBossHall, isPhysicalBossHall, physicalBossDepth } from './DungeonBossHost';
+import { attachDungeonBoss, generateBossHall, physicalBossDepth } from './DungeonBossHost';
 import { drawChests, drawDungeonExit } from './DungeonExit';
 import { convertCrudeSurge } from './CrudeSurge';
 import { SimulationEngine } from '../core/SimulationEngine';
-import { CRYSTAL, ICE, W, H } from '../core/materials';
+import { W, H } from '../core/materials';
 import { LightField } from '../render/LightField';
 import { Camera2D } from '../render/Camera2D';
 import { Contraptions } from './Contraptions';
@@ -25,11 +37,11 @@ import { applyMutators } from './Mutators';
 import { generateFloor, type FloorLayout } from './WorldGen';
 import { DungeonFixtures } from './DungeonFixtures';
 import { generateTower, type TowerLayout } from './TowerGen';
-import { BIOMES, type BiomeId } from './Biomes';
+import type { BiomeId } from './Biomes';
 import { GroundGearPool } from './GroundGear';
 import { OptionalRoom } from './OptionalRoom';
 import { WizardLab } from './WizardLab';
-import { bindSpellCues, physicalNotice, type DungeonCue } from './DungeonAudioCues';
+import { type DungeonCue } from './DungeonAudioCues';
 import { drawDungeonPrompt, localContract, dungeonAccidentReport, VaultScene } from './DungeonInteractionPrompt';
 import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
@@ -120,6 +132,7 @@ export class DungeonLab {
     if (id === 'CRUDE_SURGE' && this.run.mutatorIds.includes(id)) {
       convertCrudeSurge(this.sim, t);
     }
+    if (this.run.expedition.hybrid) this.run.expedition.hybrid.effects = this.run.mutatorIds;
     this.effects = applyMutators(this.sim, t, this.run.mutatorIds, this.run.seed + ':' + this.run.floor);
     return true;
   }
@@ -130,22 +143,31 @@ export class DungeonLab {
     this.load(true, false, undefined, true, false, prepared);
     return true;
   }
+  visitMountain() {
+    const r = this.run;
+    if (!this.large || r.state !== 'rest' || r.expedition.mountain?.depth === r.floor) return false;
+    this.wizard.stop();
+    r.state = 'playing';
+    this.load(true, false, undefined, false, false, buildMountain(this));
+    return true;
+  }
   private load(keepHealth: boolean, test = false, fixture?: LandmarkId, openBoss = !test, annex = false,
     prepared?: TowerLayout) {
     this.biomeContraptions?.dispose(); this.discoveries.floor(keepHealth);
     const p = this.wizard.player, health = p.hp, capacity = p.maxHp, curse = p.cursedVulnerable;
+    const mountain = activeMarket(this);
     if (this.large) {
-      const sideHall = annex || openBoss && this.run.floor !== 3 && physicalBossDepth(this.run.floor);
-      const t = prepared ?? (sideHall ? generateBossHall(this.sim,this.run.seed,this.run.floor) :
-        !test && this.run.floor === 4 && this.cathedralFactory ?
-        this.cathedralFactory(this.sim,this.run.seed) : this.towerFactory(
+      const n = this.run.floor, arena = annex || test && openBoss && n >= 7;
+      const hall = n === 4 ? !test && this.cathedralFactory : arena && crucibleDepth(n);
+      const t = prepared ?? (arena && physicalBossDepth(n) ? generateBossHall(this.sim,this.run.seed,n) :
+        hall ? (this.cathedralFactory ?? generateBossCathedral)(this.sim,this.run.seed,n) : this.towerFactory(
           this.sim, this.run.seed, this.run.floor, this.run.biomeId as BiomeId, this.run.mutatorIds, true, fixture,
         ));
       this.tower = this.layout = t; this.sim.enableWorldElectromagnetism();
       this.effects = applyMutators(
         this.sim,
         t,
-        isPhysicalBossHall(t.title) ? hallEffects(this.run.mutatorIds) : this.run.mutatorIds,
+        mountain ? [] : t.cathedral ? hallEffects(this.run.mutatorIds) : this.run.mutatorIds,
         this.run.seed + ':' + this.run.floor,
       );
     } else {
@@ -156,7 +178,7 @@ export class DungeonLab {
     }
     attachDungeonBoss(this);
     const g = this.tower?.grammar, depth = this.run.floor, known = this.run.projectiles;
-    this.cursed = this.boss ? undefined : new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
+    this.cursed = this.boss || mountain ? undefined : new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
       g?.challengeRoom ? 'cursed' : undefined);
     this.challenge = g?.challengeRoom ? new OptionalRoom(this.sim,this.layout,this.tower,depth,known,
       'breach',g.challengeGate) : undefined;
@@ -170,7 +192,19 @@ export class DungeonLab {
       this.biomeContraptions = new BiomeContraptions(this.sim,this.tower.biomeDevices ?? []);
       this.biomeContraptions.onWarn = () => p.onDangerCue?.('attack');
     }
-    this.gear.floor(); DungeonCombat.floor(this);
+    this.run.expedition.events = [];
+    if (this.tower?.grammar || this.tower?.macro || this.tower?.cathedral && depth === 4) {
+      seedEvents(this, this.tower, OptionalRoom.sideAnchors(this.cursed, this.challenge));
+    }
+    this.run.expedition.hybrid = undefined;
+    this.run.expedition.until = 0;
+    if (depth >= 7 && this.tower?.grammar) {
+      blendLayer(this, this.tower);
+      this.effects?.restoreOxygen();
+    }
+    this.gear.floor();
+    if (mountain) this.gear.items = [];
+    DungeonCombat.floor(this);
     this.juice.reset(); this.trackedBackdraft = this.trackedChain = 0;
     this.enemies.reset(
       this.layout.enemies,
@@ -195,46 +229,7 @@ export class DungeonLab {
     this.camera.snap(this.sim.world, p.x + p.width / 2, p.y + p.height / 2); this.updateWindow();
   }
   bindCombatNotifications() {
-    const p = this.wizard.player; bindSpellCues(this);
-    bindAscension(this);
-    this.sim.explosions.onImpact = (kind, x, y, strength, radius) => {
-      this.juice.impact(kind, x, y, strength);
-      if (kind === 'blast') {
-        this.enemies.wave(this.sim,p,x,y,radius??0);
-        p.recordNearbyBlast(x, y, strength);
-        this.contraptions?.damageAt(x, y, radius ?? 0, strength);
-        this.boss?.blast(x,y,radius ?? 0,strength);
-      }
-    };
-    this.wizard.wands.onNotice = (text, x, y) => {
-      if (text === 'WET CRIT!') {
-        this.juice.impact('blast',x,y,21);
-        this.onAudioCue?.('critArc',x,y);
-      }
-      this.juice.notify(text, x, y);
-    };
-    this.enemies.onNotice = (text, x, y) => {
-      if (text === 'BREACH KILL! +3x GOLD') {
-        this.breachKills++;
-        emitDiscovery(this.sim.world,'D01');
-        this.juice.impact('breach', x, y, 42);
-      }
-      this.juice.notify(text, x, y); const cue = physicalNotice(text); if (cue) this.onAudioCue?.(cue,x,y);
-    };
-    this.enemies.onWarning = k => p.onDangerCue?.(k === 'stone' || k === 'frost' || k === 'hiss' ? k : 'attack');
-    this.sim.particles.onShardContact = (x, y, speed, mat) => {
-      if (this.enemies.shardContact(x, y, speed, mat)) return true;
-      if (
-        (mat === CRYSTAL || mat === ICE) &&
-        speed > 2 &&
-        x >= p.x &&
-        x < p.x + p.width &&
-        y >= p.y &&
-        y < p.y + p.height
-      )
-        return p.hurt(Math.min(14, speed * 2.5), mat === CRYSTAL ? '高速碎晶' : '冰屑');
-      return false;
-    };
+    bindCombatNotifications(this, () => this.breachKills++);
   }
   updateWindow() {
     const { x, y, width, height } = this.camera;
@@ -263,10 +258,14 @@ export class DungeonLab {
     const p = this.wizard.player;
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
+    attune(this);
     stepRigging(this);
-    this.wizard.step(this.sim, this.boss ? [...targets,...this.boss.targets] : targets);
-    VaultScene.step(this);
-    this.boss?.step(p,this.enemies,this.camera);
+    const mountain = activeMarket(this), guard = mountain?.guardian;
+    const extra = guard && !guard.dead ? [guard] : this.boss?.targets;
+    this.wizard.step(this.sim, extra ? [...targets, ...extra] : targets);
+    if (mountain) watchMarket(this, mountain);
+    VaultScene.step(this); observeInvestigation(this);
+    this.boss?.step(p,this.enemies,this.camera,this.wizard.wands.inFlight);
     machines?.step(actors);
     this.enemies.step(this.sim, p, this.camera, this.run.biomeId);
     this.backdraftKills += this.enemies.backdraftKills - this.trackedBackdraft;
@@ -275,7 +274,9 @@ export class DungeonLab {
     this.chainKills += chain - (this.trackedChain ?? 0); this.trackedChain = chain;
     this.gear.step(); DungeonCombat.step(this);
     this.cursed?.step(this.enemies); this.challenge?.step(this.enemies);
+    for (const q of this.run.expedition.events) solveEvent(this, q);
     this.effects?.step(this.sim);
+    stepHybrid(this);
     this.fixtures.step(
       this.sim,
       this.camera.x,
@@ -287,7 +288,7 @@ export class DungeonLab {
       env = this.enemies.envKills - this.countedEnv,
       g = this.enemies.gold - this.countedGold;
     if (k || g) {
-      this.run.addLoot(g, k, env);
+      this.run.addLoot(Math.ceil(g * lootFactor(this)), k, env);
       this.countedKills += k;
       this.countedEnv += env;
       this.countedGold += g;
@@ -334,7 +335,20 @@ export class DungeonLab {
   enter() {
     if (this.gear.nearby?.beacon) return this.gear.collect();
     if (this.boss instanceof PhysicalBoss && this.boss.supply(this.wizard.player)) return true;
+    const market = activeMarket(this);
+    if (market && this.overExit) {
+      watchMarket(this, market);
+      if (market.guardian && !market.guardian.dead) return false;
+      market.active = false;
+      this.run.state = 'rest';
+      settleParts(this);
+      return true;
+    }
     if (!this.overExit) {
+      const offer = mountainAction(this);
+      if (offer) return offer.activate();
+      const site = nearestEvent(this);
+      if (site) return useEvent(this, site);
       const contract = this.contract;
       if (contract && this.nearContract) {
         return contract.use(this.enemies, (gold) => {
@@ -371,42 +385,23 @@ export class DungeonLab {
       return true;
     }
     this.wizard.stop();
-    if (this.large && this.run.floor === 3 && !this.boss) {
+    const depth = this.run.floor;
+    if (this.large && !this.boss && (physicalBossDepth(depth) || depth >= 8 && crucibleDepth(depth))) {
       this.load(true, false, undefined, true, true); return true;
     }
-    if (!this.run.reachExit(this.wizard.player, this.wizard.wands.slots[0]?.rig !== undefined)) return false;
+    if (!this.run.reachExit(this.wizard.player, !!this.wizard.wands.slots[0]?.rig, abyssChoice(this))) return false;
     settleParts(this); return true;
   }
   light(field: LightField) {
-    const firstLight = this.run.floor === 1 && !this.run.mutatorIds.includes('PERPETUAL_DARKNESS');
-    this.wizard.light(field, false, firstLight);
-    if(this.tower?.plaque)field.emit(this.tower.plaque.x,this.tower.plaque.y,45,26,9);
-    this.contraptions?.light(field);
-    this.biomeContraptions?.light(field);
-    this.fixtures.light(field, this.sim.ticks, this.run.mutatorIds.includes('PERPETUAL_DARKNESS'));
-    this.enemies.forEachGlow((x, y, r, g, b) => field.emit(x, y, r, g, b));
-    if (this.boss) { this.boss.light(field); return; }
-    const e = this.layout.exit,
-      x = (e.x + e.width / 2) | 0,
-      y = (e.y + e.height / 2) | 0,
-      final = this.run.floor === 4;
-    field.emit(x, y, final ? 255 : 109, final ? 185 : 66, final ? 48 : 238);
-    field.emit(x - 2, y + 3, final ? 235 : 77, final ? 141 : 62, final ? 39 : 225);
-    field.emit(x + 2, y - 3, final ? 255 : 106, final ? 206 : 64, final ? 67 : 224);
-    this.tower?.chests?.forEach((q, i) => {
-      if (!this.opened.has(i)) field.emit(q.x, q.y, 212, 146, 57);
-    });
+    lightDungeon(this, field, this.fixtures, this.opened);
   }
-  get ambient() {
-    if (this.run.mutatorIds.includes('PERPETUAL_DARKNESS')) return .04;
-    const base = this.tower ? BIOMES[this.tower.biomeId].ambient : .29;
-    return this.run.floor === 1 ? Math.max(.31, base + .035) : base;
-  }
+  get ambient() { return ambientDungeon(this); }
   release() {
     this.wizard.player.rogueFairness = false;
     this.wizard.player.floodGates = [];
     this.wizard.stop();
     this.enemies.onNotice = this.enemies.onWarning = undefined;
+    this.wizard.wands.onFixture = undefined;
     this.wizard.wands.onNotice = undefined;
     this.sim.particles.onShardContact = undefined;
     this.sim.explosions.onImpact = undefined;
@@ -425,7 +420,7 @@ export class DungeonLab {
     c.save();
     c.translate(-ox, -oy);
     this.fixtures.draw(c, t, ox, oy, this.run.mutatorIds.includes('PERPETUAL_DARKNESS'));
-    this.wizard.draw(c, aim, t, false, false);
+    this.wizard.draw(c, aim, t, false, false); drawFinish(this,c,t);
     this.enemies.draw(c, t); drawEliteTraits(c,this.enemies.audioTargets);
     this.contraptions?.draw(c);
     this.biomeContraptions?.draw(c);
@@ -437,6 +432,9 @@ export class DungeonLab {
       this.boss.draw(c);
       if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t,this.run.floor===4);
     } else drawDungeonExit(c,this.layout.exit,this.run.floor,t);
+    drawMountain(this, c);
+    drawEvents(this, c);
+    drawHybrid(this, c);
     drawDungeonPrompt(this,c,ox,oy);
     this.juice.draw(c, ox, oy, this.camera.width, this.camera.height);
     drawDungeonFeedback(this,c,ox,oy);

@@ -1,7 +1,10 @@
 import type { SimulationEngine } from '../core/SimulationEngine';
 import { AIR, WATER, METAL, SPARK, ACID, ICE, SOLID, phase, MOVED } from '../core/materials';
 
-export const MUTATOR_IDS = [
+import { abyssLabels } from '../i18n/Abyss';
+import { ABYSS_IDS, mountAbyss } from './AbyssMutators';
+
+export const BASE_MUTATOR_IDS = [
   'PERPETUAL_DARKNESS',
   'ACID_DRIP',
   'CRUDE_SURGE',
@@ -9,8 +12,16 @@ export const MUTATOR_IDS = [
   'OVERCHARGED_GRID',
   'SUBZERO_FREEZE',
 ] as const;
+export const MUTATOR_IDS = [...BASE_MUTATOR_IDS, ...ABYSS_IDS] as const;
+export const available = (depth: number): readonly MutatorId[] => depth < 7 ? BASE_MUTATOR_IDS : MUTATOR_IDS;
 export type MutatorId = (typeof MUTATOR_IDS)[number];
 export const MUTATOR_NAMES: Record<MutatorId, string> = {
+  get HYPEROXIA() { return abyssLabels.HYPEROXIA; },
+  get MAGNETIC_STORM() { return abyssLabels.MAGNETIC_STORM; },
+  get ACID_RAIN() { return abyssLabels.ACID_RAIN; },
+  get BRITTLE_GEOLOGY() { return abyssLabels.BRITTLE_GEOLOGY; },
+  get THERMAL_SIPHON() { return abyssLabels.THERMAL_SIPHON; },
+  get HYPOXIC_POCKETS() { return abyssLabels.HYPOXIC_POCKETS; },
   PERPETUAL_DARKNESS: '永夜停电',
   ACID_DRIP: '酸雨渗透',
   CRUDE_SURGE: '高压油井',
@@ -65,6 +76,7 @@ export function applyMutators(
   if (!state) sim.chemistry.ambientTemperature = has.has('SUBZERO_FREEZE') ? -5 : 20;
   if (!state) sim.explosions.radiusScale = has.has('VOLATILE_PRESSURE') ? 1.25 : 1;
   if (!state) sim.explosions.velocityScale = has.has('VOLATILE_PRESSURE') ? 1.3 : 1;
+  const deep = mountAbyss(sim, layout, has, !!state);
   const solid = (i: number) => w.mat[i] !== AIR && phase[w.mat[i]] === SOLID;
   // CRUDE_SURGE is a generation-time mutation: TowerGen changes each natural
   // reservoir and stamps sealed powder casks without ever rewriting player water.
@@ -110,10 +122,12 @@ export function applyMutators(
     shock = has.has('OVERCHARGED_GRID');
   let age = state?.age ?? 0, drip = state?.drip ?? 120 + roll(121);
   return {
+    restoreOxygen: deep.restoreOxygen,
     checkpoint: () => ({ age, drip, random: rng, metal }),
     step(engine: SimulationEngine) {
       if (engine !== sim || engine.world !== w) return;
       age++;
+      deep.tick(age, roll);
       if (rain && age >= drip) {
         drip = age + 120 + roll(121);
         const nodes = layout.dripNodes;

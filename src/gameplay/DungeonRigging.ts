@@ -1,3 +1,6 @@
+import { onBank, signal } from './meta/Campaign';
+import { rigChanged } from './meta/CombatWitness';
+import { metaBonuses } from './meta/MetaProgression';
 import { AIR, IRON } from '../core/materials';
 import { DETACHED } from '../core/Acid';
 import { FOUNDATION } from '../core/TerrainHardness';
@@ -5,7 +8,7 @@ import { clear } from './PocketBottlePhysics';
 import { cartridgeAccepts, TANK_CAPACITY } from './RigEnergy';
 import type { DungeonLab } from './DungeonLab';
 import { enemyLineOfSight } from './EnemyTerrain';
-import { BASE_RIG, PARTS, SLOTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
+import { BASE_RIG, ALL_PARTS as PARTS, SLOTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
 import { addPart, editParts, FIELD_LOCK, mayAssemble, newToolbox, ownedParts,
   PORTABLE_WELDER, RELOAD_TICKS } from './PartsInventory';
 import { bankParts, readPartsArchive, saveRigRecipe } from './PartsCodex';
@@ -52,6 +55,7 @@ function change(d: DungeonLab, index: number, slot: RigSlot, id: PartId | null, 
   if (!item?.rig || (item.aliquot && slot === 'PAYLOAD' && id !== item.rig.PAYLOAD)) return false;
   const next = editParts(toolbox(d), frames(d), index, slot, id, permitted);
   if (!next || !wands.setRig(index, next)) return false;
+  rigChanged(d,item.rig,next);
   d.wizard.resetCast();
   return true;
 }
@@ -93,7 +97,10 @@ export function stepRigging(d: DungeonLab) {
   if (--q.remaining > 0) return;
   delete box.reload;
   const next = editParts(box, frames(d), q.index, 'PAYLOAD', q.target, false);
-  if (next && wands.hotSwapPayload(q.index, next)) d.onAudioCue?.('reloadRig', ...position(d));
+  if (next && wands.hotSwapPayload(q.index, next)) {
+    rigChanged(d,current,next);
+    d.onAudioCue?.('reloadRig', ...position(d));
+  }
 }
 
 // Shared reachability and capacity for both prompt and actual intake. Probe exits at the first eligible cell.
@@ -136,6 +143,7 @@ export function fillCartridge(d: DungeonLab) {
   const slot = d.wizard.wands.slots[d.wizard.wands.selected];
   const { count, material } = scanCartridge(d, true) ?? { count: 0, material: undefined };
   if (count) {
+    signal(d,{kind:'siphon'});
     d.sim.changed = true;
     slot.aliquot = (slot.aliquot ?? 0) + count;
     slot.aliquotMaterial = material;
@@ -156,7 +164,9 @@ function scrapReachable(w: DungeonLab['sim']['world'], a: number, b: number, x: 
 const canSave = (d: DungeonLab) => canBuild(d) && !d.run.parts?.reload;
 export function saveMountedRig(d: DungeonLab, index: number, name: string) {
   const rig = d.wizard.wands.slots[index]?.rig;
-  return canSave(d) && !!rig && saveRigRecipe(name, rig);
+  const saved = canSave(d) && !!rig && saveRigRecipe(name,rig,metaBonuses(d.run.isSandboxed).recipes);
+  if (saved && d.run.state==='rest') signal(d,{kind:'recipe'});
+  return saved;
 }
 export function restoreRigRecipe(d: DungeonLab, index: number, name: string) {
   if (!canSave(d)) return false;
@@ -165,11 +175,15 @@ export function restoreRigRecipe(d: DungeonLab, index: number, name: string) {
   if (!slot?.rig || !recipe || (slot.aliquot && slot.rig.PAYLOAD !== recipe.rig.PAYLOAD) ||
       !mayAssemble(toolbox(d), frames(d), index, recipe.rig)) return false;
   d.wizard.resetCast();
-  return d.wizard.wands.setRig(index, recipe.rig);
+  const mounted=d.wizard.wands.setRig(index,recipe.rig);
+  if (mounted) rigChanged(d,slot.rig,recipe.rig);
+  return mounted;
 }
 export function settleParts(d: DungeonLab) {
-  if (isModular(d) && !d.run.debugAssisted && !d.run.isSandboxed && bankParts(toolbox(d).recovered))
+  if (isModular(d) && !d.run.debugAssisted && !d.run.isSandboxed && bankParts(toolbox(d).recovered)) {
     toolbox(d).recovered.length = 0;
+    onBank(d);
+  }
 }
 export function drawRiggingStations(d: DungeonLab, c: CanvasRenderingContext2D) {
   for (const q of stations(d)) {

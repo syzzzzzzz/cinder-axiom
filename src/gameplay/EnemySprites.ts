@@ -1,3 +1,6 @@
+import { worldLabel } from '../ui/WorldLettering';
+import { isInteractive } from './enemies/BiomeInteractiveEnemies';
+import { drawInteractive, pigments } from './enemies/InteractiveSprites';
 import { eliteTraits, traitColors as halo } from './EliteTraits';
 import type { Enemy } from './EnemyBody';
 import type { EnemyKind } from './WorldGen';
@@ -8,6 +11,7 @@ type Canvas = CanvasRenderingContext2D;
 type Tones = readonly [string, string, string, string];
 const white: Tones = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'];
 const tones: Record<EnemyKind, Tones> = {
+  ...pigments,
   ARC_DRONE: ['#203a58', '#639fbd', '#79eaff', '#fffecb'],
   GAS_STALKER: ['#243226', '#49723e', '#9fc741', '#ffd85e'],
   ICE_CHARGER: ['#304661', '#67859e', '#b8e8ef', '#fcce80'],
@@ -182,7 +186,8 @@ export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[]
     if (e.elite && !corpse) elite(c, e, t);
     const scale = e.elite ? 1.2 : 1;
     c.scale(e.lastSide < 0 ? -scale : scale, scale);
-    switch (e.kind) {
+    if (isInteractive(e.kind)) drawInteractive(c,e,p,t,b);
+    else switch (e.kind) {
       case 'FIRE_WISP': case 'FROST_MOTH': case 'ARC_DRONE': case 'CRYSTAL_SPIRIT': flyers(c, e, p, t, b); break;
       case 'OIL_SLIME': case 'GAS_STALKER': case 'MIST_DAMPENER': soft(c, e, p, t, b); break;
       case 'MASON_GOLEM': case 'PRISM_TURRET': case 'STONE_TURRET': armor(c, e, p, t, b); break;
@@ -200,5 +205,18 @@ export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[]
     c.fillStyle = '#ff855d'; c.fillRect(x - 7, top, 14, 2);
     c.fillStyle = reducedMotion() || warn < .82 ? '#ffe7a8' : '#fffdeb';
     c.fillRect(x - 7, top, Math.max(1, Math.ceil(14 * warn)), 2);
+  }
+}
+
+export function drawEnemyNotices(ctx: Canvas, notices: readonly { text: string; x: number; y: number; ttl: number }[],
+  worldWidth: number) {
+  if (notices.length) {
+    for (const n of notices) {
+      const breach = n.text.startsWith('BREACH');
+      const margin = breach ? 60 : 43;
+      const x = Math.max(margin, Math.min(worldWidth - margin, n.x)),
+        y = Math.max(8, n.y - 5 - (72 - n.ttl) * 0.12);
+      worldLabel(ctx, n.text, x, y, 'notice', breach ? '#ffd333' : '#ffe08b');
+    }
   }
 }

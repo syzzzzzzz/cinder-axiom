@@ -1,3 +1,4 @@
+import { signal } from './meta/Campaign';
 import * as M from '../core/materials';
 import type { GridWorld } from '../core/GridWorld';
 import type { WandSlot } from './WandCatalog';
@@ -49,19 +50,22 @@ export function rigEnvironment(world: GridWorld, x: number, y: number, out: RigE
   out.thermal = thermal; out.electric = electric; out.water = water; out.mist = mist;
 }
 
-export function stepRigEnergy(w: WandSlot, thermal: number, electric: number, water: number, mist: number) {
+export function stepRigEnergy(w: WandSlot, thermal: number, electric: number, water: number, mist: number,
+  rate = 1, owner?: object) {
   if (!w.rig) return;
+  const before=w.heat ?? 0;
   const passive = w.rig.FIELD_MOD === 'coolant' ? 1.45 : w.rig.FIELD_MOD === 'galvanic' ? .85 : .48;
   const quench = water >= QUENCH_CELLS ? DEEP_QUENCH : mist ? MIST_QUENCH : water ? SHALLOW_QUENCH : 0;
   // Heat scavenging accelerates charge but makes a dry hot gun cool more slowly.
-  w.heat = Math.max(0, (w.heat ?? 0) - passive / (1 + thermal) - quench);
+  w.heat = Math.max(0, before - passive * rate / (1 + thermal) - quench);
+  if (owner && quench >= MIST_QUENCH && before >= 65 && w.heat < 65) signal(owner,{kind:'quench'});
   if (w.heat <= 40) w.overheated = false;
   w.charge = Math.min(RIG_CAPACITY, rigCharge(w) + AIR_RECHARGE + thermal * .8 + electric * 1.15);
 }
 
-export function rigPower(w: WandSlot) {
+export function rigPower(w: WandSlot, siphon = false) {
   if (!w.rig) return 1;
-  return 1 + Math.max(0, (w.heat ?? 0) - 45) * .005;
+  return 1 + Math.max(0, (w.heat ?? 0) - (siphon ? 31.5 : 45)) * (siphon ? .010 : .005);
 }
 
 export function cartridgeAccepts(id: import('./ModularWeapons').PartId | undefined, material: number) {
@@ -70,7 +74,18 @@ export function cartridgeAccepts(id: import('./ModularWeapons').PartId | undefin
     case 'brine': return material === M.BRINE || material === M.WATER;
     case 'acid': return material === M.ACID;
     case 'mercury': return material === M.MERCURY;
+    case 'thermite': return material === M.THERMITE;
     case 'iron': return material === M.IRON;
     default: return false;
+  }
+}
+
+export function recoverSlots(slots: WandSlot[], world: GridWorld, x: number, y: number, field: RigEnvironment,
+  cooling: number, owner: object) {
+  if (slots[0]?.rig) rigEnvironment(world, x, y, field);
+  for (const w of slots) {
+    if (w.rig) stepRigEnergy(w, field.thermal, field.electric, field.water, field.mist, cooling, owner);
+    else w.mana = Math.min(w.manaMax, w.mana + w.manaRegen / 60);
+    w.cooldown = Math.max(0, w.cooldown - 1);
   }
 }

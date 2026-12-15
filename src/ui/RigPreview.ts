@@ -31,7 +31,8 @@ function makeTrough() {
 }
 
 function aim(rig: Rig) {
-  const metal = rig.CHASSIS === 'rail' || rig.FIELD_MOD === 'flux' || rig.FIELD_MOD === 'magnet';
+  const metal = rig.CHASSIS === 'rail' || rig.CHASSIS === 'superrail' ||
+    rig.FIELD_MOD === 'flux' || rig.FIELD_MOD === 'magnet';
   const drill = rig.CHASSIS === 'drill';
   const liquid = rig.FIELD_MOD === 'electrode' || rig.FIELD_MOD === 'galvanic' || rig.PAYLOAD === 'brine';
   const x = drill ? 116 : metal ? IRON : liquid ? 56 : rig.FIELD_MOD === 'igniter' ? OIL : WOOD;

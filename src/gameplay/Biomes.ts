@@ -38,7 +38,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     WOOD,
     WOOD,
     [OIL, WATER, WATER],
-    ['OIL_SLIME', 'POWDER_BEETLE'],
+    ['OIL_SLIME', 'POWDER_BEETLE', 'rock_shell_carrier', 'marsh_gas_cyst'],
   ),
   FLOODED: b(
     '水淹地牢',
@@ -47,7 +47,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     STONE,
     WOOD,
     [WATER, WATER, WATER],
-    ['ARC_DRONE', 'MIST_DAMPENER'],
+    ['ARC_DRONE', 'MIST_DAMPENER', 'arcing_hydra', 'ballast_lurker'],
   ),
   CORROSIVE: b(
     '真菌酸蚀窟',
@@ -56,7 +56,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     STONE,
     STONE,
     [ACID, ACID, ACID],
-    ['ACID_CARRIER', 'GAS_STALKER'],
+    ['ACID_CARRIER', 'GAS_STALKER', 'alkaline_spore_sac', 'acid_drip_leech'],
   ),
   FOUNDRY: b(
     '炼金铸造厂',
@@ -65,7 +65,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     METAL,
     STONE,
     [LAVA, WATER, LAVA],
-    ['FIRE_WISP', 'MASON_GOLEM'],
+    ['FIRE_WISP', 'MASON_GOLEM', 'mag_lev_hammerguard', 'crucible_solderer'],
   ),
   FROZEN_VAULT: b(
     '冰封储油库',
@@ -74,7 +74,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
     ICE,
     ICE,
     [OIL, WATER, OIL],
-    ['FROST_MOTH', 'ICE_CHARGER'],
+    ['FROST_MOTH', 'ICE_CHARGER', 'cryo_oil_leech', 'supercooled_brittle_spider'],
   ),
   CRYSTAL_HALL: b(
     '晶石镜厅',
@@ -83,6 +83,6 @@ export const BIOMES: Record<BiomeId, Biome> = {
     CRYSTAL,
     CRYSTAL,
     [WATER, OIL, WATER],
-    ['PRISM_TURRET', 'CRYSTAL_SPIRIT'],
+    ['PRISM_TURRET', 'CRYSTAL_SPIRIT', 'refracting_prism_wraith', 'resonant_tuning_warden'],
   ),
 };

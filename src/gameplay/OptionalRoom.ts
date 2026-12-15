@@ -13,6 +13,9 @@ type Point = { x: number; y: number };
 
 /** A side contract, never a gate: no terrain is added to doors, shafts or the walking belt. */
 export class OptionalRoom {
+  static sideAnchors(...rooms: (OptionalRoom | undefined)[]) {
+    return rooms.flatMap(room => room ? [room.pos] : []);
+  }
   state: State = 'offered';
   readonly variant: 'legacy' | 'cursed' | 'breach';
   guardian?: Enemy;

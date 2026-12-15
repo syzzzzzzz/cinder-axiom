@@ -1,3 +1,4 @@
+import { physicalReactions } from './enemies/InteractiveHits';
 import type { Enemy } from './EnemyBody';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import type { KillKind } from '../telemetry/TelemetryClient';
@@ -11,5 +12,5 @@ export function enemyKillKind(sim: SimulationEngine, enemy: Enemy, x: number, y:
   const source = enemy.fatalSource, falling = fallingMatter.has(source);
   if ((falling || carriedHazards.has(source)) && sim.isBreachKill(x, y)) return 'breach';
   if (source === '环境回燃') return 'backdraft';
-  return falling || linkedFields.has(source) ? 'physicalChain' : 'environment';
+  return falling || linkedFields.has(source) || physicalReactions.has(source) ? 'physicalChain' : 'environment';
 }

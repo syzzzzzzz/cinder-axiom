@@ -1,3 +1,4 @@
+import { noteHydrogenFlash } from '../gameplay/meta/CombatWitness';
 import { t } from '../i18n/messages';
 import { bindSensory, type SensoryKind } from './SensoryDirector';
 import { HYDROGEN } from '../core/materials';
@@ -51,6 +52,7 @@ export function createGameAudio(session: GameSession) {
   };
   session.dungeon.onAudioCue = (cue,x,y) => {
     if (cue === 'essence') sound.essence(session.dungeon.run.ascension.charge);
+    else if (cue === 'coilChord' || cue === 'coreChord') sound.sensoryVoice(cue, x ?? 0, y ?? 0, .85);
     else if (cue === 'reloadRig') sound.sensoryVoice('rigClick', x ?? 0, y ?? 0, .75);
     else if (cue === 'dash') {
       audioFrame.dashCount = (audioFrame.dashCount ?? 0) + 1;
@@ -293,8 +295,10 @@ export function createGameAudio(session: GameSession) {
     lastHealth = p.hp;
   }
   function onPhysical(q: PhysicalEventRing, k: number) {
-    if (q.kinds[k] === observationCode.afterIgnition && q.cause[k] === HYDROGEN)
+    if (q.kinds[k] === observationCode.afterIgnition && q.cause[k] === HYDROGEN) {
+      noteHydrogenFlash(session.sim,q.x[k],q.y[k]);
       offer('hydrogen', q.x[k], q.y[k], .92);
+    }
   }
   function sampleMaterial() {
     environment.physics();

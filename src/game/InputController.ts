@@ -319,7 +319,7 @@ export function createInputController(
       return;
     }
     if (
-      e.code === 'Tab' &&
+      e.code === 'Tab' && !session.dungeon.run.campaign?.daily &&
       (session.debugBar || hud.hub.drawerOpen) &&
       !e.shiftKey &&
       session.isDungeon() &&

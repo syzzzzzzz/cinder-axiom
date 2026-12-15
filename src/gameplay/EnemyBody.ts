@@ -1,9 +1,14 @@
+import { interactiveStats, initialResponse, isInteractive,
+  type ResponseState } from './enemies/BiomeInteractiveEnemies';
+import { reactToHit, rigImpact, resonance } from './enemies/InteractiveHits';
+import type { Rig } from './ModularWeapons';
 import { rollElite, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
 import { emitBattleDamage } from './BattleMarks';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind, EnemySpawn } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
+  ...interactiveStats,
   ARC_DRONE: [10,7,42], GAS_STALKER: [9,8,52], ICE_CHARGER: [12,8,74],
   PRISM_TURRET: [11,12,72], CRYSTAL_SPIRIT: [8,9,36],
   MASON_GOLEM: [12, 13, 135],
@@ -71,6 +76,13 @@ export class Enemy {
   magneticAnchorTicks = 0;
   lastFluxHit = -100;
   lastCriticalTick = -100;
+  declare response?: ResponseState;
+  declare clueMultiplier?: (source: string) => number;
+  onRigImpact(rig: Rig) { rigImpact(this, rig); }
+  onShock() { resonance(this); }
+  onMagnet() {
+    if (this.response?.kind === 'acid_drip_leech') this.response.crash = true;
+  }
   onCritical?: (kind: Critical) => void;
   readonly trait?: Trait;
   declare readonly secondaryTrait?: Trait;
@@ -80,7 +92,8 @@ export class Enemy {
     return this.trait === t || this.secondaryTrait === t;
   }
   get magneticArmor() {
-    return this.hasTrait('法拉第铁甲') || this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM';
+    return this.kind === 'mag_lev_hammerguard' || this.kind === 'acid_drip_leech' ||
+      this.hasTrait('法拉第铁甲') || this.kind === 'STONE_TURRET' || this.kind === 'MASON_GOLEM';
   }
   constructor(
     readonly kind: Kind,
@@ -90,6 +103,7 @@ export class Enemy {
     depth = 1,
     seed?: number,
   ) {
+    if (isInteractive(kind)) this.response = initialResponse(kind);
     const [w, h, hp] = enemyStats[kind];
     if (elite) {
       const { core, second } = rollElite(x, y, depth, seed);
@@ -114,12 +128,17 @@ export class Enemy {
     if (this.kind === 'ACID_CARRIER' && n >= 25 && dy <= 0 && dx * dx + dy * dy <= (this.width * 0.42) ** 2) {
       this.sacBurst = true;
       this.hurt(this.hp + n, source, projectile);
-    } else this.hurt(n, source, projectile);
+    } else this.hurt(n, source, projectile, dx * this.lastSide >= 0);
   }
-  hurt(n: number, source: string, projectile?: string) {
+  hurt(n: number, source: string, projectile?: string, front = true) {
     if (this.dead || n <= 0) return;
     const direct = !source.startsWith('环境') && !['电击', '火焰', '熔岩', '腐蚀'].includes(source);
     const hit = direct ? (projectile ?? source) : source;
+    if (this.response) {
+      n = reactToHit(this, this.response, n, hit, direct, front);
+      if (this.dead || n <= 0) return;
+    }
+    if (this.clueMultiplier) n *= this.clueMultiplier(hit);
     if (hit === 'FIREBALL' || (source === '环境爆燃' && projectile === 'FIREBALL'))
       this.lastFireballTick = this.tick;
     if (direct) this.lastPlayerHitTick = this.tick;

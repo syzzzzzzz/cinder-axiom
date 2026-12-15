@@ -6,7 +6,7 @@ import type { Amp } from './WandChains';
 type Chain = readonly [name: string, mod: Modifier, shot: Projectile, amp: Amp];
 type Opening = { rig: Required<Rig>; bottle: Element; chains: readonly [Chain, Chain] };
 
-// Six always-available kits. Specialists in progression/Archetypes keep their own unlocks.
+// Six base frames; the campaign gates them via codex milestones. Specialists in progression/Archetypes keep their own unlocks.
 // Large runs mount exactly one rig and learn both recipes; small runs wield the pair directly.
 export const START_KITS = {
   oil: {

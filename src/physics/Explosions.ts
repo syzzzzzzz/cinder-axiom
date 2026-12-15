@@ -1,3 +1,4 @@
+import { coefficients, calibrate } from '../core/WorldModifiers';
 import { hardness, FOUNDATION, CRACKED, type BlastKind } from '../core/TerrainHardness';
 import { impulseParticles } from './RigidDynamics';
 import type { RigidBodySystem } from './RigidBody2D';
@@ -53,6 +54,8 @@ export class Explosions {
   }
   setSeed(seed: number) { this.seed = seed | 0 || 0xcb8a71ed; }
   clear() {
+    calibrate(this.w, { flame: 1, rock: 1, magnet: 1 });
+    this.radiusScale = this.velocityScale = 1;
     this.pendingCount = this.count = this.radiusPeak = this.wave = 0;
     this.setSeed(0xcb8a71ed);
   }
@@ -157,6 +160,8 @@ export class Explosions {
       !Number.isFinite(power)
     )
       return;
+    const { rock, flame } = coefficients(w);
+    power *= flame;
     const inputPower = power;
     cx |= 0;
     cy |= 0;
@@ -210,7 +215,7 @@ export class Explosions {
         energy -= power / (radius + 2);
         // Game material costs, not a real-world blast model.
         if (m === M.CERAMIC || (m === M.STONE && (w.flags[i] & (M.BAKED_MUD | CRACKED)))) {
-          energy -= 0.24;
+          energy -= .24 * (m === M.STONE ? rock : 1);
           if (energy > 0) {
             this.write(x, y, M.SAND);
             this.pool.lift(i, dx * this.velocityScale, (dy - 0.6) * this.velocityScale);
@@ -219,18 +224,18 @@ export class Explosions {
         }
         if (m === M.STONE || m === M.OBSIDIAN || m === M.METAL) {
           // A contact blast chips masonry, while distant rock still screens the wake.
-          if (heavy && m === M.STONE && (w.width > M.W || w.height > M.H) && d <= 3 && power >= 1) {
+          if (heavy && m === M.STONE && (w.width > M.W || w.height > M.H) && d <= 3 / rock && power >= rock) {
             this.write(x, y, M.ROCK);
             this.pool.lift(i, dx * 2 * this.velocityScale, (dy * 2 - 0.8) * this.velocityScale);
           }
-          energy -= m === M.OBSIDIAN ? 2.4 : 1.55;
+          energy -= m === M.OBSIDIAN ? 2.4 : m === M.METAL ? 1.55 : 1.55 * rock;
           continue;
         }
         if (m === M.WATER) {
           energy -= 0.32;
           continue;
         }
-        if (m === M.ROCK || m === M.GLASS) energy -= 0.25;
+        if (m === M.ROCK || m === M.GLASS) energy -= m === M.ROCK ? .25 * rock : .25;
         if (this.touched[i] === this.serial || energy <= 0) continue;
         this.touched[i] = this.serial;
         if (brittle(m)) {

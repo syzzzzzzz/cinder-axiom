@@ -4,7 +4,9 @@ import type { RoguelikeRun } from '../gameplay/RoguelikeRun';
 import { t, term } from '../i18n/messages';
 import { control, node } from './WandInspector';
 
+import { abyssBriefs } from '../i18n/Abyss';
 const briefs: Record<MutatorId, string> = {
+  ...abyssBriefs,
   ACID_DRIP: t('顶缝周期滴酸'),
   VOLATILE_PRESSURE: t('扩大爆炸和冲击'),
   PERPETUAL_DARKNESS: t('灯熄后视野缩小'),

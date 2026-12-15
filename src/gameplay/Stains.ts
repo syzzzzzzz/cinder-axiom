@@ -1,3 +1,4 @@
+import { coefficients } from '../core/WorldModifiers';
 import type { SimulationEngine } from '../core/SimulationEngine';
 import {
   AIR,
@@ -141,7 +142,7 @@ export class StainComponent {
     if (this.burning > 0) {
       this.oiled = sat(this.oiled - 0.5);
       if (this.clock % 20 === 0) {
-        this.damage += 2;
+        this.damage += 2 * coefficients(sim.world).flame;
         this.damageSource = thermite ? '环境铝热剂' : '火焰';
       }
     }
