@@ -402,6 +402,38 @@ export class RigidBodySystem {
       w.temp[i]=b.temp[j];w.tempFraction[i]=b.frac[j];w.phaseHeat[i]=b.heat[j];
       w.charge[i]=b.charge[j];w.life[i]=b.life[j];w.burn[i]=b.burn[j];this.dirty.touch(x,y);
     }
+    this.releaseOrphans(b.n);
     return true;
+  }
+  // Rotation and rounding can split a single resting contour into disconnected islands.
+  // Only a four-connected path to a solid footing lets the new pixels become stationary again.
+  // Reuse the spent liquid displacement scratch; never scan scenery or emit a second fracture.
+  private releaseOrphans(n: number) {
+    const w = this.w, width = w.width, cells = this.occupied, held = this.fluidVisited, queue = this.liquidAir;
+    cells.clear();
+    held.clear();
+    for (let j = 0; j < n; j++) cells.add(this.dest[j]);
+    let tail = 0;
+    for (let j = 0; j < n; j++) {
+      const i = this.dest[j], below = i + width;
+      if (below < w.size && (cells.has(below) || !properties[w.mat[below]].loadBearing ||
+        (w.flags[below] & DETACHED))) continue;
+      held.add(i);
+      queue[tail++] = i;
+    }
+    for (let head = 0; head < tail; head++) {
+      const i = queue[head], x = i % width;
+      for (let d = 0; d < 4; d++) {
+        if ((d === 0 && !x) || (d === 1 && x + 1 === width)) continue;
+        const k = d === 0 ? i - 1 : d === 1 ? i + 1 : d === 2 ? i - width : i + width;
+        if (!cells.has(k) || held.has(k)) continue;
+        held.add(k);
+        queue[tail++] = k;
+      }
+    }
+    for (let j = 0; j < n; j++) {
+      const i = this.dest[j];
+      if (!held.has(i)) w.flags[i] |= DETACHED;
+    }
   }
 }
