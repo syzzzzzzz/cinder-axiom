@@ -50,6 +50,16 @@ try {
     await page.mouse.click(a.x+a.width/2,a.y+a.height/2);
     if (frame) await page.clock.fastForward(17);
   };
+  async function dismissBossIntro(label) {
+    const intro = page.locator('#storyScene[open]');
+    await intro.waitFor({state:'visible'});
+    const ticks = await page.evaluate(()=>window.__GAME_API__.getState().ticks);
+    assert.equal((await step(2)).ticks,ticks,label+' freezes physics during the intro');
+    await click('#skipStory');
+    await intro.waitFor({state:'detached'});
+    assert.equal((await step(2)).ticks,ticks+2,label+' resumes physics after Skip');
+    console.log(JSON.stringify({stage:'boss intro dismissed',label,ticks,resumed:ticks+2}));
+  }
   await page.evaluate(seed=>window.__GAME_API__.startRoguelike(seed,{chooseKit:true}),seed);
   await click('#runKitPicker [data-starter-kit=oil]');
   console.log(JSON.stringify({stage:'real production entry',seed}));
@@ -143,6 +153,7 @@ try {
       const d=window.__MININOITA__?.dungeon;
       return d?.run?.floor===depth && d.run.seed===seed && !!d.layout;
     },{depth,seed}), 'Continue did not restore '+label);
+    assert.equal(await page.locator('#storyScene[open]').count(),0,label+' does not replay an intro');
     const observed=await fingerprint();
     assert.deepEqual(observed,expected,label);
     const result={label,depth,tick:observed.tick,layout:observed.layout,phs3Sha256:hash,
@@ -240,6 +251,7 @@ try {
   await page.evaluate(()=>window.__GAME_API__.setPaused(true));
   const open = await floor();
   assert.equal(open.layout,'法拉第熔核'); assert.equal(open.boss.maxHp,330);
+  await dismissBossIntro('Depth 3 Faraday');
   assert.equal((await portal('abyss')).state,'playing','boss gates closed before victory');
   const anchors=open.boss.anchors;
   for(const a of anchors) {
@@ -270,6 +282,7 @@ try {
   assert.equal((await floor()).boss.dead,true);
   await portal('abyss');
   await descend(['VOLATILE_PRESSURE']);
+  await dismissBossIntro('Depth 4 Crucible');
   if (progression) await collectRelic('炽印熔心杖','CINDER_OATH');
   await saveAndCold('fourth floor active Crucible',4);
   assert.equal((await portal('victory')).state,'playing','no end branch before final boss');
