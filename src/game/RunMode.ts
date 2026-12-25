@@ -162,20 +162,25 @@ export function createRunMode(
     showIntro(d,preserveStructures);
   }
   function enterPortal() {
-    const before = session.dungeon.tower;
     if (session.pendingStarter || !session.isDungeon()) return;
-    const d = session.dungeon;
+    const d = session.dungeon, before = d.tower, world = session.sim.world;
+    const layout = d.layout, floor = d.run.floor;
     const player = d.wizard.player;
     const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
     if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
         !nearestChain(d) && !nearestEvent(d) && nearbyStation(d) && hud.openRigging()) return;
     if (!d.enter()) return;
-    if (before !== d.tower && d.run.state === 'playing') enterDepth();
+    const changed = before !== d.tower || layout !== d.layout || floor !== d.run.floor ||
+      world !== session.sim.world || d !== session.dungeon;
+    if (changed && d.run.state === 'playing') enterDepth();
     if (session.dungeon.run.state === 'rest') audio.sound.stinger('holy');
     if (session.dungeon.run.state === 'victory')
       audio.sound.stinger('victory');
     if (session.dungeon.run.state !== 'playing' && !session.paused) actions.toggle();
-    session.wizard.stop();
+    // Ordinary pickup/use does not end a held movement or cast gesture.
+    // Only an actual scene/state transition or modal takes ownership away from gameplay.
+    if (changed || session.paused || !session.isDungeon() || d.run.state !== 'playing' ||
+        document.querySelector('dialog[open]')) protectEntry();
     hud.wizardHUD.sync();
     hud.dungeonHUD.update();
     audio.flushAudio(performance.now(), false);
