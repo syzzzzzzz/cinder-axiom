@@ -110,3 +110,17 @@ test('15.3 Continue cannot double-enter, restore after leaving menu, or erase a 
   await settle();
   assert.equal(calls, 1);
 });
+
+test('abandoned save intent is rejected after storage wait, leaving the previous checkpoint intact', async () => {
+  const db = backend();
+  const store = new DungeonSaveStore(() => db);
+  assert.equal(await store.save(Uint8Array.of(7, 8)), true);
+  let active = true;
+  const earlier = store.refresh();
+  const late = store.save(Uint8Array.of(9, 10), () => active);
+  active = false;
+  assert.equal(await earlier, true);
+  assert.equal(await late, false);
+  assert.equal(store.status, 'ready');
+  assert.deepEqual(await store.load(), Uint8Array.of(7, 8));
+});

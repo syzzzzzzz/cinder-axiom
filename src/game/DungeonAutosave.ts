@@ -4,6 +4,8 @@ import { encodeDungeonFrame, type DungeonFrame } from './DungeonFrameEncoding';
 import Encoder from './DungeonEncoder.worker?worker';
 import type { EncodedFrame } from './DungeonEncoder.worker';
 import { dungeonSaveStore } from './DungeonSaveStore';
+import { PauseSaveQueue, type PauseSaveStatus } from './PauseSaveQueue';
+import { t } from '../i18n/messages';
 
 const TICKS = 600;
 
@@ -29,43 +31,68 @@ function compress(frame: DungeonFrame) {
     catch (error) { fail(error); }
   });
 }
+function pauseFeedback() {
+  const note = document.createElement('output');
+  note.id = 'pauseCheckpointStatus';
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  document.getElementById('hubPauseTitle')?.after(note);
+  const messages = {
+    idle: '',
+    saving: t('正在保存本局…请等待完成再退出。'),
+    saved: t('本局已保存。'),
+    failed: t('本次存档失败，未提交新进度。'),
+  };
+  return (value: PauseSaveStatus) => {
+    note.dataset.saveState = value;
+    note.textContent = messages[value];
+    note.hidden = value === 'idle';
+  };
+}
+
+type SaveTarget = {
+  dungeon: GameSession['dungeon'];
+  world: GameSession['sim']['world'];
+  layout: GameSession['dungeon']['layout'];
+  expedition: GameSession['dungeon']['run']['expedition'];
+};
 export function createDungeonAutosave(session: GameSession) {
-  let pending = false;
   const canSave = () => !session.loading && session.isDungeon() && !session.pendingStarter &&
     !session.benchmarkActive &&
     session.dungeon.run.state === 'playing' && !session.dungeon.run.isSandboxed &&
     !session.dungeon.run.debugAssisted && !session.wizard.player.dead;
-  async function write() {
-    try {
-      if (!canSave()) return;
-      const world = session.sim.world;
-      // Wait for the worker's transferable buffers. An idle worker is transport, not saved state.
-      for (let i = 0; i < 100 && !session.sim.airflow.stencil.checkpointReady; i++) {
-        await new Promise<void>(done => setTimeout(done, 20));
-        if (!canSave() || session.sim.world !== world) return;
-      }
-      if (!session.sim.airflow.stencil.checkpointReady) return;
-      const packet = await compress(captureDungeonFrame({
-        dungeon: session.dungeon, structures: session.structures, actorWake: session.actorWake,
-        lore: session.lore.director.checkpoint(), options: session.runOptions,
-        paused: session.paused && !session.resumeOnClose,
-        discoveries: [...session.runDiscoveries], requestedIgnition: session.requestedIgnition,
-      }, true));
-      if (canSave() && session.sim.world === world) await dungeonSaveStore.save(packet);
-    } catch {
-      // A busy structural edit or inaccessible storage cannot erase a verified previous save.
-    } finally {
-      pending = false;
+  function target(): SaveTarget | undefined {
+    if (!canSave()) return;
+    const dungeon = session.dungeon;
+    return { dungeon, world: session.sim.world, layout: dungeon.layout, expedition: dungeon.run.expedition };
+  }
+  function current(request: SaveTarget) {
+    return canSave() && request.dungeon === session.dungeon && request.world === session.sim.world &&
+      request.layout === session.dungeon.layout && request.expedition === session.dungeon.run.expedition;
+  }
+  async function write(request: SaveTarget) {
+    // Each request belongs to its original live run/floor, including while waiting for a stencil.
+    for (let i = 0; i < 100 && !session.sim.airflow.stencil.checkpointReady; i++) {
+      await new Promise<void>(done => setTimeout(done, 20));
+      if (!current(request)) return false;
     }
+    if (!current(request) || !session.sim.airflow.stencil.checkpointReady) return false;
+    const packet = await compress(captureDungeonFrame({
+      dungeon: session.dungeon, structures: session.structures, actorWake: session.actorWake,
+      lore: session.lore.director.checkpoint(), options: session.runOptions,
+      paused: session.paused && !session.resumeOnClose,
+      discoveries: [...session.runDiscoveries], requestedIgnition: session.requestedIgnition,
+    }, true));
+    if (!current(request)) return false;
+    return dungeonSaveStore.save(packet, () => current(request));
   }
-  function request() {
-    if (pending || !canSave()) return;
-    pending = true;
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => void write(), { timeout: 1500 });
-    else setTimeout(() => void write(), 0);
-  }
+  const queue = new PauseSaveQueue(current, write, (job, explicit) => {
+    if (!explicit && typeof requestIdleCallback === 'function') requestIdleCallback(job, { timeout: 1500 });
+    else setTimeout(job, 0);
+  }, pauseFeedback());
+  function request() { queue.request(target(), true); }
   function tick() {
-    if (session.isDungeon() && session.sim.ticks % TICKS === 0) request();
+    if (session.isDungeon() && session.sim.ticks % TICKS === 0) queue.request(target(), false);
   }
   return { tick, request };
 }

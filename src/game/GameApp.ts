@@ -44,7 +44,11 @@ export class GameApp {
       toggle: () => { if (!session.qaOpen) router.toggle(); },
       showWorldState: () => router.showWorldState(),
       enterMenu: () => router.enterMenu(),
-      showPauseMenu: () => { if (!session.qaOpen) { router.showPauseMenu(); saves.request(); } },
+      showPauseMenu: () => {
+        if (session.qaOpen || session.pausedByMenu) return;
+        router.showPauseMenu();
+        if (session.pausedByMenu) saves.request();
+      },
       resumeGame: () => router.resumeGame(),
       restartMode: () => router.restartMode(),
       toggleDebugBar: (show) => router.toggleDebugBar(show),

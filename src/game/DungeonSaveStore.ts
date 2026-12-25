@@ -76,7 +76,7 @@ export class DungeonSaveStore {
       return found !== 0;
     });
   }
-  save(bytes: Uint8Array): Promise<boolean> {
+  save(bytes: Uint8Array, current = () => true): Promise<boolean> {
     let blob: Blob;
     try {
       if (!(bytes instanceof Uint8Array) || !bytes.byteLength) throw new Error('Empty checkpoint');
@@ -89,6 +89,8 @@ export class DungeonSaveStore {
       return this.enqueue(false, async () => { throw new Error('Invalid checkpoint'); });
     }
     return this.enqueue(false, async db => {
+      // A delayed open/queued transaction must not commit a checkpoint for an abandoned intent.
+      if (!current()) return false;
       await transact(db, 'readwrite', table => table.put(blob, SLOT));
       this.notify('ready');
       return true;
