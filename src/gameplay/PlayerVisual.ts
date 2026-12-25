@@ -12,6 +12,10 @@ function bar(c:Ctx,x:number,y:number,w:number,h:number,color:string){
   c.fillStyle=color;
   c.fillRect(Math.floor(x),Math.floor(y),w,h);
 }
+// Mirror half-open pixels around the actor's centre, not an arbitrary sprite anchor.
+function sideBar(c:Ctx,x:number,y:number,offset:number,w:number,h:number,color:string,side:number){
+  bar(c,x+(side>0?offset:-offset-w),y,w,h,color);
+}
 /** Connected integer samples, avoiding partially transparent coverage at subpixel angles. */
 function thread(c:Ctx,x:number,y:number,tx:number,ty:number,color:string,width=1){
   const n=Math.max(1,Math.ceil(Math.max(Math.abs(tx-x),Math.abs(ty-y))));
@@ -37,14 +41,14 @@ function mantle(c:Ctx,a:PlayerPuppet){
 }
 
 function boot(c:Ctx,a:PlayerPuppet,p:Player,x:number,y:number,near:boolean){
-  const k=near?1:-1,side=p.facing*k;
+  const k=near?1:-1,side=a.facing*k;
   const walk=a.gait+(near?0:Math.PI);
   const swing=Math.sin(walk)*a.stride,step=Math.max(0,Math.cos(walk))*a.stride;
   const kick=near&&a.kick?Math.sin(a.kick*Math.PI/6):0;
   const airborne=p.grounded?0:near?1:2;
   const toe=x+side+2*swing+side*(kick*6-airborne*.5),foot=y-1-step*1.8-kick*3-airborne;
   thread(c,x+side,y-4,toe,foot,a.flash?hitInk():dark);
-  bar(c,toe+(p.facing<0?-1:0),foot,2,1,a.flash?hitInk():near?'#ffb765':'#9883d3');
+  bar(c,toe+(a.facing<0?-1:0),foot,2,1,a.flash?hitInk():near?'#ffb765':'#9883d3');
 }
 
 function wandArm(c:Ctx,a:PlayerPuppet,x:number,y:number,preheat:boolean,frame:number){
@@ -95,12 +99,13 @@ export function drawPlayer(c:Ctx,p:Player,frame:number,preheat=false){
     bar(c,x-2,head+4,4,Math.max(1,hem-head-4),robe);
     bar(c,x-1-dir,hem-1,2,2,robe);
     bar(c,x-2,hem-2,4,1,a.flash?hitInk():'#e98152');
-    // A folded hood over a dark visor; the high-value lens follows the cursor.
+    // Asymmetric hood/visor silhouette with a mirrored brow and forward-facing lens.
     bar(c,x-3,head,6,5,edge);
     bar(c,x-2,head-1,4,2,robe);
-    bar(c,x-2-2*dir,head,3,1,a.flash?hitInk():'#bba3ff');
-    bar(c,x-2*dir,head+1,1,3,robe);
-    bar(c,x+(dir===1?0:-2),head+2,2,1,a.flash?hitInk():aqua);
+    sideBar(c,x,head,-3,3,1,a.flash?hitInk():'#bba3ff',dir);
+    sideBar(c,x,head+1,-3,1,3,robe,dir);
+    sideBar(c,x,head+1,2,2,2,edge,dir);
+    sideBar(c,x,head+2,1,2,1,a.flash?hitInk():aqua,dir);
     bar(c,x-3,head+4,6,1,a.flash?hitInk():gold);
     bar(c,x-dir*3,head+5,1,2,a.flash?hitInk():'#f59c4c');
     wandArm(c,a,x,head+5,preheat,frame);

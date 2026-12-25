@@ -28,6 +28,9 @@ const inks: Partial<Record<Notice, string>> = {
   '涡流过载': '#f6adff',
   'NO MANA': '#b5b0be',
 };
+// Wall-clock deadlines belong to this presentation instance, not the PHS3 host graph.
+const stopUntil = new WeakMap<JuiceEffects, number>();
+
 export class JuiceEffects {
   private labels: { text: Notice; x: number; y: number; at: number }[] = [];
   private now = 0;
@@ -45,6 +48,7 @@ export class JuiceEffects {
     this.labels = [];
     this.deathAt = null;
     this.hitStopped = false;
+    stopUntil.delete(this);
     this.pending = this.amp = this.shakeX = this.shakeY = this.phase = 0;
   }
   frame(now: number, px: number, py: number) {
@@ -52,8 +56,11 @@ export class JuiceEffects {
     this.now = now;
     this.px = px;
     this.py = py;
-    this.hitStopped = this.pending > 0;
-    if (this.pending) this.pending--;
+    // Keep the designed fast-display pause, but never hold extra slow display frames
+    // after the wall-time budget has elapsed. Physics still only advances on a real frame.
+    this.hitStopped = this.pending > 0 && now < (stopUntil.get(this) ?? 0);
+    if (this.hitStopped) this.pending--;
+    else this.pending = 0;
     this.amp *= Math.exp(-dt / 105);
     this.phase += Math.min(dt, 50) * 0.093;
     this.shakeX = Math.round(Math.sin(this.phase + 1) * this.amp);
@@ -64,6 +71,7 @@ export class JuiceEffects {
     this.amp = Math.min(9, this.amp + Math.min(8, strength * 0.19) * f);
     if (kind !== 'blast' || strength >= 18) {
       this.hitStopped = true;
+      stopUntil.set(this, Math.max(stopUntil.get(this) ?? 0, this.now + 100));
       this.pending = Math.max(
         this.pending,
         Math.min(4, 2 + Math.floor(Math.max(0, strength - 18) / 12)),

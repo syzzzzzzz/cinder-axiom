@@ -4,7 +4,7 @@ const {SimulationEngine}=require('../.test-build/core/SimulationEngine');
 const {Player}=require('../.test-build/gameplay/Player');
 const {Wands}=require('../.test-build/gameplay/Wands');
 const M=require('../.test-build/core/materials');
-test('render frames consume hit-stop independently of elapsed time and distance damps shake',()=>{
+test('normal display frames consume hit-stop and distance damps shake',()=>{
  const j=new JuiceEffects(),far=new JuiceEffects();j.frame(100,20,20);far.frame(100,920,920);
  for(const item of [j,far])item.impact('blast',20,20,18);
  j.frame(116,20,20);far.frame(116,920,920);a.equal(j.hitStopped,true);a.ok(Math.abs(j.shakeX)+Math.abs(j.shakeY)>Math.abs(far.shakeX)+Math.abs(far.shakeY));

@@ -141,7 +141,8 @@ export class WizardLab {
       this.casting,
     );
     if (!combat) p.recoverFromTerrain(sim);
-    playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts);
+    const steering=!p.stunTicks&&Boolean(Number(this.input.right)-Number(this.input.left)||this.input.touchAxis);
+    playerPuppet(p).step(sim,p,this.wands,this.aimX,this.aimY,this.wands.casts!==casts,steering,fire);
     this.fireTap = false;
   }
   light(field: LightField, showTarget = true, firstDescent = false) {

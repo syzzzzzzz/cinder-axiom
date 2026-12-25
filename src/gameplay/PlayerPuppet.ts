@@ -59,6 +59,8 @@ export class PlayerPuppet {
   private castCount=0;
   private lastX=0;
   private lastY=0;
+  private aimX=0;
+  private aimY=0;
   gemColor='#95fff1';
   stride=0;
   gait=0;
@@ -82,7 +84,7 @@ export class PlayerPuppet {
   private readonly streak=(x:number,y:number,vx:number,vy:number,ember=false)=>{
     this.ink.add(x-vx,y-vy,x,y,ember ? 6 : 3);
   };
-  step(s:SimulationEngine,p:Player,w:Wands,aimX:number,aimY:number,fired:boolean){
+  step(s:SimulationEngine,p:Player,w:Wands,aimX:number,aimY:number,fired:boolean,steering=false,aiming=false){
     if(this.map!==s.world||Math.abs(p.x-this.lastX)>16||Math.abs(p.y-this.lastY)>16){
       this.map=s.world;this.place(p,w.casts);
     }
@@ -100,8 +102,14 @@ export class PlayerPuppet {
     this.grounded=p.grounded;
     this.recoil=fired||w.casts>this.castCount?1:this.recoil*.65;
     this.castCount=w.casts;
-    this.facing=aimX<cx?-1:1;
-    this.angle=Math.atan2(aimY-p.y-5,aimX-cx)-this.facing*this.recoil*.27;
+    // Travel direction owns the silhouette. Keep the wand independent, including backward fire.
+    // When stopped, only a new aim or active shot can turn the hood; a stale cursor cannot snap it back.
+    const gunFacing=aimX<cx?-1:1;
+    const changedAim=aimX!==this.aimX||aimY!==this.aimY;
+    if(steering||p.rolling||p.kicking)this.facing=p.facing;
+    else if(changedAim||aiming||fired)this.facing=gunFacing;
+    this.aimX=aimX;this.aimY=aimY;
+    this.angle=Math.atan2(aimY-p.y-5,aimX-cx)-gunFacing*this.recoil*.27;
     this.ink.tick();
     if(p.jetting&&!p.hotJet){
       const boots=p.y+p.height,spread=(Math.floor(boots)&3)*.35;
