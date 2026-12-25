@@ -421,14 +421,16 @@ export class DungeonLab {
     c.save();
     c.translate(-ox, -oy);
     this.fixtures.draw(c, t, ox, oy, this.run.mutatorIds.includes('PERPETUAL_DARKNESS'));
+    // Passive workbenches/chests are behind the actor; physical mechanisms and combat stay in front.
+    drawRiggingStations(this,c);
+    drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);
     this.wizard.draw(c, aim, t, false, false); drawFinish(this,c,t);
     this.enemies.draw(c, t); drawEliteTraits(c,this.enemies.audioTargets);
     this.contraptions?.draw(c);
     this.biomeContraptions?.draw(c);
-    drawRiggingStations(this, c); this.gear.draw(c); DungeonCombat.draw(this,c);
+    this.gear.draw(c); DungeonCombat.draw(this,c);
     if(this.tower?.plaque)drawLandmarkPlaque(c,this.tower.plaque);
     this.cursed?.draw(c); this.challenge?.draw(c);
-    drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);
     if (this.boss && this.tower?.cathedral) {
       this.boss.draw(c);
       if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t,this.run.floor===4);
