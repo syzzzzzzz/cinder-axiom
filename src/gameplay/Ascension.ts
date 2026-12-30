@@ -1,6 +1,7 @@
 import { refreshWeapon } from './RigEnergy';
 import { PORTABLE_WELDER } from './PartsInventory';
 import { recipeHash } from './AlchemyAnvil';
+import { benefitsSlot, globalPower } from './AscensionFit';
 import { onKill, powers } from './AscensionPowers';
 import type { DungeonLab } from './DungeonLab';
 import { clearEncounter } from './EncounterTrail';
@@ -26,19 +27,39 @@ const reserves = [
 ];
 export const ascensionCard = (id: string) => powers.find(p => p.id === id) ?? reserves.find(p => p.id === id)!;
 
+/** Old saves contain only "playing". Never publish or import a partial/damaged frozen choice. */
+export function checkpointableRun(run: DungeonLab['run']) {
+  if (run.state === 'playing') return true;
+  const a = run.ascension;
+  return run.state === 'ascend' && !!a && Number.isSafeInteger(a.level) && a.level >= 0 &&
+    Number.isSafeInteger(a.charge) && a.charge >= ESSENCE_CAP && a.cooldown === 0 &&
+    Array.isArray(a.owned) && a.owned.every(id => powers.some(p => p.id === id)) &&
+    new Set(a.owned).size === a.owned.length && Array.isArray(a.offers) && a.offers.length === 3 &&
+    new Set(a.offers).size === 3 && a.offers.every(id => !!ascensionCard(id) && !a.owned.includes(id));
+}
+
 function draft(d: DungeonLab) {
   const a = d.run.ascension;
   const portable = !!d.wizard.wands.slots[0]?.rig && a.level >= 1 &&
     recipeHash(d.run.seed + ':welder:' + a.level) % 20 === 0;
   const pool = powers.map(p => p.id).filter(id => !a.owned.includes(id) && id !== PORTABLE_WELDER);
   if (portable && !a.owned.includes(PORTABLE_WELDER)) a.offers.push(PORTABLE_WELDER);
-  // First ascension always offers an immediately visible demonstration of the system.
-  if (!a.level) a.offers.push(...pool.splice(pool.indexOf('double'), 1));
+  const held = d.wizard.wands.slots[d.wizard.wands.selected];
+  const usable = pool.filter(id => benefitsSlot(id, held) || globalPower(id));
+  // Teach a real benefit on first contact. Leave the other slots open for alternate builds.
+  const first = !a.level && ['double', 'siphon', 'pyre'].find(id => usable.includes(id));
+  const guaranteed = first || usable[recipeHash(d.run.seed + ':fit:' + a.level) % Math.max(usable.length, 1)];
+  if (guaranteed) a.offers.push(...pool.splice(pool.indexOf(guaranteed), 1));
+  else if (pool.length) a.offers.push('mint'); // No compatible powers left: usable even at full health.
+  const double = pool.indexOf('double');
+  if (!a.level && double >= 0 && d.wizard.wands.slots.some(w => benefitsSlot('double', w))) {
+    a.offers.push(...pool.splice(double, 1)); // A visible alternative for the other hand, not the only useful card.
+  }
   while (pool.length && a.offers.length < 3) {
     const hash = recipeHash(d.run.seed + ':ascend:' + a.level + ':' + a.offers.length);
     a.offers.push(...pool.splice(hash % pool.length, 1));
   }
-  for (const card of reserves) if (a.offers.length < 3) a.offers.push(card.id);
+  for (const card of reserves) if (a.offers.length < 3 && !a.offers.includes(card.id)) a.offers.push(card.id);
   d.wizard.stop();
   d.run.state = 'ascend';
 }

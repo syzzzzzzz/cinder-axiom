@@ -1,3 +1,4 @@
+import { checkpointableRun } from '../gameplay/Ascension';
 import type { GameSession } from './GameSession';
 import { captureDungeonFrame } from './DungeonCheckpoint';
 import { encodeDungeonFrame, type DungeonFrame } from './DungeonFrameEncoding';
@@ -51,6 +52,7 @@ function pauseFeedback() {
 }
 
 type SaveTarget = {
+  draftLevel?: number;
   dungeon: GameSession['dungeon'];
   world: GameSession['sim']['world'];
   layout: GameSession['dungeon']['layout'];
@@ -59,7 +61,7 @@ type SaveTarget = {
 export function createDungeonAutosave(session: GameSession) {
   const canSave = () => !session.loading && session.isDungeon() && !session.pendingStarter &&
     !session.benchmarkActive &&
-    session.dungeon.run.state === 'playing' && !session.dungeon.run.isSandboxed &&
+    checkpointableRun(session.dungeon.run) && !session.dungeon.run.isSandboxed &&
     !session.dungeon.run.debugAssisted && !session.wizard.player.dead;
   function target(): SaveTarget | undefined {
     if (!canSave()) return;
@@ -86,12 +88,29 @@ export function createDungeonAutosave(session: GameSession) {
     if (!current(request)) return false;
     return dungeonSaveStore.save(packet, () => current(request));
   }
-  const queue = new PauseSaveQueue(current, write, (job, explicit) => {
+  async function writeMilestone(request: SaveTarget) {
+    if (request.draftLevel === undefined) return write(request);
+    try { if (await write(request)) return true; } catch { /* One retry for a still-open, unchanged draft. */ }
+    await new Promise<void>(done => setTimeout(done, 250));
+    const run = request.dungeon.run;
+    if (!current(request) || run.state !== 'ascend' || run.ascension.level !== request.draftLevel) return false;
+    return write(request);
+  }
+  const queue = new PauseSaveQueue(current, writeMilestone, (job, explicit) => {
     if (!explicit && typeof requestIdleCallback === 'function') requestIdleCallback(job, { timeout: 1500 });
     else setTimeout(job, 0);
   }, pauseFeedback());
   function request() { queue.request(target(), true); }
+  let savedDraft: GameSession['dungeon']['run']['ascension'] | undefined, savedLevel = -1;
   function tick() {
+    const run = session.dungeon.run, draft = run.ascension;
+    if (session.isDungeon() && run.state === 'ascend' && (draft !== savedDraft || draft.level !== savedLevel)) {
+      const request = target();
+      if (!request) return;
+      savedDraft = draft; savedLevel = draft.level;
+      queue.request({ ...request, draftLevel:draft.level }, false, true);
+      return;
+    }
     if (session.isDungeon() && session.sim.ticks % TICKS === 0) queue.request(target(), false);
   }
   return { tick, request };

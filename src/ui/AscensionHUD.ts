@@ -1,3 +1,5 @@
+import { cardCopy, cardFitLabel } from '../i18n/AscensionCards';
+import { ascensionFit } from '../gameplay/AscensionFit';
 import { t } from '../i18n/messages';
 import { ascensionCard, ESSENCE_CAP, takeAscension } from '../gameplay/Ascension';
 import type { DungeonLab } from '../gameplay/DungeonLab';
@@ -82,7 +84,11 @@ export class AscensionHUD {
       const glyph = node('b', marks[id]);
       glyph.setAttribute('aria-hidden', 'true');
       const tier = id === 'portable-welder' ? t('传说') : '0' + (i + 1);
-      button.append(node('small', tier), glyph, node('strong', item.title), node('span', item.description));
+      const fit = ascensionFit(id, d.wizard.wands.slots, d.wizard.wands.selected);
+      button.dataset.fit = fit.scope;
+      const [title, description] = cardCopy(item);
+      button.append(node('small', tier + ' · ' + cardFitLabel(fit)), glyph, node('strong', title),
+        node('span', description));
       button.onclick = () => this.pick(i);
       this.row.append(button);
     });

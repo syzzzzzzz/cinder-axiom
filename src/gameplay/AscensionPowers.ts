@@ -13,7 +13,7 @@ import { PORTABLE_WELDER } from './PartsInventory';
 
 export const powers: readonly { id: string; title: string; description: string }[] = [
   { id: PORTABLE_WELDER, title: '便携炼金焊台', description: '本局无需回安全点，可在野外改装结构和恢复配方。' },
-  { id: 'double', title: '双重齐射', description: '每发火矢、火球变成两发，不多耗蓝。' },
+  { id: 'double', title: '双重齐射', description: '火矢、火球一发变两发，不额外耗能。' },
   { id: 'pyre', title: '余烬葬礼', description: '敌人倒下时爆燃，附近的敌人也会受伤。' },
   { id: 'circuit', title: '引雷回路', description: '火矢、火球打中水或金属，沿路电击潮湿敌人。' },
   { id: 'hammer', title: '冲锤弹头', description: '火矢、火球飞得更快，击退敌人；火矢能震碎一排裂砖。' },
@@ -21,7 +21,7 @@ export const powers: readonly { id: string; title: string; description: string }
   { id: 'rapid', title: '法力过载', description: '按住急射火矢或火球，每发消耗双倍法力。' },
   { id: 'pierce', title: '穿阵火矢', description: '火矢穿过敌人，一箭打穿整排，遇墙才停。' },
   { id: 'tar', title: '焦油缚足', description: '火矢挂上黏焦油，拖慢敌人，再用火球引爆。' },
-  { id: 'siphon', title: '猎魂换膛', description: '击杀即给手中战斗杖回满法力，免去装填。' },
+  { id: 'siphon', title: '猎魂换膛', description: '击杀即充满手中战斗杖的能量，并清除装填等待。' },
 ];
 
 // Limit firepower multipliers to combat carriers. Never duplicate a flask, a blast tool,

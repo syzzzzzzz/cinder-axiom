@@ -159,7 +159,9 @@ export function createRunMode(
     hud.wizardHUD.sync();
     hud.dungeonHUD.update();
     hud.hint.textContent = runHint;
-    if (session.paused && !session.pendingStarter) actions.toggle();
+    // Continue may re-enter a pending reward; do not advance the clock behind its modal.
+    const frozenChoice = preserveStructures && d.run.state === 'ascend';
+    if (!session.pendingStarter && session.paused !== frozenChoice) actions.toggle();
     showIntro(d,preserveStructures);
   }
   function enterPortal() {

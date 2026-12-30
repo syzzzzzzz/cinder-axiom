@@ -13,8 +13,11 @@ function basePrice(w: WandSlot) {
 }
 
 // Never brick a previously affordable trigger by asking for more than a full reservoir.
+export const supportsRapid = (w: WandSlot, price = basePrice(w)) =>
+  !w.program && isBolt(w.projectile) && price * 2 <= w.manaMax;
+
 const rapid = (w: WandSlot, owned: readonly string[], price: number) =>
-  !w.program && isBolt(w.projectile) && owned.includes('rapid') && price * 2 <= w.manaMax;
+  owned.includes('rapid') && supportsRapid(w, price);
 
 export function volleyCost(w: WandSlot, owned: readonly string[]) {
   if (w.program) {

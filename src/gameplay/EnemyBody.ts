@@ -115,7 +115,7 @@ export class Enemy {
     if (isInteractive(kind)) this.response = initialResponse(kind);
     const [w, h, hp] = enemyStats[kind];
     if (elite) {
-      const { core, second } = rollElite(x, y, depth, seed);
+      const { core, second } = rollElite(x, y, depth, seed, kind);
       this.trait = core;
       if (second) this.secondaryTrait = second;
       if (this.hasTrait('电解水银核')) this.mercuryStock = 12;

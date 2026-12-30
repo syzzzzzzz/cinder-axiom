@@ -1,4 +1,4 @@
-// Host-only scheduling: at most one writer, one latest explicit pause waiting behind it.
+// Host-only scheduling: at most one writer, one trailing milestone/explicit pause. Explicit intent wins.
 export type PauseSaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 type Request<T> = { target: T; explicit: boolean };
 
@@ -14,7 +14,7 @@ export class PauseSaveQueue<T> {
     private readonly status: (value: PauseSaveStatus) => void,
   ) {}
 
-  request(target: T | undefined, explicit: boolean) {
+  request(target: T | undefined, explicit: boolean, keepIfBusy = false) {
     if (target === undefined || !this.current(target)) {
       if (explicit) {
         this.latest = undefined;
@@ -22,7 +22,8 @@ export class PauseSaveQueue<T> {
       }
       return;
     }
-    if (!explicit && this.active) return;
+    // A one-shot gameplay milestone may queue behind a periodic save, never ahead of a user's pending pause.
+    if (!explicit && this.active && (!keepIfBusy || this.trailing?.explicit)) return;
     const request = { target, explicit };
     if (explicit) {
       this.latest = request;

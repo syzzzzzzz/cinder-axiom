@@ -1,3 +1,4 @@
+import { checkpointableRun } from '../gameplay/Ascension';
 import { validStories } from '../gameplay/events/MultiActChains';
 import { PascalHydroTitan } from '../gameplay/bosses/PascalHydroTitan';
 import { abyssBossAt } from '../gameplay/bosses/AbyssBossVariants';
@@ -78,7 +79,7 @@ export interface DungeonSaveInput {
 
 export function captureDungeonFrame(input: DungeonSaveInput, quiescentWorker = false) {
   const d = input.dungeon, sim = d.sim, w = sim.world, tick = sim.ticks;
-  insist(d.layout && d.run.state === 'playing' && !d.wizard.player.dead, 'live dungeon required');
+  insist(d.layout && checkpointableRun(d.run) && !d.wizard.player.dead, 'live dungeon required');
   const host: FullHost = {
     terrainVersion: 1, pactVersion: 1,
     dungeon: d, actorCells: input.actorWake.positions, mutators: d.effects?.checkpoint(),
@@ -104,7 +105,7 @@ export async function restoreDungeonFrame(bytes: Uint8Array) {
   const host = unpackDungeonGraph(graph.bytes, lanes.bytes, dungeonSaveTypes, { sim, w }) as FullHost;
   const d = host?.dungeon;
   insist(d instanceof DungeonLab && d.sim === sim && typeof d.run.seed === 'string' &&
-    d.run.seed.length <= 48 && d.run.state === 'playing' && Number.isSafeInteger(d.run.floor) &&
+    d.run.seed.length <= 48 && checkpointableRun(d.run) && Number.isSafeInteger(d.run.floor) &&
     d.run.floor > 0 && d.run.floor <= 10000 && d.layout, 'invalid live run');
   insist(d.run.campaign===undefined || validCampaign(d.run.campaign,d.run.seed),'invalid campaign');
   d.enemies.deaths ??= deathJournal();

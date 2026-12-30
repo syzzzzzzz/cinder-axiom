@@ -17,7 +17,7 @@ function fixture() {
     (job, explicit) => jobs.push({job, explicit}),
     status => statuses.push(status),
   );
-  const request = (tick, explicit = true) => queue.request({world, tick}, explicit);
+  const request = (tick, explicit = true, keep = false) => queue.request({world, tick}, explicit, keep);
   return {jobs, writes, committed, statuses, request,
     run: async () => {jobs.shift().job(); await settle();},
     next: () => {world = 'D2';}, die: () => {living = false;},
@@ -111,5 +111,23 @@ test('rejected encoder and failed commit release trailing writer and accurately 
     f.writes[2].finish(false);
     await settle();
     assert.equal(f.statuses.at(-1), 'failed');
+  }
+});
+
+test('milestone behind periodic save is retained; it never preempts a trailing manual pause', async () => {
+  for (const explicit of [false,true]) {
+    const f = fixture();
+    f.request(600, false);
+    await f.run();
+    if (explicit) f.request(601);
+    f.request(602, false, true);
+    f.writes[0].finish();
+    await settle();
+    assert.equal(f.jobs.length, 1);
+    await f.run();
+    assert.equal(f.writes[1].target.tick, explicit ? 601 : 602);
+    f.writes[1].finish();
+    await settle();
+    assert.equal(f.committed.length, 2);
   }
 });

@@ -1,6 +1,7 @@
 import { worldLabel } from '../ui/WorldLettering';
 import * as M from '../core/materials';
 import type { SimulationEngine } from '../core/SimulationEngine';
+import type { EnemyKind } from './WorldGen';
 import type { Enemy } from './EnemyBody';
 import { put } from './EnemyTerrain';
 import type { PhysicalHit } from './PhysicalCriticals';
@@ -12,18 +13,36 @@ export type Trait = typeof eliteTraits[number];
 export const traitColors = ['#e1aaff', '#ff9349', '#83fbfb', '#ffdc84', '#ffa3a1', '#c5ecff'];
 const weakness = ['磁通', '浇水', '湿电', '低温', '冷冻', '酸蚀'];
 
+// These species die on contact with their own emitter (FieldContacts). Preserve their
+// environmental weakness, not an impossible affix. Never consume extra patrol/loot RNG.
+const heatFragile: ReadonlySet<EnemyKind> = new Set([
+  'rock_shell_carrier', 'marsh_gas_cyst', 'alkaline_spore_sac', 'crucible_solderer', 'cryo_oil_leech',
+]);
+function compatible(kind: EnemyKind | undefined, trait: Trait) {
+  if (trait === '自燃体' && kind && heatFragile.has(kind)) return false;
+  return trait !== '导电体' || kind !== 'marsh_gas_cyst';
+}
+function fit(pool: readonly Trait[], start: number, kind?: EnemyKind, occupied?: Trait) {
+  for (let offset = 0; offset < pool.length; offset++) {
+    const trait = pool[(start + offset) % pool.length];
+    if (trait !== occupied && compatible(kind, trait)) return trait;
+  }
+  throw new RangeError('No compatible elite trait');
+}
+
 /** Separate keyed draw: do not consume a patrol, loot or world-generation RNG value. */
-export function rollElite(x: number, y: number, depth: number, seed?: number) {
+export function rollElite(x: number, y: number, depth: number, seed?: number, kind?: EnemyKind) {
   x = Math.floor(x); y = Math.floor(y);
   const old = (x + 3 * y + depth) & 3;
-  if (depth < 2) return { core: traits[old], second: undefined };
+  if (depth < 2) return { core: fit(traits, old, kind), second: undefined };
   let h = Math.imul((seed ?? 0) ^ x, 0x9e3779b1);
   h = Math.imul(h ^ y, 0x85ebca6b);
   h = Math.imul(h ^ depth ^ (h >>> 16), 0xc2b2ae35);
   h ^= h >>> 16;
   const index = seed === undefined ? old : h & 3;
   const pick = (h >>> 2) % (eliteTraits.length - 1);
-  return { core: traits[index], second: eliteTraits[pick < index ? pick : pick + 1] };
+  const core = fit(traits, index, kind);
+  return { core, second: fit(eliteTraits, pick < index ? pick : pick + 1, kind, core) };
 }
 
 function response(t: Trait, e: Enemy, hit: PhysicalHit, directSpell: boolean) {
@@ -54,7 +73,7 @@ function emit(s: SimulationEngine, x: number, y: number, material: number) {
 
 export function stepElite(s: SimulationEngine, e: Enemy, x: number, y: number) {
   // A waiting guard must not drain its reservoir or ignite its room off-screen.
-  if (e.secondaryTrait && e.onWatch && e.lastPlayerHitTick < 0) return;
+  if (e.onWatch && e.lastPlayerHitTick < 0) return;
   if (e.hasTrait('自燃体') && e.tick % 25 === 0 && e.wet < 20 && !e.stains.coolantContact) {
     put(s, x, e.y - 1, M.FIRE);
   }
