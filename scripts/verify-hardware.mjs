@@ -1,18 +1,21 @@
 // Uses the production runner and records the driver identity, never inferring GPU time from CPU time.
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { preview } from 'vite';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
-  channel: { type: 'string' }, profile: { type: 'string', default: 'full' }, out: { type: 'string' }, headed: { type: 'boolean' },
+  dist: { type: 'string', default: 'dist' },
+  channel: { type: 'string' }, profile: { type: 'string', default: 'full' },
+  out: { type: 'string' }, headed: { type: 'boolean' },
   'require-hardware': { type: 'boolean' }, help: { type: 'boolean' },
 } });
 if (values.help) {
   console.log('npm run benchmark:gpu -- [--profile full|short|smoke] [--headed] [--require-hardware] [--out path]');
+  console.log('Build first: npm run build:release; use --dist path to test unpacked production/APK assets.');
   console.log('Windows defaults to installed Chrome; pass --channel msedge to use installed Edge.');
   console.log('Set CHROMIUM_PATH to a compatible local Chromium. MININOITA_SWIFTSHADER=1 is software CI only.');
   process.exit(0);
@@ -23,8 +26,12 @@ const executablePath=process.env.CHROMIUM_PATH||undefined;
 const path = resolve(root, values.out || 'artifacts/gpu-benchmark-' + values.profile + '.json');
 let server, browser;
 try {
-  server = await createServer({ root, server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error' });
-  await server.listen();
+  const dist = resolve(root, values.dist);
+  for (const file of ['thermal-scalar', 'thermal-simd', 'field-solver']) {
+    if (!WebAssembly.validate(await readFile(resolve(dist, 'wasm', file + '.wasm'))))
+      throw Error('Missing or invalid release WASM. Run npm run build:release first.');
+  }
+  server = await preview({ root, build:{ outDir:dist }, preview:{ host:'127.0.0.1', port:0 }, logLevel:'error' });
   const software = process.env.MININOITA_SWIFTSHADER === '1';
   const channel=executablePath?undefined:values.channel??(process.platform==='win32'&&!software?'chrome':undefined);
   browser = await chromium.launch({headless:!values.headed,executablePath,channel,
@@ -45,5 +52,6 @@ try {
     process.exitCode = 2;
   }
 } finally {
-  try { await browser?.close(); } finally { await server?.close(); }
+  try { await browser?.close(); }
+  finally { if (server) await new Promise(resolve => server.httpServer.close(resolve)); }
 }
