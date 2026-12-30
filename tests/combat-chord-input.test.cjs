@@ -14,27 +14,27 @@ test('ground kicks and held dash resolve exactly once on the press frame', () =>
     assert.equal(chord.resolve(200, air, down, dash), undefined);
   }
 });
-test('only an airborne kick waits up to 60 ms, landing settles it immediately', () => {
+test('only an airborne kick waits up to 100 ms, landing settles it immediately', () => {
   const chord = new CombatChord();
-  assert.equal(COMBAT_CHORD_MS, 60);
+  assert.equal(COMBAT_CHORD_MS, 100);
   chord.pressKick(0);
   assert.equal(chord.resolve(0, true, false, false), undefined);
-  assert.equal(chord.resolve(59, true, false, false), undefined);
-  assert.equal(chord.resolve(60, true, true, false), 'AirSlam');
+  assert.equal(chord.resolve(99, true, false, false), undefined);
+  assert.equal(chord.resolve(100, true, true, false), 'AirSlam');
   chord.pressKick(100);
-  assert.equal(chord.resolve(160, true, false, false), 'KeyF');
+  assert.equal(chord.resolve(200, true, false, false), 'KeyF');
   chord.pressKick(200);
   assert.equal(chord.resolve(215, false, false, false), 'KeyF');
 });
-test('hold down then kick, or add downward input at 50ms, both request exactly one airborne slam', () => {
+test('hold down then kick, or add downward input at 80ms, both request exactly one airborne slam', () => {
   const chord = new CombatChord();
   chord.pressKick(0);
   assert.equal(chord.resolve(0, true, true, false), 'AirSlam');
   assert.equal(chord.resolve(1, true, true, false), undefined);
   chord.pressKick(1000);
   assert.equal(chord.resolve(1040, true, false, false), undefined);
-  assert.equal(chord.resolve(1050, true, true, false), 'AirSlam');
-  assert.equal(chord.resolve(1051, true, true, false), undefined);
+  assert.equal(chord.resolve(1080, true, true, false), 'AirSlam');
+  assert.equal(chord.resolve(1081, true, true, false), undefined);
 });
 test('a mid-roll walkable kick is a sweep; expired, repeated and focus-cancelled input is deterministic', () => {
   const chord = new CombatChord();

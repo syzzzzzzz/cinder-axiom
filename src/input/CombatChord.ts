@@ -1,5 +1,5 @@
 /** Delays only an ambiguous kick. Movement, aim, jump and dash stay immediate. */
-export const COMBAT_CHORD_MS = 60;
+export const COMBAT_CHORD_MS = 100;
 export type Strike = 'AirSlam' | 'DashKick' | 'KeyF';
 
 export class CombatChord {
