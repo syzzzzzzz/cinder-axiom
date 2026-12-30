@@ -67,7 +67,25 @@ async function run(ctx, mobile, url) {
       if (m === 10 || world.flags[index] & 2) fire++;
       if (m === 5 && world.flags[index] & 2) burningOil++;
     }
-    return { dx: p.x - s.x, dy: p.y - s.y, ground: p.grounded, hp: p.hp, casts: w.casts,
+    const visible = n => !n.hidden && getComputedStyle(n).visibility === 'visible' &&
+      n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height > 0;
+    const warnings = [...document.querySelectorAll('.world-lettering [data-kind=warning]')]
+      .filter(visible).map(n => n.textContent);
+    const m = document.querySelector('#onboarding-target');
+    const v = window.__GAME_API__.getState().viewport, targetX = s.x + 15 - v.x, targetY = s.y - 7 - v.y;
+    let contactingFire = false;
+    for (let y = Math.floor(p.y); y <= Math.ceil(p.y + p.height); y++)
+      for (let x = Math.floor(p.x); x <= Math.floor(p.x + p.width); x++) {
+        const i = y * world.width + x;
+        if (world.mat[i] === 10 || world.flags[i] & 2) contactingFire = true;
+      }
+    const field = document.querySelector('[data-touch-id=interact]')?.dataset.field;
+    const station = document.querySelector('#riggingDock [data-rig=bench]')?.textContent;
+    return { warnings, contactingFire, burning: p.stains.burning, field, station,
+      markerVisible: visible(m), terminalOnscreen:
+      targetX >= 0 && targetX <= v.width && targetY >= 0 && targetY <= v.height,
+      cause: p.lastDamageSource,
+      dx: p.x - s.x, dy: p.y - s.y, ground: p.grounded, hp: p.hp, casts: w.casts,
       material: w.slots[0].rig.PAYLOAD, guide: g.hidden ? null : Number(g.dataset.step),
       cue: document.body.dataset.guide, status: localStorage.getItem(key), oil, wood, fire, burningOil,
       tick: d.sim.ticks, reload: d.run.parts?.reload?.remaining ?? 0 };
@@ -206,27 +224,60 @@ async function run(ctx, mobile, url) {
     await step();
     peakOilAdded = Math.max(peakOilAdded, (await read()).oil - changed.oil);
   }
-  const reloaded = await check(4);
+  // A real second impact can hurt the player. The observer advances while the guide yields to
+  // immediate danger; returning to the terminal must reveal step 4 without another action.
+  const reloaded = await read();
   assert.equal(reloaded.casts, 2);
   assert.ok(peakOilAdded > 0, JSON.stringify({ changed, reloaded }));
+  const suppressed = reloaded.guide === null;
+  if (reloaded.warnings.length) assert.equal(suppressed, true, 'Danger text must take priority');
+  if (suppressed) {
+    const hurt = reloaded.hp < landing.hp && reloaded.cause &&
+      reloaded.warnings.some(v => v.includes(reloaded.cause));
+    const heat = (reloaded.contactingFire || reloaded.burning > 0) &&
+      reloaded.warnings.includes('高温 · 离开火源');
+    assert.ok((hurt || heat) && reloaded.terminalOnscreen, JSON.stringify(reloaded));
+    assert.equal(reloaded.markerVisible, false);
+    assert.equal(reloaded.cue, undefined);
+  } else assert.equal(reloaded.guide, 4, JSON.stringify(reloaded));
+  console.log('SECOND_CAST', JSON.stringify({ reloaded, suppressed }));
   if (reloaded.dx > 34) { await move(-1, 12); await step(6); }
-  assert.equal((await read()).cue, 'bench');
+  // Hurt feedback lasts 84 simulation ticks, not a timer to fake through. Let all actual physics
+  // continue on the safe side of the threshold and give the same lesson a chance to reappear.
+  let returned = await read();
+  for (let i = 0; i < 44 && returned.guide === null; i++) {
+    await step(4);
+    returned = await read();
+  }
+  const safe = await check(4);
+  assert.equal(safe.casts, reloaded.casts, 'No extra action may advance the guide after the second impact');
+  assert.ok(safe.terminalOnscreen && safe.markerVisible && safe.hp > 0 &&
+    safe.warnings.length === 0, JSON.stringify(safe));
+  console.log('GUIDE_RETURN', JSON.stringify(safe));
+  // The terminal's context is live, even if a spreading fire temporarily masks the guide again.
+  // Approach the safe-side terminal boundary, not the burning cask or some forced context.
+  const compactBench = mobile && await page.locator('#touch-controls').getAttribute('data-compact') === 'true';
+  const usable = q => q.station === '装配终端' && (!compactBench || q.field === 'bench');
+  const approach = [];
+  for (let i = 0; i < 12 && !usable(returned); i++) {
+    await move(returned.dx > -8 ? -1 : 1, 4);
+    await step(2);
+    returned = await read();
+    approach.push({ dx: returned.dx, tick: returned.tick, hp: returned.hp,
+      cue: returned.cue, field: returned.field, station: returned.station });
+  }
+  console.log('GUIDE_TERMINAL', JSON.stringify({ returned, approach }));
+  assert.ok(usable(returned), JSON.stringify({ returned, approach }));
+  assert.equal(returned.casts, reloaded.casts);
+  if (returned.warnings.length) {
+    assert.equal(returned.guide, null);
+    assert.equal(returned.markerVisible, false);
+  } else assert.equal(returned.cue, 'bench', JSON.stringify(returned));
   const prompt = await page.evaluate(() => {
     const { dungeon: d } = window.__MININOITA__;
     return { chest: d.chestNearby, gear: d.gear.nearby?.kind, overExit: d.overExit };
   });
   console.log('TRIAL', JSON.stringify({ reloaded, peakFire, burningOil, peakOilAdded, prompt }));
-  const compactBench = mobile && await page.locator('#touch-controls').getAttribute('data-compact') === 'true';
-  if (compactBench) {
-    const key = page.locator(touchId('interact'));
-    // The front edge of the workshop range can also reach the nearby chest. Walk to the terminal,
-    // rather than forcing the context or calling the bench from inside the chest's interaction zone.
-    for (let i = 0; i < 5 && await key.getAttribute('data-field') !== 'bench'; i++) {
-      await move(-1, 4);
-      await step(2);
-    }
-    assert.equal(await key.getAttribute('data-field'), 'bench');
-  }
   await tap(compactBench ? touchId('interact') : dock('bench'));
   await step();
   assert.equal((await read()).cue, 'fit', await page.evaluate(() => JSON.stringify({
@@ -254,7 +305,8 @@ async function run(ctx, mobile, url) {
   assert.equal((await read()).guide, null);
   assert.deepEqual(issues, []);
   return { steps, skippedThenReplayed: true, landing, peakFire, burningOil, peakOilAdded,
-    material: [initial.material, reloaded.material, completed.material], preview, issues };
+    material: [initial.material, reloaded.material, completed.material], suppression: { suppressed, reloaded, safe },
+    preview, issues };
 }
 
 const server = await preview({ build: { outDir: process.env.FLOW_DIST || 'dist' },
@@ -276,6 +328,8 @@ try {
     } finally { await ctx.close(); }
   }
   assert.ok(results.length, 'No matching U5_VIEW');
+  if (!process.env.U5_VIEW)
+    assert.ok(results.some(r => r.suppression.suppressed), 'Suite must exercise genuine danger suppression');
   if (process.argv[2]) await writeFile(process.argv[2],
     JSON.stringify({ chromium: browser.version(), renderer: 'SwiftShader', lighting: 'legacy', seed, results }, null, 2));
 } finally {
