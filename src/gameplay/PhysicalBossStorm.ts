@@ -97,7 +97,8 @@ export class PhysicalBossStorm {
       bubbles: c.hydrogenParcels, retained: c.oxygenRetained, spent: c.spentCharge };
   }
   restore(d: ReturnType<PhysicalBossStorm['save']>) {
-    if (![d.shardY, d.velocity, d.bz].every(Number.isFinite) || d.shardY < 0 || d.shardY > 812 ||
+    if (![d.shardY, d.velocity, d.bz].every(Number.isFinite) || Math.abs(d.velocity) > 64 ||
+      (d.shardY !== 0 && (d.shardY < 658 || d.shardY >= 812)) ||
       ![d.bubbles, d.retained, d.spent].every(n => Number.isSafeInteger(n) && n >= 0) ||
       !['', '磁反制', '气泡冲击'].includes(d.recovered) || typeof d.pulled !== 'boolean' ||
       d.base.length !== 144 || d.base.some(i => !Number.isInteger(i) || i < 0 || i > 65535) ||

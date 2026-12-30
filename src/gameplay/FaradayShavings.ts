@@ -19,7 +19,9 @@ export class FaradayShavings {
 
   port(s: SimulationEngine) {
     const w = s.world;
+    if (mouth + 4 >= w.height) return;
     for (const x of slots) {
+      if (x >= w.width) continue;
       let clear = true;
       for (let y = mouth - 1; y <= mouth + 4; y++) {
         const m = w.mat[y * w.width + x];
@@ -42,7 +44,7 @@ export class FaradayShavings {
     const w = s.world, fy = Math.floor(this.y);
     for (const [dx, dy] of [[0, 0], [0, -1], [-1, 0], [1, 0], [0, 1]]) {
       const x = this.x + dx, y = fy + dy, i = y * w.width + x;
-      if (w.mat[i] !== M.AIR || !s.brush(x, y, 0, M.IRON, true)) continue;
+      if (x < 0 || x >= w.width || y < 0 || y >= w.height || w.mat[i] !== M.AIR || !s.brush(x, y, 0, M.IRON, true)) continue;
       w.flags[i] |= DETACHED;
       this.onTrace?.('deposit', x, y);
       this.y = 0; this.lodged = false;
@@ -61,7 +63,8 @@ export class FaradayShavings {
       const prev = this.y, next = prev + this.velocity / n, y = Math.floor(next);
       this.onTrace?.('substep', x, next);
       const hit = x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height;
-      if (hit || M.properties[w.mat[y * w.width + x]].phase === 'SOLID' || y > 810) {
+      const outside = x >= w.width || y < 0 || y >= w.height || y > 810;
+      if (hit || outside || M.properties[w.mat[y * w.width + x]].phase === 'SOLID') {
         if (hit) p.hurt(damage, '感应碎片');
         this.trace('impact');
         this.lodged = true;

@@ -115,3 +115,11 @@ test('a collision on the return path is not a strike on the core; blocked settli
   assert.equal(flight.y,0); assert.equal(s.world.mat[659*s.world.width+801],M.IRON);
   assert.equal(s.world.mat[658*s.world.width+800],M.GLASS);
 });
+
+test('the bounded muzzle survey cannot alias a row in undersized worlds, or restore invalid projectiles', () => {
+  const storm = new PhysicalBossStorm(), s = new SimulationEngine(64, 64), good = storm.save();
+  assert.equal(storm.flight.port(s), undefined);
+  for (const invalid of [{ velocity: 1e300 }, { shardY: 17 }, { lane: 900 }, { lodged: true }]) {
+    assert.throws(() => new PhysicalBossStorm().restore({ ...good, ...invalid }), RangeError);
+  }
+});
