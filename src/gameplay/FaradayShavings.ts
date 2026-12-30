@@ -44,7 +44,8 @@ export class FaradayShavings {
     const w = s.world, fy = Math.floor(this.y);
     for (const [dx, dy] of [[0, 0], [0, -1], [-1, 0], [1, 0], [0, 1]]) {
       const x = this.x + dx, y = fy + dy, i = y * w.width + x;
-      if (x < 0 || x >= w.width || y < 0 || y >= w.height || w.mat[i] !== M.AIR || !s.brush(x, y, 0, M.IRON, true)) continue;
+      if (x < 0 || x >= w.width || y < 0 || y >= w.height || w.mat[i] !== M.AIR) continue;
+      if (!s.brush(x, y, 0, M.IRON, true)) continue;
       w.flags[i] |= DETACHED;
       this.onTrace?.('deposit', x, y);
       this.y = 0; this.lodged = false;
