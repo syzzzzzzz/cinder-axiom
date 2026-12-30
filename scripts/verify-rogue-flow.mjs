@@ -4,6 +4,8 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { checkHandset } from './rogue-flow-handset.mjs';
+import { coldRewardChoice } from './reward-choice-browser.mjs';
 import { waitForGame } from './browser-ready.mjs';
 
 const server = await preview({
@@ -26,7 +28,9 @@ try {
   await waitForGame(page);
   const seed = process.env.FLOW_SEED || 'AUDIT-PLAIN';
   const biome = process.env.FLOW_BIOME || 'CORROSIVE';
-  await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  if (process.env.FLOW_NATIVE_RENDER !== '1') {
+    await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
+  }
   const clickVisible = async selector => {
     const target = page.locator(selector);
     await target.waitFor({ state: 'visible' });
@@ -168,15 +172,24 @@ async function playOpening(page, controls) {
     const before = await snap();
     assert.equal(before.state, 'ascend');
     assert.ok(await dialog.locator('[data-power]').count() === 3);
-    assert.ok(await dialog.locator('[data-power="double"]').count() === 1);
+    const cards = await dialog.locator('[data-power]').evaluateAll(nodes =>
+      nodes.map(n => ({ id: n.dataset.power, fit: n.dataset.fit, label: n.querySelector('small').textContent })));
+    assert.ok(cards.some(q => q.fit === 'held' || q.fit === 'global'), JSON.stringify(cards));
+    // Keep the real one-cast/two-bolts check below; later loops cannot offer an already-owned perk.
+    const i = before.owned.includes('double') ? cards.findIndex(q => q.fit === 'held' || q.fit === 'global') :
+      cards.findIndex(q => q.id === 'double');
+    assert.ok(i >= 0, JSON.stringify({ before, cards }));
     await step(6);
     assert.equal((await snap()).activeTicks, before.activeTicks, 'Combat pauses during the choice');
-    await page.keyboard.press('Digit1');
+    if (!ascended.length && process.env.FLOW_COLD_CHOICE === '1') {
+      await coldRewardChoice(page, i, () => step(2));
+    }
+    await page.keyboard.press('Digit' + (i + 1));
     await step(15); // Clear the QA.4 cast guard; no held press is recycled.
     const after = await snap();
     assert.equal(after.state, 'playing');
     assert.ok(after.owned.includes('double'));
-    const row = { before: before.charge, after: after.charge, atTick: before.activeTicks };
+    const row = { before: before.charge, after: after.charge, atTick: before.activeTicks, cards, pick: cards[i].id };
     ascended.push(row);
     console.log('ASCEND', JSON.stringify(row));
   };
@@ -401,80 +414,4 @@ async function collectFirstBeacon(page, { snap, step, setMove }, choose, kind = 
     await page.keyboard.up('w');
   }
   assert.fail('No keyboard pickup of a real beacon: ' + JSON.stringify(await snap()));
-}
-
-
-async function checkHandset(browser, url, seed, biome) {
-  const context = await browser.newContext({
-    viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
-  });
-  const page = await context.newPage();
-  const issues = [];
-  page.on('pageerror', e => issues.push(e.message));
-  try {
-    await page.goto(url + '?skipBench=1&touch=1&native=android');
-    await waitForGame(page);
-    await page.evaluate(async ({ seed, biome }) => {
-      const api = window.__GAME_API__;
-      api.setLightingBackend('legacy');
-      await api.startRoguelike(seed, { biomeId: biome, starterKit: 'oil' });
-      api.setPaused(false);
-    }, { seed, biome });
-    const belt = page.locator('#touch-controls [data-touch-id=wand2]');
-    const main = page.locator('#touch-controls [data-touch-id=wand1]');
-    await page.locator('#touch-controls[data-compact=true][data-mode=play]').waitFor({state:'visible'});
-    assert.equal(await main.isVisible(), true);
-    assert.equal(await belt.isVisible(), false, 'the empty frame has no compact touch control');
-    await page.locator('#riggingDock [data-rig=reload]').tap();
-    await page.waitForFunction(() => window.__MININOITA__.wizard.wands.slots[0].rig.PAYLOAD === 'oil');
-    const state = await page.evaluate(() => {
-      const { wizard } = window.__MININOITA__;
-      const hp = document.querySelector('#wizardHUD').getBoundingClientRect();
-      const bar = document.querySelector('#essence-bar').getBoundingClientRect();
-      const belt = document.querySelector('#touch-controls [data-touch-id=wand2]').getBoundingClientRect();
-      const inside = (r, t) => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
-      return { slots: wizard.wands.slots.length, selected: wizard.wands.selected,
-        barSize: [bar.width, bar.height], hpInside: hp.left >= 0 && hp.top >= 0 && hp.right <= innerWidth,
-        barOverTouch: inside(bar, belt) };
-    });
-    assert.equal(state.slots, 2);
-    assert.equal(state.selected, 0);
-    assert.ok(state.barSize.every(x => x > 0) && state.hpInside && !state.barOverTouch, JSON.stringify(state));
-
-    // Call the production elite-drop generator and stage the player beside the relic.
-    // The desktop route separately proves unassisted combat drops and keyboard pickup.
-    const relic = await page.evaluate(() => {
-      const { dungeon: d, wizard } = window.__MININOITA__, p = wizard.player;
-      const n = d.gear.items.length;
-      d.gear.drop(p.x + 9, p.y + 9, true);
-      const q = d.gear.items.slice(n).find(q => q.kind === 'wand' && q.wand?.affix);
-      if (!q) throw Error('no authored elite relic');
-      p.x = q.x - 3;
-      return { name: q.wand.name, affix: q.wand.affix };
-    });
-    const pickup = page.locator('#touch-controls [data-touch-id=interact][aria-label="拾取"]');
-    await pickup.tap();
-    await belt.waitFor({state:'visible'});
-    assert.equal(await belt.textContent(), '3');
-    const selected = () => page.evaluate(() => {
-      const w = window.__MININOITA__.wizard.wands;
-      return { index: w.selected, name: w.slots[w.selected].name, affix: w.slots[w.selected].affix };
-    });
-    assert.deepEqual(await selected(), { index: 2, ...relic });
-    assert.ok(!await belt.isDisabled());
-    await main.tap();
-    assert.equal((await selected()).index, 0);
-    await belt.tap();
-    const selectedAgain = await selected();
-    assert.deepEqual(selectedAgain, { index: 2, ...relic });
-    assert.equal(await belt.evaluate(e => {
-      const b = e.getBoundingClientRect(), r = document.querySelector('#essence-bar').getBoundingClientRect();
-      return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
-    }), false);
-    assert.deepEqual(issues, []);
-    return { ...state, emptySecondaryHidden: true, relic: selectedAgain, viewport: [844, 390],
-      method: 'Playwright touch emulation; not a handset' };
-  } finally {
-    await context.close();
-  }
 }
