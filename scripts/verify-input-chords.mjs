@@ -150,7 +150,24 @@ async function mobileProfile(browser, url) {
     const slammed = await state(page);
     assert.ok(slammed.diving && !slammed.kicking && slammed.held.cast, JSON.stringify(slammed));
     await touch('touchEnd', [interact, jump, stick, cast]);
-    await until(page, 'slam completes with clean independent release', s => s.grounded && !s.diving, 40);
+    const afterSlam = await until(page, 'slam completes with clean independent release',
+      s => s.grounded && !s.diving, 40);
+
+    // Reverse order: the same trusted touches separated by 80 ms of input-clock time.
+    // The virtual clock controls this boundary; this does not claim a handset latency measurement.
+    await touch('touchStart', [stick, jump]);
+    await until(page, 'airborne for reverse chord', s => !s.grounded && s.y < afterSlam.y - 6, 30);
+    await touch('touchStart', [stick, jump, interact]);
+    const pendingKick = await state(page);
+    assert.ok(!pendingKick.kicking && !pendingKick.diving, JSON.stringify(pendingKick));
+    await page.clock.fastForward(80);
+    await touch('touchMove', [down, jump, interact]);
+    for (let i = 0; i < 30 && !(await state(page)).held.down; i++) await page.waitForTimeout(16);
+    const reverseSlam = await state(page);
+    assert.ok(reverseSlam.diving && !reverseSlam.kicking, JSON.stringify(reverseSlam));
+    tag('REVERSE_CHORD_80MS', reverseSlam);
+    await touch('touchEnd', [interact, jump, stick]);
+    await until(page, 'reverse slam lands', s => s.grounded && !s.diving, 50);
 
     // Slide + kick is an actual kick during the roll, not a queued standalone kick after the roll end.
     await touch('touchStart', [stick, cast, dash]);
@@ -186,7 +203,7 @@ async function mobileProfile(browser, url) {
     assert.equal(cleanup.cancels, 0);
     assert.deepEqual(errors, []);
     const result = { width: 844, height: 390, seed, initial, triple, moving, two, one, landing, airborne,
-      slammed, slide, slideKick, during, loaded, nextCast, cleanup, errors };
+      slammed, reverseSlam, slide, slideKick, during, loaded, nextCast, cleanup, errors };
     tag('MOBILE_PASS', result);
     return result;
   } finally { await context.close(); }
