@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { verifyNamedTouch } from './verify-named-touch.mjs';
 
 const srv = await preview({ build: { outDir: process.env.HOTFIX_DIST || 'dist' },
   preview: { host: '127.0.0.1', port: 0, open: false } });
@@ -26,7 +27,6 @@ try {
     await page.waitForFunction(() => Boolean(window.__GAME_API__));
     await page.evaluate(async () => {
       const api = window.__GAME_API__;
-      api.setLightingBackend('legacy');
       await api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
       api.setPaused(false);
     });
@@ -34,14 +34,19 @@ try {
     await step(3);
     await page.evaluate(() => {
       const { dungeon: d, wizard: { player: p } } = window.__MININOITA__;
-      d.gear.items.push({ kind: 'part', x: p.x + 7, y: p.y, part: 'flux', beacon: true, price: 0 });
+      const item = { kind: 'part', x: p.x + 7, y: p.y, part: 'flux', beacon: true, price: 0 };
+      d.gear.items.push(item);
+      window.letteringTarget = item;
       d.juice.notify('碎裂暴击', p.x + 7, p.y);
       d.juice.notify('NO MANA', -1, -1);
       p.stains.corroded = 45;
     });
     await step(3);
-    const result = await page.evaluate(() => {
-      const labels = [...document.querySelectorAll('.world-lettering span:not([hidden]),#gearComparison:not([hidden])')];
+    const compact = mobile && width > height;
+    const result = await page.evaluate(compact => {
+      // Only the two compact touch layouts deliberately replace the comparison panel with a touch action.
+      const selector = '.world-lettering span:not([hidden])' + (compact ? '' : ',#gearComparison:not([hidden])');
+      const labels = [...document.querySelectorAll(selector)];
       const rails = [...document.querySelectorAll('#wizardHUD,#tacticalMapDock,#dungeonBar,#riggingDock,' +
         '#touch-controls [data-touch-id],#onboarding,#discoveryToast')];
       const stage = document.querySelector('#stage').getBoundingClientRect();
@@ -73,11 +78,12 @@ try {
         text.push(t);
       }
       return { text, sizes, failures };
-    });
+    }, compact);
     console.log(JSON.stringify({ width, height, dpr, ...result }));
     assert.deepEqual(result.failures, []);
     assert.ok(result.text.includes('碎裂暴击'));
-    assert.ok(result.text.some(t => t.includes('交变磁通线圈')));
+    if (compact) console.log('Trusted touch pickup:', await verifyNamedTouch(page, step));
+    else assert.ok(result.text.some(t => t.includes('交变磁通线圈')));
     assert.ok(result.text.some(t => t.includes('酸')));
     assert.ok(!result.text.includes('NO MANA'));
     await page.close();
