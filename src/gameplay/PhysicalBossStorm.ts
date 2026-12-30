@@ -1,3 +1,4 @@
+import { FaradayShavings } from './FaradayShavings';
 import * as M from '../core/materials';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { FaradaicChemistry } from '../physics/FaradaicChemistry';
@@ -12,13 +13,11 @@ export class PhysicalBossStorm {
   private readonly chemistry = new FaradaicChemistry(this.bath.world);
   private readonly current = new ElectricField(this.bath.world);
   private readonly ring = new PhysicalVaultFields();
-  private shardY = 0;
-  private velocity = 0;
-  private pulled = false;
+  readonly flight = new FaradayShavings();
   recovered = '';
   bz = 0;
   get bubbles() { return this.chemistry.hydrogenParcels; }
-  get shard() { return this.shardY; }
+  get shard() { return this.flight.y; }
   constructor(private readonly strikeDamage = 16) {
     this.current.setVoltage(14, 43, 32);
     this.ring.magnetic.coilAmplitude = .5;
@@ -28,8 +27,11 @@ export class PhysicalBossStorm {
     hallBox(s, 784, 642, 4, 4, M.AC_COIL);
     hallBox(s, 812, 642, 4, 4, M.AC_COIL);
   }
+  canCounter(s: SimulationEngine) {
+    return s.world.mat[650 * s.world.width + 800] !== M.MAGNET;
+  }
   counter(s: SimulationEngine) {
-    if (s.world.mat[650 * s.world.width + 800] === M.MAGNET) return false;
+    if (!this.canCounter(s)) return false;
     hallBox(s, 796, 648, 8, 6, M.MAGNET);
     return true;
   }
@@ -72,29 +74,6 @@ export class PhysicalBossStorm {
     return false;
   }
 
-  /** Guided iron shaving. Outbound collision is never credited as a return strike. */
-  private moveShard(s: SimulationEngine, p: Player) {
-    const w = s.world, field = this.ring.magnetic;
-    const ay = field.kelvinY(24, this.shardY - 632) * M.properties[M.IRON].chiM;
-    this.velocity += Math.max(-.38, Math.min(.38, ay * .16)) + .015;
-    if (this.velocity < 0) this.pulled = true;
-    const n = Math.ceil(Math.abs(this.velocity));
-    for (let i = 0; i < n; i++) {
-      this.shardY += this.velocity / n;
-      if (this.pulled && this.shardY <= 659) {
-        this.recovered = '磁反制';
-        this.shardY = 0;
-        return;
-      }
-      const y = Math.floor(this.shardY), hit = 800 >= p.x && 800 < p.x + p.width && y >= p.y && y < p.y + p.height;
-      if (hit || M.properties[w.mat[y * w.width + 800]].phase === 'SOLID' || y > 810) {
-        if (hit) p.hurt(this.strikeDamage, '感应碎片');
-        if (w.mat[(y - 1) * w.width + 800] === M.AIR) s.brush(800, y - 1, 0, M.IRON);
-        this.shardY = 0;
-        return;
-      }
-    }
-  }
   step(s: SimulationEngine, p: Player, age: number) {
     if (this.burning(s)) {
       this.recovered = '气泡冲击';
@@ -105,14 +84,14 @@ export class PhysicalBossStorm {
     const mag = this.ring.magnetic;
     mag.step(s.ticks);
     this.bz = mag.magneticZ(10, 12);
-    if (age % 90 === 45 && !this.shardY) {
-      this.shardY = 660; this.velocity = 1.1; this.pulled = false;
-    }
-    if (this.shardY) this.moveShard(s, p);
+    if (age % 90 === 45 && !this.shard) this.flight.launch(s);
+    if (this.shard && this.flight.advance(s, p, mag, this.strikeDamage)) this.recovered = '磁反制';
   }
   save() {
     const c = this.chemistry;
-    return { shardY: this.shardY, velocity: this.velocity, pulled: this.pulled, recovered: this.recovered, bz: this.bz,
+    const { x, y: shardY, velocity, pulled, lodged } = this.flight;
+    return { shardY, velocity, pulled, ...(x !== 800 ? { lane: x } : {}), ...(lodged ? { lodged } : {}),
+      recovered: this.recovered, bz: this.bz,
       current: Array.from(this.current.snapshot()), magnet: Array.from(this.ring.magnetic.snapshot()),
       faces: Array.from(c.faces, ([k, q]) => ({ k, ...q })), base: Array.from(c.baseExcess),
       bubbles: c.hydrogenParcels, retained: c.oxygenRetained, spent: c.spentCharge };
@@ -125,7 +104,8 @@ export class PhysicalBossStorm {
       d.faces.length > 4608) throw RangeError('Invalid storm state');
     this.current.restore(fieldBytes(d.current));
     this.ring.magnetic.restore(fieldBytes(d.magnet));
-    this.velocity = d.velocity; this.shardY = d.shardY; this.pulled = d.pulled;
+    this.flight.velocity = d.velocity; this.flight.y = d.shardY; this.flight.pulled = d.pulled;
+    this.flight.restore(d.lane, d.lodged);
     this.bz = d.bz; this.recovered = d.recovered;
     const c = this.chemistry;
     c.hydrogenParcels = c.waterParcels = d.bubbles;

@@ -20,17 +20,20 @@ export class PhysicalBossNode {
   get broken() { return this.release !== ''; }
   constructor(readonly x: number) {}
 
+  canSupply(s: SimulationEngine) {
+    const w = s.world, center = this.y * w.width + this.x;
+    return !this.broken && w.mat[center] !== M.AC_COIL && w.mat[center - 12] !== M.VOLTAGE_SRC;
+  }
+
   // Rebuild a vandalized cold socket at the foundry, not the already discharged nodes.
   supply(s: SimulationEngine) {
-    if (this.broken) return false;
+    if (!this.canSupply(s)) return false;
     const m = this.field.read(s.world, this.x - 24, this.y - 26);
     if (!this.molten && (m[33 * 48 + 24] !== M.SOLDER || !this.field.connected(33 * 48 + 19,
       33 * 48 + 28, true) || m[33 * 48 + 19] !== M.GRAPHITE || m[33 * 48 + 28] !== M.GRAPHITE)) {
       nodeFixture(s, this.x);
       this.induction = this.joule = 0;
     }
-    if (m[26 * 48 + 12] === M.VOLTAGE_SRC) return false;
-    if (m[26 * 48 + 24] === M.AC_COIL) return false;
     hallBox(s, this.x - 2, this.y - 2, 4, 4, M.AC_COIL);
     return true;
   }

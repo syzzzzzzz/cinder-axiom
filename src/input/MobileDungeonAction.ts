@@ -1,3 +1,5 @@
+import { PhysicalBoss, type FaradayAction } from '../gameplay/PhysicalBoss';
+import { faradayTarget } from '../gameplay/DungeonBossHost';
 import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
 import { mountainAction } from '../gameplay/HolyMountain';
 import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
@@ -7,7 +9,7 @@ import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
 
 type Point = { x: number; y: number };
-export type FieldAction = Point & { kind: 'use' | 'bench' | 'fill'; label: string };
+export type FieldAction = Point & { kind: 'use' | 'bench' | 'fill' | 'boss'; label: string; socket?: FaradayAction };
 
 export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction | undefined {
   const d = s.dungeon, p = d.wizard.player;
@@ -16,6 +18,11 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
     ({ x: q.x, y: q.y, kind, label });
   const gear = d.gear.nearby;
   if (gear?.beacon) return target(gear, '拾取');
+  const socket = faradayTarget(d);
+  if (socket) {
+    const label = socket.kind === 'coil' ? line('装线圈', 'Coil') : line('放磁锚', 'Magnet');
+    return { ...target(socket, label, 'boss'), socket };
+  }
   if (d.overExit) return target(d.boss?.core ?? d.layout.exit, '下潜');
   const offer = mountainAction(d);
   if (offer) return target(offer, offer.label);
@@ -39,3 +46,9 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
 }
 
 export function nearbyMobileMedium(s: GameSession) { return nearbyCartridge(s.dungeon); }
+
+export function useFaradayAction(s: GameSession, socket: FaradayAction | undefined) {
+  const d = s.dungeon;
+  if (!socket || d.run.state !== 'playing' || d.wizard.player.dead || d.gear.nearby?.beacon) return false;
+  return d.boss instanceof PhysicalBoss && d.boss.supply(d.wizard.player, socket);
+}

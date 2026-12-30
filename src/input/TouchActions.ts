@@ -1,3 +1,4 @@
+import { faradayTarget } from '../gameplay/DungeonBossHost';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
@@ -8,6 +9,7 @@ import { interaction } from './TouchState';
 export function nearInteraction(s: GameSession) {
   if (!s.isDungeon() || s.pendingStarter) return false;
   const d = s.dungeon;
+  if (d.run.state === 'playing' && faradayTarget(d)) return true;
   return interaction(d.run.state === 'playing', s.lore.plaqueAvailable(),
     d.overExit, d.chestNearby, !!d.nearContract, !!d.gear.nearby || !!nearbyStation(d) || VaultScene.nearby(d));
 }

@@ -1,6 +1,6 @@
 import { CombatChord } from './CombatChord';
 import { readyRig } from '../gameplay/ModularWeapons';
-import { mobileDungeonAction, nearbyMobileMedium, type FieldAction } from './MobileDungeonAction';
+import { mobileDungeonAction, nearbyMobileMedium, useFaradayAction, type FieldAction } from './MobileDungeonAction';
 import { markTouchGlyph } from '../ui/TouchGlyphs';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { isMiningWand } from '../gameplay/WandSafety';
@@ -209,11 +209,15 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (p.rolling || !p.grounded && state.down) return action('kick');
       const now = mobileDungeonAction(s, nearbyMobileMedium(s));
       if (field?.kind !== now?.kind || field?.label !== now?.label) return;
+      if (now?.kind === 'boss') { useFaradayAction(s, field?.socket); return; }
       if (now?.kind === 'bench') hud.openRigging();
       else if (now?.kind === 'fill') hud.rigging.scoop();
       else if (now && (now.label !== '阅读' || !s.lore.key('KeyE', false))) actions.enterPortal();
       else if (!now) action('kick');
       return;
+    }
+    if (id === 'interact' && !compact() && field?.kind === 'boss') {
+      useFaradayAction(s, field.socket); return;
     }
     if (id === 'interact' && nearInteraction(s) &&
         (s.dungeon.gear.nearby?.beacon || !s.lore.key('KeyE', false))) actions.enterPortal();
@@ -385,9 +389,11 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     if (condensed) mobileField();
     else {
       delete keys.interact.dataset.combatAction;
-      if (keys.interact.textContent !== KEY_NAMES.interact) {
-        keys.interact.textContent = KEY_NAMES.interact;
-        keys.interact.setAttribute('aria-label', KEY_NAMES.interact);
+      field = s.isDungeon() ? mobileDungeonAction(s) : undefined;
+      const label = field?.kind === 'boss' ? field.label : KEY_NAMES.interact;
+      if (keys.interact.textContent !== label) {
+        keys.interact.textContent = label;
+        keys.interact.setAttribute('aria-label', label);
       }
     }
     if (m === 'play' && s.isDungeon() && !condensed) {

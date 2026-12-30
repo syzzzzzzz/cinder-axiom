@@ -11,3 +11,17 @@
 #crucibleCore::-moz-progress-bar {background:#a63148}
 .cr-hud p {margin:2px 0;color:#c2dce0}.cr-hud small {color:#d9cdb9}
 .cr-hud[data-warning=true] p {color:#ffb581;font-weight:bold}
+.cr-hud .cr-compact { display:none; }
+@media (orientation:landscape) {
+  body.touch-enabled[data-mode=ROGUELIKE] #crucibleHud:not([hidden]) {
+    position:fixed; z-index:10; left:50%; top:calc(env(safe-area-inset-top) + 45px);
+    box-sizing:border-box; margin:0; width:max-content; max-width:calc(100% - 338px);
+    transform:translateX(-50%); padding:2px 8px; pointer-events:none;
+    font:600 13px/1.4 var(--alch-font,system-ui); background:rgba(11,13,18,.72);
+    color:#f2e8d5; border:1px solid rgba(204,164,96,.42); border-radius:12px;
+  }
+  body.touch-enabled[data-mode=ROGUELIKE] #crucibleHud > :not(.cr-compact) { display:none; }
+  body.touch-enabled[data-mode=ROGUELIKE] #crucibleHud .cr-compact {
+    display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+}

@@ -39,4 +39,6 @@ export function attachDungeonBoss(d: DungeonLab) {
   if (d.boss) chamberEntered(d);
   bindDungeonBoss(d);
 }
-export const supportsBossInteraction = (d: DungeonLab) => d.boss instanceof PhysicalBoss && !d.boss.dead;
+export function faradayTarget(d: DungeonLab) {
+  return d.boss instanceof PhysicalBoss ? d.boss.supplyTarget(d.wizard.player) : undefined;
+}

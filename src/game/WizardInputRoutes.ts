@@ -1,6 +1,6 @@
 import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
 import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
-import { supportsBossInteraction } from '../gameplay/DungeonBossHost';
+import { faradayTarget } from '../gameplay/DungeonBossHost';
 import { DungeonCombat } from '../gameplay/DungeonCombat';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
@@ -41,7 +41,8 @@ export function createWizardInputRoutes(
     if (session.qaOpen || session.benchmarkActive || !wizardPlaying() || hud.riggingBench.visible ||
         document.querySelector('dialog[open]')) return;
     const loot = session.isDungeon() && code === 'KeyE' && session.dungeon.gear.nearby?.beacon;
-    if (!loot && session.lore.key(code, false)) return;
+    const socket = session.isDungeon() && code === 'KeyE' && faradayTarget(session.dungeon);
+    if (!loot && !socket && session.lore.key(code, false)) return;
     if (session.isDungeon() && !hud.hub.drawerOpen && !session.paused) {
       if (code === 'KeyF') {
         const now = performance.now();
@@ -66,7 +67,7 @@ export function createWizardInputRoutes(
       const interact = code === 'KeyE' || d.wizard.player.grounded;
       if ((interact && (d.overExit || d.chestNearby >= 0 || d.nearContract)) || (code === 'KeyE' &&
           (nearestChain(d) || nearestEvent(d) ||
-           d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || supportsBossInteraction(d) ||
+           d.gear.nearby || VaultScene.nearby(d) || nearbyStation(d) || socket ||
             d.biomeContraptions?.nearPressure(d.wizard.player.x + 3, d.wizard.player.y + 6)))) {
         actions.enterPortal();
         return;

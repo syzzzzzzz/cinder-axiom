@@ -14,6 +14,9 @@ import { nodeX } from './PhysicalBossHall';
 import { PhysicalBossNode } from './PhysicalBossNode';
 import { PhysicalBossStorm } from './PhysicalBossStorm';
 
+export type FaradayAction = { id: number; kind: 'coil' | 'magnet'; x: number; y: number };
+const coilSites: FaradayAction[] = nodeX.map((x, id) => ({ id, kind: 'coil', x, y: 704 }));
+const magnetSite: FaradayAction = { id: 3, kind: 'magnet', x: 800, y: 651 };
 const phases = ['磁约束铁壳', '楞次风暴', '裸露熔核', '感应已熄灭'];
 export class PhysicalBoss {
   declare rings?: Rings;
@@ -76,14 +79,27 @@ export class PhysicalBoss {
       this.phase === 2 ? '靠近核下 E 放磁锚反弹铁屑 · 或点燃电解气泡' :
       this.dead ? '出口已解封' : '失磁 · 击破熔核';
   }
-  supply(p: Player) {
-    if (p.dead) return false;
+  /** One read-only selector drives touch CTA, keyboard eligibility and the compass. */
+  supplyTarget(p: Player, reachable = true): FaradayAction | undefined {
+    if (p.dead) return;
     const x = p.x + p.width / 2, y = p.y + p.height / 2;
-    if (this.phase === 1) {
-      for (const a of this.anchors) if (Math.hypot(x - a.x, y - a.y) < 46) return a.supply(this.sim);
+    if (this.phase === 2) {
+      if (this.storm.canCounter(this.sim) && (!reachable || (x - 800) ** 2 + (y - 651) ** 2 < 67 ** 2)) {
+        return magnetSite;
+      }
+    } else if (this.phase === 1) {
+      let best: FaradayAction | undefined, distance = reachable ? 46 ** 2 : Infinity;
+      for (const q of coilSites) {
+        const r = (x - q.x) ** 2 + (y - q.y) ** 2;
+        if (r < distance && this.anchors[q.id].canSupply(this.sim)) { best = q; distance = r; }
+      }
+      return best;
     }
-    if (this.phase === 2 && Math.hypot(x - 800, y - 651) < 67) return this.storm.counter(this.sim);
-    return false;
+  }
+  supply(p: Player, expected?: FaradayAction) {
+    const q = this.supplyTarget(p);
+    if (!q || expected && expected !== q) return false;
+    return q.kind === 'coil' ? this.anchors[q.id].supply(this.sim) : this.storm.counter(this.sim);
   }
   private damage(n: number) {
     if (this.phase !== 3 || !Number.isFinite(n) || n <= 0) return;
@@ -165,7 +181,7 @@ export class PhysicalBoss {
     const d = this.data;
     for (const a of this.anchors) {
       c.fillStyle = a.broken ? '#f59b57' : '#94fff3';
-      const title = a.release || (a.induction + a.joule ? '加热中' : 'E · 稳压节点');
+      const title = a.release || (!a.canSupply(this.sim) || a.induction + a.joule ? '升温中' : '稳压节点');
       worldLabel(c, title, a.x, a.y - 19, 'action', c.fillStyle);
       if (a.broken) continue;
       for (let k = 0; k < 20; k++) {
@@ -175,9 +191,10 @@ export class PhysicalBoss {
     }
     if (this.phase === 2) {
       c.fillStyle = this.storm.bz > 0 ? '#ffa789' : '#74f0fc';
-      worldLabel(c, 'E · 磁锚', 800, 681, 'action', c.fillStyle);
-      if (d.stormTicks % 90 < 45) for (let y = 658; y < 714; y += 5) c.fillRect(799, y, 2, 2);
-      if (this.storm.shard) c.fillRect(798, this.storm.shard | 0, 4, 4);
+      worldLabel(c, this.storm.canCounter(this.sim) ? '安放磁锚' : '磁锚已就位', 800, 681, 'action', c.fillStyle);
+      const port = this.storm.flight.port(this.sim);
+      if (port && d.stormTicks % 90 < 45) for (let y = 658; y < 714; y += 5) c.fillRect(port - 1, y, 2, 2);
+      if (this.storm.shard) c.fillRect(this.storm.flight.x - 2, this.storm.shard | 0, 4, 4);
     }
     if (d.warn) {
       c.strokeStyle = '#ff8e77'; c.beginPath(); c.moveTo(800, 620); c.lineTo(d.aimX, d.aimY);
@@ -190,7 +207,7 @@ export class PhysicalBoss {
     c.restore();
   }
   snapshot() {
-    return { ...(this.rings ? { variantId:this.variantId, rings:{...this.rings} } : {}),
+    return { encounter: 'faraday' as const, ...(this.rings ? { variantId:this.variantId, rings:{...this.rings} } : {}),
       name: this.name, hp: this.hp, maxHp: this.maxHp, shellHp: this.shellHp, shellMax: this.shellMax,
       x: this.x, y: this.y, phase: this.phase, phaseText: phases[this.phase - 1], dead: this.dead,
       hint: this.hint, anchors: this.anchors.map(a => a.snapshot()),

@@ -1,3 +1,4 @@
+import { faradayTarget } from '../gameplay/DungeonBossHost';
 import { showIntro,setupDialogue } from '../ui/DialogueView';
 import { nearestChain } from '../gameplay/events/MultiActChainRuntime';
 import { nearestEvent } from '../gameplay/events/RandomEventSolvers';
@@ -167,7 +168,7 @@ export function createRunMode(
     const layout = d.layout, floor = d.run.floor;
     const player = d.wizard.player;
     const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
-    if (!d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
+    if (!faradayTarget(d) && !d.gear.nearby?.beacon && !d.overExit && d.chestNearby < 0 && !d.nearContract && !valve &&
         !nearestChain(d) && !nearestEvent(d) && nearbyStation(d) && hud.openRigging()) return;
     if (!d.enter()) return;
     const changed = before !== d.tower || layout !== d.layout || floor !== d.run.floor ||

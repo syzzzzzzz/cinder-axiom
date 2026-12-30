@@ -1,3 +1,4 @@
+import { PhysicalBoss } from './PhysicalBoss';
 import { stations } from './DungeonRigging';
 import type { DungeonLab } from './DungeonLab';
 import type { Enemy } from './EnemyBody';
@@ -21,7 +22,10 @@ export function wayfinderTarget(d: DungeonLab, reward = true): Objective {
     nearest = distance;
     target.kind = kind; target.x = x; target.y = y;
   }
-  if (d.boss && !d.boss.dead) return { kind: 'boss', x: d.boss.x, y: d.boss.y };
+  if (d.boss && !d.boss.dead) {
+    const q = d.boss instanceof PhysicalBoss ? d.boss.supplyTarget(p, false) : undefined;
+    return { kind: 'boss', x: q?.x ?? d.boss.x, y: q?.y ?? d.boss.y };
+  }
   if (d.tower?.cathedral) {
     for (const q of Object.values(d.tower.cathedral.portals)) consider('exit', q.x+q.width/2, q.y+q.height/2);
     return target;
