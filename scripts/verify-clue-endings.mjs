@@ -99,6 +99,12 @@ async function verify(viewport, lang, truth) {
     window.__GAME_API__.stepTicks(1);
   });
   assert.match(await page.locator('#bossDrama').textContent(), lang === 'en' ? /Laws melt/ : /规则正在/);
+  // Assisted summary fixture: three generic environment kills and one direct,
+  // no specific chain/breach/backdraft. The actual ending must use the run-wide ratio.
+  await page.evaluate(() => {
+    const d = window.__MININOITA__.dungeon;
+    d.run.kills = 4; d.run.envKills = 3;
+  });
   const activated = await page.evaluate(() => {
     const d = window.__MININOITA__.dungeon, b = d.boss;
     b.core.hurt(500,'SPARK_BOLT');
@@ -136,6 +142,10 @@ async function verify(viewport, lang, truth) {
     const b = document.querySelector('#endingSequence section').getBoundingClientRect();
     return c.right <= b.left;
   }), 'canvas must not cover the ending text or controls');
+  const displayed = await page.locator('#endingSequence output').textContent();
+  const expected = await page.evaluate(() => Math.round(100 * window.__MININOITA__.dungeon.run.summary().envRatio));
+  assert.ok(expected > 0, 'environmental fixture must remain represented');
+  assert.match(displayed, new RegExp('(?:Field kills |物理击杀 )' + expected + '%'));
   const chapter = await page.locator('#endingSequence').getAttribute('data-ending');
   assert.equal(chapter, truth ? 'ending_true_axiom' : 'ending_ascend');
   assert.ok(await page.evaluate(() => {

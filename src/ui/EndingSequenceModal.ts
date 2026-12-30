@@ -63,8 +63,7 @@ export function showEnding(d: DungeonLab, id: EndingId, choose: (action: Choice)
   line('h2', chapter.title).id = 'endingTitle';
   line('p', chapter.text);
   const run = d.run.summary();
-  const k = d.runKillKinds;
-  const ratio = run.kills ? Math.round(100 * (k.chain + k.breach + k.backdraft) / run.kills) : 0;
+  const ratio = Math.round(100 * run.envRatio);
   const time = Math.floor(run.seconds / 60) + ':' + String(run.seconds % 60).padStart(2, '0');
   line('output', 'Depth ' + run.floor + '   ·   ' + time + local('   ·   物理击杀 ', '   ·   Field kills ') + ratio + '%');
   line('small', weapon(d));
