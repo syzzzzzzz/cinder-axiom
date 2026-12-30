@@ -20,21 +20,38 @@ export class PhysicalBossNode {
   get broken() { return this.release !== ''; }
   constructor(readonly x: number) {}
 
-  canSupply(s: SimulationEngine) {
-    const w = s.world, center = this.y * w.width + this.x;
-    return !this.broken && w.mat[center] !== M.AC_COIL && w.mat[center - 12] !== M.VOLTAGE_SRC;
+  private damaged(s: SimulationEngine) {
+    if (this.molten) return false;
+    const w = s.world, row = (this.y + 7) * w.width + this.x;
+    if (w.mat[row] !== M.SOLDER || w.mat[row - 5] !== M.GRAPHITE || w.mat[row + 4] !== M.GRAPHITE) {
+      return true;
+    }
+    // The intact straight bridge is the common path. Only trace bypasses once it has a real gap.
+    for (let dx = -4; dx < 4; dx++) {
+      if (M.properties[w.mat[row + dx]].sigma <= 0) {
+        return !this.field.connectedAt(w, this.x - 24, this.y - 26, 33 * 48 + 19, 33 * 48 + 28);
+      }
+    }
+    return false;
   }
+  supplyMode(s: SimulationEngine) {
+    if (this.broken) return;
+    const w = s.world, center = this.y * w.width + this.x;
+    const powered = w.mat[center] === M.AC_COIL || w.mat[center - 12] === M.VOLTAGE_SRC;
+    if (!powered) return 'coil';
+    if (this.damaged(s)) return 'repair';
+  }
+  canSupply(s: SimulationEngine) { return !!this.supplyMode(s); }
 
-  // Rebuild a vandalized cold socket at the foundry, not the already discharged nodes.
+  // An installed source is not a reason to abandon an otherwise repairable cold circuit.
   supply(s: SimulationEngine) {
-    if (!this.canSupply(s)) return false;
-    const m = this.field.read(s.world, this.x - 24, this.y - 26);
-    if (!this.molten && (m[33 * 48 + 24] !== M.SOLDER || !this.field.connected(33 * 48 + 19,
-      33 * 48 + 28, true) || m[33 * 48 + 19] !== M.GRAPHITE || m[33 * 48 + 28] !== M.GRAPHITE)) {
+    const mode = this.supplyMode(s);
+    if (!mode) return false;
+    if (mode === 'repair' || this.damaged(s)) {
       nodeFixture(s, this.x);
       this.induction = this.joule = 0;
     }
-    hallBox(s, this.x - 2, this.y - 2, 4, 4, M.AC_COIL);
+    if (mode === 'coil') hallBox(s, this.x - 2, this.y - 2, 4, 4, M.AC_COIL);
     return true;
   }
 

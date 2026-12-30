@@ -30,6 +30,15 @@ test('Faraday uses a read-only, phase/identity-checked target (not proximity to 
   assert.equal(b.supplyTarget(player), undefined, 'installed socket no longer steals the kick');
   assert.equal(b.supply(player,first), false);
   assert.equal(wayfinderTarget(d).x, 800);
+  w.set(644, 711, M.AIR); // A live coil, but its cold solder bridge was cut.
+  const repair = b.supplyTarget(player);
+  assert.equal(repair.kind, 'repair');
+  assert.equal(w.mat[711*w.width+644], M.AIR, 'preview must not repair');
+  assert.equal(b.supply(player, first), false, 'old coil action cannot perform a new repair');
+  assert.equal(b.supply(player, repair), true);
+  assert.equal(w.mat[711*w.width+644], M.SOLDER);
+  assert.equal(w.mat[704*w.width+644], M.AC_COIL);
+  assert.equal(b.supplyTarget(player), undefined);
   w.set(788,704,M.VOLTAGE_SRC);
   assert.equal(b.supplyTarget(at(800,704)), undefined, 'existing powered alternative is not overwritten');
   assert.equal(wayfinderTarget(d).x, 956);

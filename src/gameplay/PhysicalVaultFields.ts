@@ -30,7 +30,15 @@ export class PhysicalVaultFields {
 
   /** Exact four-connected test. Molten solder is conductive until it drains. */
   connected(start: number, end: number, electrical: boolean) {
-    const mat = this.local.mat, q = this.queue, visited = this.visited;
+    const mat = this.local.mat;
+    return this.flood(start, end, electrical, i => mat[i]);
+  }
+  /** Read the live world without touching the local solver grid; scratch visitation is not physical state. */
+  connectedAt(w: GridWorld, ox: number, oy: number, start: number, end: number) {
+    return this.flood(start, end, true, i => w.mat[(oy + Math.floor(i / 48)) * w.width + ox + i % 48]);
+  }
+  private flood(start: number, end: number, electrical: boolean, sample: (i: number) => number) {
+    const q = this.queue, visited = this.visited;
     visited.fill(0);
     let n = 1;
     q[0] = start;
@@ -41,8 +49,8 @@ export class PhysicalVaultFields {
       for (let d = 0; d < 4; d++) {
         if (d === 0 && p % 48 === 0 || d === 1 && p % 48 === 47) continue;
         const k = p + (d === 0 ? -1 : d === 1 ? 1 : d === 2 ? -48 : 48);
-        if (k < 0 || k >= mat.length || visited[k]) continue;
-        const m = M.properties[mat[k]];
+        if (k < 0 || k >= 48 * 48 || visited[k]) continue;
+        const m = M.properties[sample(k)];
         if (electrical ? m.sigma <= 0 : !m.loadBearing) continue;
         q[n++] = k;
         visited[k] = 1;

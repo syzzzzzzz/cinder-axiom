@@ -20,7 +20,8 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   if (gear?.beacon) return target(gear, '拾取');
   const socket = faradayTarget(d);
   if (socket) {
-    const label = socket.kind === 'coil' ? line('装线圈', 'Coil') : line('放磁锚', 'Magnet');
+    const label = socket.kind === 'repair' ? line('修节点', 'Repair') :
+      socket.kind === 'coil' ? line('装线圈', 'Coil') : line('放磁锚', 'Magnet');
     return { ...target(socket, label, 'boss'), socket };
   }
   if (d.overExit) return target(d.boss?.core ?? d.layout.exit, '下潜');

@@ -14,8 +14,9 @@ import { nodeX } from './PhysicalBossHall';
 import { PhysicalBossNode } from './PhysicalBossNode';
 import { PhysicalBossStorm } from './PhysicalBossStorm';
 
-export type FaradayAction = { id: number; kind: 'coil' | 'magnet'; x: number; y: number };
+export type FaradayAction = { id: number; kind: 'coil' | 'repair' | 'magnet'; x: number; y: number };
 const coilSites: FaradayAction[] = nodeX.map((x, id) => ({ id, kind: 'coil', x, y: 704 }));
+const repairs = coilSites.map((q): FaradayAction => ({ ...q, kind: 'repair' }));
 const magnetSite: FaradayAction = { id: 3, kind: 'magnet', x: 800, y: 651 };
 const phases = ['磁约束铁壳', '楞次风暴', '裸露熔核', '感应已熄灭'];
 export class PhysicalBoss {
@@ -91,7 +92,9 @@ export class PhysicalBoss {
       let best: FaradayAction | undefined, distance = reachable ? 46 ** 2 : Infinity;
       for (const q of coilSites) {
         const r = (x - q.x) ** 2 + (y - q.y) ** 2;
-        if (r < distance && this.anchors[q.id].canSupply(this.sim)) { best = q; distance = r; }
+        if (r >= distance) continue;
+        const mode = this.anchors[q.id].supplyMode(this.sim);
+        if (mode) { best = mode === 'repair' ? repairs[q.id] : q; distance = r; }
       }
       return best;
     }
@@ -99,7 +102,7 @@ export class PhysicalBoss {
   supply(p: Player, expected?: FaradayAction) {
     const q = this.supplyTarget(p);
     if (!q || expected && expected !== q) return false;
-    return q.kind === 'coil' ? this.anchors[q.id].supply(this.sim) : this.storm.counter(this.sim);
+    return q.kind === 'magnet' ? this.storm.counter(this.sim) : this.anchors[q.id].supply(this.sim);
   }
   private damage(n: number) {
     if (this.phase !== 3 || !Number.isFinite(n) || n <= 0) return;
