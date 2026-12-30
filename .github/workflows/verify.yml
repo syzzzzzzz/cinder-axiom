@@ -12,7 +12,7 @@ jobs:
   verify:
     name: Linux software WebGL2 and deterministic TS
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,6 +87,18 @@ jobs:
         run: node scripts/verify-living-resources.mjs "$RUNNER_TEMP/living-resources.json"
       - name: Play all four tutorial steps using desktop and touch input
         run: node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding.json"
+      - name: Check Faraday touch supplies, physical return and combat in both landscape sizes
+        run: FARADAY_EVIDENCE="$RUNNER_TEMP/faraday" node scripts/verify-faraday-touch.mjs
+      - name: Check exact loot, visible death cause and restart on mobile
+        run: node scripts/verify-soak-player-ux.mjs
+      - name: Check ending summary and actions in both languages
+        run: node scripts/verify-clue-endings.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: faraday-mobile
+          path: ${{ runner.temp }}/faraday
+          if-no-files-found: warn
       - name: Check world lettering and named touch pickup
         id: lettering
         shell: bash
