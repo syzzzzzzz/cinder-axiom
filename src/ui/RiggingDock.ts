@@ -93,7 +93,9 @@ export class RiggingDock {
     const state = q ? t('换弹中') : slot?.overheated ? t('过热 · 冷却中') : id ? term(PARTS[id].name) : t('无弹仓');
     const volume = slot?.aliquot ?? 0;
     // Zero harvested cells is not an empty base payload: it still fires.
-    const labelText = state + (volume > 0 ? line(' · 灌装 +', ' · dose +') + volume : '');
+    const suffix = volume > 0 ? line(' · 灌装 +', ' · dose +') + volume :
+      id && !q && !slot?.overheated ? line(' · 常备', ' · base') : '';
+    const labelText = state + suffix;
     if (this.reload.firstChild?.textContent !== labelText) {
       if (this.reload.firstChild === this.level) this.reload.prepend(document.createTextNode(labelText));
       else if (this.reload.firstChild) this.reload.firstChild.textContent = labelText;

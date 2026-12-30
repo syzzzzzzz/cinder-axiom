@@ -1,6 +1,7 @@
 // Collapse repetitions for presentation only; keep the physics incident journal and its order intact.
 export function deathCause(events: readonly string[] | undefined, cause: string, en = false) {
-  const chain = events?.length ? events : [cause];
+  const prior = events?.at(-1);
+  const chain = !events?.length ? [cause] : !cause || prior?.startsWith(cause) ? events : [...events, cause];
   const groups: { label: string; count: number }[] = [];
   for (const label of chain) {
     const prior = groups.at(-1);

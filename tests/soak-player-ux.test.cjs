@@ -72,6 +72,7 @@ test('visible incident summary preserves causal order; lift feedback identifies 
   const journal = ['火焰', '火焰', '刚体砸击'];
   assert.equal(deathCause(journal, '刚体砸击'), '最后 2 秒：火焰 ×2 → 刚体砸击');
   assert.deepEqual(journal, ['火焰', '火焰', '刚体砸击']);
+  assert.equal(deathCause(['沾油'], '坠落'), '最后 2 秒：沾油 → 坠落');
   assert.equal(liftLimit(true, 90, .3, ''), 'pressure');
   assert.equal(liftLimit(true, 90, 2, 'pressure'), 'pressure');
   assert.equal(liftLimit(true, .5, 80, ''), 'stamina');

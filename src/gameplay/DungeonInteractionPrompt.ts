@@ -13,6 +13,12 @@ export { VaultScene } from './DungeonVaultPlacement';
 export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox: number, oy: number) {
     drawDungeonVault(d,c);
     const player = d.wizard.player;
+    // Ongoing challenges are readable at their seal, but do not advertise an unavailable action.
+    const room = d.contract;
+    if (room && !room.actionable && (room.state === 'offered' || room.state === 'active') &&
+        room.nearby(player.x + 3, player.y + 6)) {
+      worldLabel(c, room.prompt, room.pos.x, room.pos.y - 12, 'trait', '#c8b799');
+    }
     const valve = d.biomeContraptions?.nearPressure(player.x + 3, player.y + 6);
     if (valve && !d.overExit && d.chestNearby < 0) {
       const text = valve.d.kind === 'sluice' ? t('放水泄压') : valve.on ? t('关闭风阀') : t('开启风阀');
@@ -37,6 +43,13 @@ export function localContract(p: Point, room: OptionalRoom | undefined) {
   return !!room?.actionable && room.nearby(p.x + 3, p.y + 6);
 }
 type Point = {x:number;y:number};
+
+export function currentContract(p: Point, cursed: OptionalRoom | undefined, challenge: OptionalRoom | undefined) {
+  if (localContract(p, cursed)) return cursed;
+  if (localContract(p, challenge)) return challenge;
+  if (challenge?.state === 'offered' && challenge.nearby(p.x + 3, p.y + 6)) return challenge;
+  return challenge?.state === 'ready' ? challenge : cursed;
+}
 
 export function dungeonAccidentReport(d: DungeonLab) {
   const r = d.run, report = r.summary(d.wizard.wands), player = d.wizard.player, breach = d.runKillKinds.breach;

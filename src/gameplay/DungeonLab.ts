@@ -46,7 +46,8 @@ import { GroundGearPool } from './GroundGear';
 import { OptionalRoom } from './OptionalRoom';
 import { WizardLab } from './WizardLab';
 import { type DungeonCue } from './DungeonAudioCues';
-import { drawDungeonPrompt, localContract, dungeonAccidentReport, VaultScene } from './DungeonInteractionPrompt';
+import { currentContract, drawDungeonPrompt, localContract,
+  dungeonAccidentReport, VaultScene } from './DungeonInteractionPrompt';
 import { configureDepthGradient } from './BiomeClimate';
 import { BiomeContraptions } from './BiomeContraptions';
 import type { LandmarkId } from './Landmarks';
@@ -316,9 +317,7 @@ export class DungeonLab {
       p.y < e.y + e.height && p.y + p.height > e.y;
   }
   get contract() {
-    if (localContract(this.wizard.player,this.cursed)) return this.cursed;
-    if (localContract(this.wizard.player,this.challenge) || this.challenge?.state === 'ready') return this.challenge;
-    return this.cursed;
+    return currentContract(this.wizard.player, this.cursed, this.challenge);
   }
   get nearContract() {
     return this.run.state === 'playing' && Boolean(localContract(this.wizard.player,this.contract));

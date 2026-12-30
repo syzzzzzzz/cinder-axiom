@@ -137,7 +137,7 @@
   #touch-controls[data-mode=play][data-compact=true] [data-touch-id=interact][data-field=gear] {
     --tx: auto !important; left: auto; right: 88px; top: calc(100% - 137px); transform: translateY(-50%);
     width: max-content; max-width: min(175px, calc(25vw - 88px)); height: auto; min-height: 44px;
-    padding: 3px 5px; border-radius: 8px; opacity: .94;
+    padding: 3px 5px; border-radius: 8px;
     white-space: pre-line; overflow-wrap: anywhere; background: #151319e3; text-align: left;
   }
 }
