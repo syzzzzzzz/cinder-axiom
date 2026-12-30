@@ -245,7 +245,11 @@ async function run(ctx, mobile, url) {
   // Hurt feedback lasts 84 simulation ticks, not a timer to fake through. Let all actual physics
   // continue on the safe side of the threshold and give the same lesson a chance to reappear.
   let returned = await read();
-  for (let i = 0; i < 44 && returned.guide === null; i++) {
+  // Residual burning can hurt after retreat; use the last visible warning, not the first damage tick.
+  // Slow software renderers may execute fewer than four physics steps per fastForward(68).
+  const deadline = returned.tick + 320;
+  for (let i = 0; i < 120 && returned.guide === null && returned.tick < deadline; i++) {
+    assert.ok(returned.hp > 0, 'Player must survive the voluntary retreat');
     await step(4);
     returned = await read();
   }
