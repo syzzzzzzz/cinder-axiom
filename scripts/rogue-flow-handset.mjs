@@ -9,7 +9,7 @@ export async function checkHandset(browser, url, seed, biome) {
   const issues = [];
   page.on('pageerror', e => issues.push(e.message));
   try {
-    await page.goto(url + '?skipBench=1&touch=1&native=android');
+    await page.goto(url + '?skipBench=1&touch=1&native=android&lang=zh');
     await waitForGame(page);
     await page.evaluate(async ({ seed, biome }) => {
       const api = window.__GAME_API__;
@@ -40,17 +40,41 @@ export async function checkHandset(browser, url, seed, biome) {
 
     // Call the production elite-drop generator and stage the player beside the relic.
     // The desktop route separately proves unassisted combat drops and keyboard pickup.
-    const relic = await page.evaluate(() => {
+    const generated = await page.evaluateHandle(() => {
       const { dungeon: d, wizard } = window.__MININOITA__, p = wizard.player;
       const n = d.gear.items.length;
       d.gear.drop(p.x + 9, p.y + 9, true);
       const q = d.gear.items.slice(n).find(q => q.kind === 'wand' && q.wand?.affix);
       if (!q) throw Error('no authored elite relic');
       p.x = q.x - 3;
-      return { name: q.wand.name, affix: q.wand.affix };
+      return q;
     });
-    const pickup = page.locator('#touch-controls [data-touch-id=interact][aria-label^="拾取"]');
-    await pickup.tap();
+    const relic = await generated.evaluate(q => ({ name: q.wand.name, affix: q.wand.affix }));
+    const selector = '#touch-controls [data-touch-id=interact][data-field=gear]';
+    const pickup = page.locator(selector);
+    const label = '取 ' + relic.name + '\n装入槽 3';
+    await page.waitForFunction(({q, selector, label}) => {
+      const d = window.__MININOITA__.dungeon, node = document.querySelector(selector);
+      return d.gear.nearby === q && d.gear.items.includes(q) && node?.innerText === label && !!node.dataset.lootId;
+    }, {q:generated, selector, label});
+    await pickup.waitFor({state:'visible'});
+    const offer = await pickup.evaluate((node, name) => {
+      const box = node.getBoundingClientRect();
+      const text = node.firstChild, start = text.textContent.indexOf(name);
+      const range = document.createRange();
+      range.setStart(text, start); range.setEnd(text, start + name.length);
+      const ink = Array.from(range.getClientRects(), r => r.width > 0 && r.height > 0 &&
+        r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight);
+      return { id:node.dataset.lootId, name:node.innerText, aria:node.getAttribute('aria-label'), ink,
+        tappable:node.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2)) };
+    }, relic.name);
+    assert.ok(offer.id && offer.ink.length && offer.ink.every(Boolean) && offer.tappable, JSON.stringify(offer));
+    assert.equal(offer.name, label);
+    assert.equal(offer.aria, label);
+    // Bind the actual tap to the visible identity, never to whichever item becomes nearest next.
+    await page.locator(selector + '[data-loot-id=' + JSON.stringify(offer.id) + ']').tap();
+    assert.ok(!await generated.evaluate(q => window.__MININOITA__.dungeon.gear.items.includes(q)));
+    await generated.dispose();
     await belt.waitFor({state:'visible'});
     assert.equal(await belt.textContent(), '3');
     const selected = () => page.evaluate(() => {
@@ -69,7 +93,7 @@ export async function checkHandset(browser, url, seed, biome) {
       return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
     }), false);
     assert.deepEqual(issues, []);
-    return { ...state, emptySecondaryHidden: true, relic: selectedAgain, viewport: [844, 390],
+    return { ...state, emptySecondaryHidden: true, relic: selectedAgain, lootId: offer.id, removedFromGround: true, viewport: [844, 390],
       method: 'Playwright touch emulation; not a handset' };
   } finally {
     await context.close();
