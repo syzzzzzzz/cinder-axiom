@@ -87,10 +87,15 @@ jobs:
         run: node scripts/verify-living-resources.mjs "$RUNNER_TEMP/living-resources.json"
       - name: Play all four tutorial steps using desktop and touch input
         run: node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding.json"
-      - name: Check crisp world text and native audio preferences
+      - name: Check world lettering and named touch pickup
+        id: lettering
+        shell: bash
         run: |
-          node scripts/verify-world-lettering.mjs | tee "$RUNNER_TEMP/world-lettering.log"
-          node scripts/verify-u3-audio.mjs "$RUNNER_TEMP/u3-audio.json"
+          set -euo pipefail
+          node scripts/verify-world-lettering.mjs 2>&1 | tee "$RUNNER_TEMP/world-lettering.log"
+      - name: Check native audio preferences independently
+        if: ${{ !cancelled() && steps.lettering.outcome != 'skipped' }}
+        run: node scripts/verify-u3-audio.mjs "$RUNNER_TEMP/u3-audio.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

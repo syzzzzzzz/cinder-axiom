@@ -59,13 +59,17 @@ export function createPerformanceRuntime(session: GameSession, view: SceneView) 
     view.setQualityProfile(authoredLab?null:profile);
     view.setAdaptiveTier(currentTier);
   }
-  function frame(now:number,dt:number) {
+  let lastActive = false;
+  function frame(now:number,dt:number,primed:boolean) {
     if(now>=nextRead) {
       nextRead=now+250;
       const p=view.getGpuMetrics();
       gpu=p?.gpuTimingSupported?p.gpuTotalMs:null;
     }
-    if(!manual && !document.hidden && !session.paused && dt>=1 && dt<250) governor.observe(dt,gpu);
+    const active = primed && !manual && !session.isMenu() && !document.hidden && !session.paused;
+    if (active && lastActive && dt >= 1) governor.observe(dt, gpu);
+    else if (!active && lastActive) governor.clearSamples();
+    lastActive = active;
     apply();
     const total=hotPathAllocations;
     frameAllocs=Math.max(0,total-lastAlloc);lastAlloc=total;

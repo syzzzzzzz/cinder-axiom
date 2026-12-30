@@ -2,6 +2,7 @@ import { countActivePixels } from '../ui/Presets';
 import { createBenchScene, replaySeed, stateHash, type Backend, type SceneKind } from './BenchmarkScene';
 import { presentation } from './BenchmarkClock';
 import { stats } from './BenchmarkStats';
+import { certifyGpuReport } from '../perf/HardwareCertification';
 
 export type BenchmarkOptions = {
   canvas: HTMLCanvasElement;
@@ -63,6 +64,11 @@ async function runLeg(opts: BenchmarkOptions, kind: SceneKind, backend: Backend,
     const rows = gpuRows.filter(r => wanted.has(r.sampleFrame) && r.mode === backend);
     const gpu = Object.fromEntries(fields.map(k =>
       [k, stats(rows.flatMap(r => typeof r[k] === 'number' ? [r[k] as number] : []))]));
+    const pass = backend === 'rc' ? 'rcTraceMs' : 'legacyMs';
+    const timedLightingFrames = rows.filter(row => {
+      const value = row[pass], total = row.gpuTotalMs;
+      return value !== null && total !== null && value > 0 && total > 0 && Number.isFinite(value + total);
+    }).length;
     const m = gl.getGpuMetrics();
     const effectiveBackend = gl.effectiveBackend;
     return {
@@ -71,7 +77,8 @@ async function runLeg(opts: BenchmarkOptions, kind: SceneKind, backend: Backend,
       ticks: sim.ticks, target, firstSampleTick: skip + 1, width: scene.width, height: scene.height,
       initialHash, finalHash: stateHash(sim), frameMs: stats(frames), cpuSubmitMs: stats(cpu),
       inputToPresentMs: stats(latency), inputSamples, activePixelSeries: active, activePixels: stats(active),
-      gpu, gpuSampleCount: rows.length, gpuValidSampleRate: wanted.size ? rows.length / wanted.size : null,
+      gpu, timedLightingFrames, gpuSampleCount: rows.length,
+      gpuValidSampleRate: wanted.size ? rows.length / wanted.size : null,
       disjointFrames: m.disjointFrames, droppedFrames: m.droppedFrames, gpuTotalScope: m.gpuTotalScope,
     };
   } finally { gl.dispose(); }
@@ -96,15 +103,15 @@ export async function runBenchmark(opts: BenchmarkOptions) {
   }
   const withinBand = steady.length ? steady.every(s => s.completed && s.activePixelSeries.every(
     n => n >= 20000 && n <= 45000)) : null;
+  const completed = pairValid && (short || (transient?.completed === true && withinBand === true));
   return {
-    schemaVersion: 1, recordedAt: new Date().toISOString(), profile: opts.profile, seed: replaySeed,
+    schemaVersion: 2, recordedAt: new Date().toISOString(), profile: opts.profile, seed: replaySeed,
     hardware: rc.hardware, durationMs: performance.now() - start, framebuffer: [rc.width, rc.height],
-    completed: pairValid && (short || (transient?.completed === true && withinBand === true)),
+    completed,
     replay: { rc, legacy, matching, comparable: pairValid && !smoke },
     stress: { transient, steady, withinBand, interval: 'full steady samples after ticks 121..600 inclusive' },
     latencyMethod: 'Synthetic world input to first rAF callback after draw submission; not physical display latency.',
     frameTimeMethod: 'Wall-clock start of one animation callback to the next; includes CPU, queueing and vsync.',
-    certification: smoke ? 'smoke-only' : rc.hardware.hardwareAccelerated !== true ? 'not-verified-hardware'
-      : !pairValid ? 'incomplete' : !rc.gpuSampleCount || !legacy.gpuSampleCount ? 'no-valid-gpu-timing' : 'hardware',
+    certification: certifyGpuReport(opts.profile, completed, pairValid, rc, legacy),
   };
 }

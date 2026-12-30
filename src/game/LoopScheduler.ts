@@ -76,7 +76,7 @@ export function createLoopScheduler(
       return;
     }
     const rawDelta = Math.max(0, now - last), delta = Math.min(100, rawDelta);
-    performanceRuntime.frame(now,rawDelta);
+    performanceRuntime.frame(now, rawDelta, primed && !inIntro());
     profiler.begin();
     last = now;
     frames++;

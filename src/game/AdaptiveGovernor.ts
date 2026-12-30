@@ -19,6 +19,7 @@ export class AdaptiveGovernor {
   private slow = 0;
   private fast = 0;
   private hold = 0;
+  private severe = 0;
   private level: AdaptiveTier;
   private policy: QualityMode = 'auto';
 
@@ -26,9 +27,13 @@ export class AdaptiveGovernor {
     this.level = device === 'software' ? 2 : device === 'mobile' || device === 'integrated' ? 1 : 0;
   }
   resetHeadroom() {
-    this.level=0;
+    this.level = 0;
+    this.clearSamples();
+  }
+  /** Preserve the selected tier, discard timing evidence across a menu/visibility discontinuity. */
+  clearSamples() {
     this.window.fill(0);
-    this.head=this.count=this.sum=this.slow=this.fast=this.hold=0;
+    this.head = this.count = this.sum = this.slow = this.fast = this.hold = this.severe = 0;
   }
   get tier() { return this.level; }
   get mode() { return this.policy; }
@@ -40,17 +45,24 @@ export class AdaptiveGovernor {
     this.policy = mode;
     if (mode === 'highest') this.level = 0;
     if (mode === 'eco' && this.level === 0) this.level = 1;
-    this.window.fill(0);
-    this.head = this.count = this.sum = this.slow = this.fast = this.hold = 0;
+    this.clearSamples();
   }
 
   observe(frameMs: number, gpuTotalMs?: number | null): AdaptiveTier {
-    // Hidden-tab / suspended rAF deltas aren't evidence of a GPU bottleneck.
-    if (this.policy === 'highest' || !Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 250) {
+    // Caller excludes menu, hidden and paused frames. A *visible* 1 fps frame is still evidence.
+    if (this.policy === 'highest' || !Number.isFinite(frameMs) || frameMs <= 0) {
       return this.level;
     }
     const gpu = typeof gpuTotalMs === 'number' && Number.isFinite(gpuTotalMs) ? gpuTotalMs : 0;
-    const ms = Math.max(frameMs, Math.min(250, gpu));
+    // Bound each observation. One OS interruption must not poison the 60-frame mean for a full window.
+    const ms = Math.min(80, Math.max(frameMs, gpu));
+    this.severe = frameMs >= 250 ? Math.min(8, this.severe + 1) : 0;
+    if (this.severe >= 8 && this.level < 2) {
+      this.level = this.level === 0 ? 1 : 2;
+      this.clearSamples();
+      this.hold = 120;
+      return this.level;
+    }
     this.sum += ms - this.window[this.head];
     this.window[this.head] = ms;
     this.head = (this.head + 1) % this.window.length;

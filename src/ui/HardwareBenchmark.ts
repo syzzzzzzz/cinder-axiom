@@ -22,7 +22,8 @@ function summary(report: Report) {
     hardware !== true ? '硬件身份未确认' : '已识别硬件渲染器';
   const cert = {
     'smoke-only': '冒烟检查，不作性能认证', 'not-verified-hardware': '没有可验证的硬件成绩',
-    'incomplete': '未完成固定步回放', 'no-valid-gpu-timing': '没有有效的 GPU 时间样本',
+    'incomplete': '未完成可比回放或完整压测',
+    'insufficient-gpu-timing': '有效 GPU 光照计时不足（RC 和 Legacy 各需 10 帧）',
     'hardware': '固定步 GPU 回放已验证',
   }[report.certification as string] ?? '未验证';
   const timing = gpu.gpuTimingSupported ? '支持异步 GPU 查询' : '不支持 GPU 计时；CPU 时间不代表 GPU 耗时';
@@ -31,7 +32,7 @@ function summary(report: Report) {
     label + '：' + (row?.ticks ?? 0) + ' 步',
     '帧间隔 ' + fmt(row?.frameMs.p95),
     'CPU 提交 ' + fmt(row?.cpuSubmitMs.p95),
-    'GPU ' + fmt(row?.gpu.gpuTotalMs.p95),
+    'GPU ' + fmt(row?.gpu.gpuTotalMs.p95) + '（有效光照 ' + row.timedLightingFrames + ' 帧）',
     '输入→下一 rAF ' + fmt(row?.inputToPresentMs.p95),
   ].join(' · ');
   return [

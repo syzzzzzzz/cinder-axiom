@@ -40,10 +40,7 @@ try {
   await writeFile(path, JSON.stringify(report, null, 2) + '\n');
   console.log(await page.locator('#gpuBenchSummary').innerText());
   console.log('JSON:', path);
-  if (values['require-hardware'] && (report.hardware.hardwareAccelerated !== true ||
-    !report.hardware.gpuTimingSupported || !report.completed || !report.replay.comparable ||
-    !report.replay.rc?.gpu.gpuTotalMs.count || !report.replay.legacy?.gpu.gpuTotalMs.count ||
-    values.profile === 'smoke')) {
+  if (values['require-hardware'] && report.certification !== 'hardware') {
     console.error('Hardware certification requirements not met; preserving measured report.');
     process.exitCode = 2;
   }
