@@ -1,5 +1,6 @@
 import { t, term } from '../i18n/messages';
 import { CASK_X, CASK_W, STEP_X } from '../gameplay/DungeonLesson';
+import { dungeonFeedback } from '../gameplay/DungeonFeedback';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { FirstDescent, GuidePreference, guideText, type GuideCue } from '../gameplay/FirstDescent';
 import type { Rig } from '../gameplay/ModularWeapons';
@@ -125,6 +126,14 @@ export class Onboarding {
       return;
     }
     const p = d.wizard.player, o = d.layout.spawn, v = s.viewport;
+    const target = g.step === 1 ? STEP_X + 2 : g.step === 4 ? 15 : CASK_X + CASK_W / 2;
+    const x = o.x + target - v.x, y = o.y - v.y - (g.step === 4 ? 7 : 2);
+    const hazard = dungeonFeedback(d);
+    // The lesson still observes actual input. A warning or offscreen practice area only hides the prompt.
+    if (!open && (x < 0 || x > v.width || y < 0 || y > v.height || hazard?.hazard || hazard?.hurt)) {
+      if (this.lastCue) this.hide();
+      return;
+    }
     const touch = document.body.classList.contains('touch-enabled');
     const cue = g.cue(p.x + 3 > o.x + STEP_X + 2, g.step === 4 && this.atTerminal(), !!open);
     const useButton = d.chestNearby >= 0 || d.overExit || d.gear.nearby?.beacon;
@@ -149,9 +158,7 @@ export class Onboarding {
         if (!reducedMotion()) this.caption.animate([{ opacity: .25 }, { opacity: 1 }], 180);
       }
     }
-    const target = g.step === 1 ? STEP_X + 2 : g.step === 4 ? 15 : CASK_X + CASK_W / 2;
-    const x = o.x + target - v.x, y = o.y - v.y - (g.step === 4 ? 7 : 2);
-    const hidden = !!open || cue === 'reload' || x < 0 || x > v.width || y < 0 || y > v.height;
+    const hidden = !!open || cue === 'reload';
     if (this.marker.hidden !== hidden) this.marker.hidden = hidden;
     if (hidden) return;
     this.marker.style.left = (100 * x / v.width) + '%';

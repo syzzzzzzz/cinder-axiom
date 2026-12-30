@@ -8,21 +8,24 @@ import { nearbyStation, nearbyCartridge } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
 
+import { lootAction, type LootAction } from './MobileLootAction';
+
 type Point = { x: number; y: number };
-export type FieldAction = Point & { kind: 'use' | 'bench' | 'fill' | 'boss'; label: string; socket?: FaradayAction };
+type BossAction = Point & { kind: 'boss'; label: string; socket: FaradayAction };
+export type FieldAction = (Point & { kind: 'use' | 'bench' | 'fill'; label: string }) | LootAction | BossAction;
 
 export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction | undefined {
   const d = s.dungeon, p = d.wizard.player;
   if (d.run.state !== 'playing' || p.dead || s.pendingStarter) return;
-  const target = (q: Point, label: string, kind: FieldAction['kind'] = 'use'): FieldAction =>
+  const target = (q: Point, label: string, kind: 'use' | 'bench' | 'fill' = 'use'): FieldAction =>
     ({ x: q.x, y: q.y, kind, label });
   const gear = d.gear.nearby;
-  if (gear?.beacon) return target(gear, '拾取');
+  if (gear?.beacon) return lootAction(d, gear);
   const socket = faradayTarget(d);
   if (socket) {
     const label = socket.kind === 'repair' ? line('修节点', 'Repair') :
       socket.kind === 'coil' ? line('装线圈', 'Coil') : line('放磁锚', 'Magnet');
-    return { ...target(socket, label, 'boss'), socket };
+    return { x: socket.x, y: socket.y, label, kind: 'boss', socket };
   }
   if (d.overExit) return target(d.boss?.core ?? d.layout.exit, '下潜');
   const offer = mountainAction(d);
@@ -32,7 +35,7 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   const site = nearestEvent(d);
   if (site) return target(site, site.state === 'shop' ? line('购买', 'Buy') : line('交互', 'Use'));
   const contract = d.contract;
-  if (d.nearContract && contract) return target(contract.pos, '领取');
+  if (d.nearContract && contract) return target(contract.pos, contract.state === 'ready' ? '领取' : '开启');
   const chest = d.tower?.chests[d.chestNearby];
   if (chest) return target(chest, '开箱');
   if (VaultScene.nearby(d) && d.tower?.vault) return target(d.tower.vault, '取样');
@@ -43,7 +46,7 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   if (refill && (!bench || distance(refill) + 3 < distance(bench))) return target(refill, '灌装', 'fill');
   if (bench) return target(bench, '改装', 'bench');
   if (s.lore.plaqueAvailable()) return target({ x: p.x + 3, y: p.y - 2 }, '阅读');
-  if (gear) return target(gear, gear.price ? '购买' : '拾取');
+  if (gear) return lootAction(d, gear);
 }
 
 export function nearbyMobileMedium(s: GameSession) { return nearbyCartridge(s.dungeon); }

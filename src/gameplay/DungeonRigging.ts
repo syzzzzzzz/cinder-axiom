@@ -44,7 +44,8 @@ const frames = (d: DungeonLab) => d.wizard.wands.slots.map(w => w.rig ?? {});
 export function obtainPart(d: DungeonLab, id: PartId, x: number, y: number) {
   if (!addPart(toolbox(d), id)) return false;
   const part = PARTS[id];
-  const suffix = part.slot === 'PAYLOAD' ? '可在野外快换' : '抵达工坊可装配';
+  const where = part.slot === 'PAYLOAD' ? '野外快换' : '工坊装配';
+  const suffix = part.hint + ' · ' + where;
   d.juice.notify(`已收容【${part.name}】 · ${suffix}`, x, y);
   d.onAudioCue?.('chest', x, y);
   return true;

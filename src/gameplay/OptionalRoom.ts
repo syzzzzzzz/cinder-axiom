@@ -73,6 +73,9 @@ export class OptionalRoom {
   nearby(x: number, y: number) {
     return Math.hypot(this.pos.x - x, this.pos.y - y) < 23;
   }
+  get actionable() {
+    return this.state === 'ready' || this.state === 'offered' && this.variant !== 'breach';
+  }
   get prompt() {
     const loot = this.reward + ' 金' + (this.scroll ? ' + ' + PROJECTILE_NAMES[this.scroll] + '卷轴' : '');
     if (this.state === 'offered' && this.variant === 'cursed') return '开启后直接受伤 ×2（25 秒） · ' + loot;

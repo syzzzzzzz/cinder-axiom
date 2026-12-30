@@ -48,13 +48,14 @@ export function wandColor(w: WandSlot) {
   }
 }
 
+// Preview and acquisition must agree even when the selected rig cannot be displaced.
+export function lootSlot(wands: Pick<Wands, 'slots' | 'selected'>) {
+  if (wands.slots.length < BELT_SIZE) return wands.slots.length;
+  return wands.slots[wands.selected]?.rig ? wands.slots.findIndex(s => !s.rig) : wands.selected;
+}
+
 export function equipLoot(wands: Wands, wand: WandSlot) {
-  const empty = wands.slots.length < BELT_SIZE;
-  // Equipping a relic always switches the active weapon. Preserve the physical rigs and
-  // paid-for parts when both relic slots are occupied and the current grip is a rig.
-  const selected = wands.slots[wands.selected];
-  const index = empty ? wands.slots.length : selected.rig ?
-    wands.slots.findIndex(s => !s.rig) : wands.selected;
+  const index = lootSlot(wands);
   if (index === -1) return -1;
   noteProgramLoot(wand);
   wands.swapLoot(index, wand);

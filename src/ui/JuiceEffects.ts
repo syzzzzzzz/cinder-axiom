@@ -79,6 +79,11 @@ export class JuiceEffects {
     }
   }
   notify(text: Notice, x: number, y: number) {
+    // Held fire reports one status anchored to the player, rather than a stack of moving warnings.
+    if (text === '电容蓄能中' || text === 'NO MANA') {
+      const active = this.labels.find(l => l.text === text);
+      if (active) { active.x = x; active.y = y; active.at = this.now; return; }
+    }
     if (
       this.labels.some(
         (l) =>

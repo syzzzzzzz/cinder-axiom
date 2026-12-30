@@ -132,3 +132,21 @@
   }
 }
 @keyframes mobile-depth { 0%, 100% { opacity: 0; } 9%, 81% { opacity: 1; } }
+@media (orientation: landscape) {
+  /* One named tap target, not a second obstructive loot card. Its right edge stops before fire. */
+  #touch-controls[data-mode=play][data-compact=true] [data-touch-id=interact][data-field=gear] {
+    --tx: auto !important; left: auto; right: 88px; top: calc(100% - 137px); transform: translateY(-50%);
+    width: max-content; max-width: min(175px, calc(25vw - 88px)); height: auto; min-height: 44px;
+    padding: 3px 5px; border-radius: 8px; opacity: .94;
+    white-space: pre-line; overflow-wrap: anywhere; background: #151319e3; text-align: left;
+  }
+}
+@media (orientation: landscape) {
+  body:has(#touch-controls[data-mode=play][data-compact=true]) #riggingDock [role=status]:not(:empty) {
+    display: block; inset: auto auto calc(100% + 4px) 0; margin: 0;
+    font: 600 13px/1.35 var(--alch-font, system-ui); white-space: normal; width: max-content; max-width: 145px;
+  }
+}
+#wizardHUD :is(#flightCue,#brittleCue):not([hidden]) {
+  color: #c8e4f4; font: 600 13px/1.35 var(--alch-font, system-ui);
+}

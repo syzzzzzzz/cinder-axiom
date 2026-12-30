@@ -218,9 +218,9 @@ export class GroundGearPool {
     this.market.splice(index, 1);
     return true;
   }
-  collect() {
+  collect(expected?: GroundGear) {
     const q = this.nearby;
-    if (!q) return false;
+    if (!q || expected && q !== expected) return false;
     if (this.atMarket) return this.buy(q);
     if (this.lab.run.state !== 'playing' || !this.acquire(q)) return false;
     this.items.splice(this.items.indexOf(q), 1);

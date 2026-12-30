@@ -1,5 +1,7 @@
 import { interactiveKinds, speciesBook } from '../gameplay/enemies/BiomeInteractiveEnemies';
 import { english } from '../i18n/locale';
+import { deathCause } from './DeathReportBrief';
+import './incident-report.css';
 import { t, term } from '../i18n/messages';
 import { dismissOnBackdrop } from './MobileDismiss';
 import { SHOWCASES } from './Presets';
@@ -221,9 +223,9 @@ export class ModeHub {
       dialog.addEventListener('keydown', (e) => {
         if (e.key !== 'Tab') return;
         const nodes = Array.from(
-          dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled)'),
-        );
-        if (e.shiftKey && document.activeElement === nodes[0]) {
+          dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),[tabindex="0"]'),
+        ).filter(n => n.getClientRects().length);
+        if (e.shiftKey && (document.activeElement === nodes[0] || document.activeElement?.id === 'hubDeathTitle')) {
           e.preventDefault();
           nodes.at(-1)?.focus();
         } else if (!e.shiftKey && document.activeElement === nodes.at(-1)) {
@@ -320,7 +322,7 @@ export class ModeHub {
     if (!r) return;
     this.setDrawer(false);
     el('hubDeathEpitaph').textContent = r.epitaph;
-    el('hubDeathCause').textContent = '最后 2 秒：' + (r.causalChain?.join(' → ') || r.cause);
+    el('hubDeathCause').textContent = deathCause(r.causalChain, r.cause, english);
     el('hubDeathBiome').textContent =
       (r.floor >= 5 ? 'ABYSS ' + r.floor : 'DEPTH ' + r.floor + '/4') +
       ' · ' +
@@ -347,6 +349,9 @@ export class ModeHub {
       '%）';
     el('hubDeathSeedText').textContent = r.seed;
     el('hubDeathSeed').textContent = '复制种子';
-    el('hubDeathFresh').focus();
+    const root = el('hubDeath');
+    root.scrollTop = root.firstElementChild!.scrollTop = 0;
+    root.querySelector<HTMLElement>('.incident-details')!.scrollTop = 0;
+    el('hubDeathTitle').focus({ preventScroll: true });
   }
 }

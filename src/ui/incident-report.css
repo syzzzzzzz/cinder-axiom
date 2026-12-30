@@ -1,0 +1,23 @@
+/* Headline, actual cause and retry stay together. Only the archival details scroll. */
+#hubDeath { box-sizing: border-box; overscroll-behavior: contain; }
+#hubDeath > .incident-panel {
+  box-sizing: border-box; width: min(100%, 550px); max-height: min(94dvh, calc(100dvh - 32px));
+  grid-template-rows: auto auto auto minmax(0, auto); gap: 8px; overflow: hidden;
+}
+#hubDeath h2, #hubDeathCause { margin: 0; }
+#hubDeathCause { line-height: 1.4; overflow-wrap: anywhere; color: #f2e8d5; }
+#hubDeath .incident-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+#hubDeath .incident-actions button { min-height: 38px; flex: 1 1 auto; }
+#hubDeath .incident-details {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  border-top: 1px solid #c9a15c66; padding-top: 6px;
+}
+#hubDeath .incident-details :is(p,code) { font: 500 13px/1.4 system-ui; margin: 4px 0; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #hubDeath { padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
+  #hubDeath > .incident-panel { max-height: calc(100dvh - 16px); padding: 12px 16px; gap: 5px; }
+  #hubDeath .incident-panel h2 { font-size: 21px; }
+}
+body.touch-enabled[data-mode=ROGUELIKE]:has(#hubDeath:not([hidden]),#dungeonRest:not([hidden])) #playhead {
+  display: none !important;
+}

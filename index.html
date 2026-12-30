@@ -119,6 +119,7 @@
   <meter id="rigHeat" min="0" max="100" value="0" aria-label="枪身热容" hidden></meter>
  </div><output id="manaText">100</output></div>
  <div class="stains" aria-label="当前沾染"><span class="wet" id="wetHud" title="湿润">湿 0%</span><span class="oil" id="oilHud" title="沾油">油 0%</span><span class="acid" id="acidHud" title="沾酸">酸 0%</span><span class="fire" id="fireHud" title="燃烧">火 0%</span></div>
+ <span id="flightCue" role="status" hidden></span><span id="brittleCue" hidden>脆化 · 避免高坠</span>
  <div id="wizardMessage" role="status"></div>
 </div>
 <div class="touchWizard" id="touchWizard" aria-label="触屏法师操控"><button data-move="left" aria-label="向左移动">←</button><button data-move="right" aria-label="向右移动">→</button><button data-move="thrust" aria-label="喷气推进">喷气</button></div>
@@ -189,13 +190,19 @@
   <h3>环境异变</h3><div id="hubLiveMutators"></div>
 </aside>
 <section id="hubDeath" class="hub-pause" role="dialog" aria-modal="true" aria-labelledby="hubDeathTitle" hidden>
-  <div><small>ARCHIVE / INCIDENT REPORT</small><h2 id="hubDeathTitle">本次探险结束</h2>
-    <p id="hubDeathCause"></p><p id="hubDeathBiome"></p><p id="hubDeathStats"></p>
-    <code id="hubDeathSeedText"></code><button id="hubDeathSeed">复制种子</button>
-    <button id="hubDeathRetry">[Shift+R] 同种子复仇</button>
-    <button class="primary" id="hubDeathFresh">[R] 立即重开</button>
-    <button id="hubDeathHome">返回主菜单</button>
-    <p id="hubDeathEpitaph" class="lore-epitaph"></p>
+  <div class="incident-panel">
+    <header><small>ARCHIVE / INCIDENT REPORT</small><h2 id="hubDeathTitle" tabindex="-1">本次探险结束</h2></header>
+    <p id="hubDeathCause"></p>
+    <div class="incident-actions">
+      <button class="primary" id="hubDeathFresh">[R] 立即重开</button>
+      <button id="hubDeathRetry">[Shift+R] 同种子复仇</button>
+      <button id="hubDeathHome">返回主菜单</button>
+    </div>
+    <section class="incident-details" aria-label="本局记录" tabindex="0">
+      <p id="hubDeathBiome"></p><p id="hubDeathStats"></p>
+      <code id="hubDeathSeedText"></code> <button id="hubDeathSeed">复制种子</button>
+      <p id="hubDeathEpitaph" class="lore-epitaph"></p>
+    </section>
   </div>
 </section>
 </main>

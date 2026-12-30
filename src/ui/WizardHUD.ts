@@ -1,3 +1,5 @@
+import { FlightFeedback } from './FlightFeedback';
+import { line } from '../i18n/Expedition';
 import { rigLabel } from '../i18n/rig';
 import { t, term } from '../i18n/messages';
 import { rigCharge, RIG_CAPACITY } from '../gameplay/RigEnergy';
@@ -48,6 +50,8 @@ export class WizardHUD {
   private readonly wound = get('recoverableWound');
   private readonly armor = get('outerArmor');
   private readonly pressure = get<HTMLMeterElement>('playerPressure');
+  private readonly flight = new FlightFeedback(get('flightCue'));
+  private readonly brittle = get('brittleCue');
   private readonly heat = get<HTMLMeterElement>('rigHeat');
   private readonly stamina = get<HTMLMeterElement>('playerStamina');
   private readonly mana = get<HTMLMeterElement>('playerMana');
@@ -245,6 +249,10 @@ export class WizardHUD {
     this.wound.style.width = (r.wound / player.maxHp * 100) + '%';
     this.armor.style.width = Math.min(100, (r.film + r.shell) / 34 * 100) + '%';
     this.armor.dataset.shell = String(r.shell > 0);
+    this.flight.update(live && !player.grounded && this.lab.input.thrust,
+      player.stamina, r.pressure);
+    this.brittle.hidden = !live || !player.stains.brittleTicks;
+    if (!this.brittle.hidden) say(this.brittle, line('脆化 · 避免高坠', 'Brittle · avoid long falls'));
     this.pressure.hidden = !live;
     this.pressure.value = Math.round(r.pressure);
     this.pressure.title = t('气压囊 ') + this.pressure.value + t('% · 蒸汽与上升风补充');

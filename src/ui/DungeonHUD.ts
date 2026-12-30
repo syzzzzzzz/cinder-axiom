@@ -15,6 +15,7 @@ import { canReselectStarter } from '../gameplay/DungeonLesson';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import { CrucibleHUD } from './CrucibleHUD';
 import { GearComparison } from './GearComparison';
+import { lootSlot } from '../gameplay/WandBelt';
 import { ShrineForge } from './ShrineForge';
 import { DungeonLab, DEFAULT_DUNGEON_SEED } from '../gameplay/DungeonLab';
 import { MODIFIER_NAMES, PROJECTILE_NAMES } from '../gameplay/Wands';
@@ -290,19 +291,19 @@ export class DungeonHUD {
     const w=this.lab.wizard.wands;
     this.ascension.update(this.lab);
     const nearby = this.lab.gear.nearby;
-    this.comparison.update(nearby, w.slots[w.selected], r.gold, w.slots.length);
+    const comparisonSlot = nearby?.wand ? lootSlot(w) : w.selected;
+    this.comparison.update(nearby, w.slots[comparisonSlot] ?? w.slots[w.selected], r.gold, w.slots.length);
     const bossPortal=this.lab.bossPortal;
     this.core.update(r.state==='playing' ? this.lab.boss?.snapshot() : undefined,bossPortal);
     const contract = this.lab.contract;
     const local = this.lab.nearContract;
-    const tracking = contract?.state === 'active' || contract?.state === 'ready';
     const vault = VaultScene.nearby(this.lab), station = nearbyStation(this.lab);
     const offer = mountainAction(this.lab);
     const chain=nearestChain(this.lab);
     const site = nearestEvent(this.lab);
     this.portal.hidden = !offer && !site && !chain && !bossPortal
        && !this.lab.overExit && this.lab.chestNearby < 0 &&
-      !local && !tracking && !vault && !station;
+      !local && !vault && !station;
     say(
       this.portal,
       bossPortal ? r.floor === 4 ? t('接触炼金核心，选择去向 · E / ↓') : t('战后出口 · E / ↓') :
@@ -316,7 +317,7 @@ export class DungeonHUD {
         : local && contract
           ? contract.prompt + (['offered', 'ready'].includes(contract.state) ? ' · E / ↓' : '')
           : this.lab.chestNearby >= 0 ? t('打开宝箱 · E / ↓')
-          : vault ? t('密库 · 布置样品') : station ? term(station.name) + t(' · 交互') : contract?.prompt ?? '',
+          : vault ? t('密库 · 布置样品') : station ? term(station.name) + t(' · 交互') : '',
     );
     if (nearby?.beacon || key === 'ascend') this.portal.hidden = true;
     if (this.lastState !== key) {

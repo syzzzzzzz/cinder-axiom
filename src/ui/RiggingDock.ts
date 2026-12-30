@@ -1,3 +1,4 @@
+import { line } from '../i18n/Expedition';
 import { t, term } from '../i18n/messages';
 import { beginReload, canBuild, fillCartridge, isModular, nearbyStation, toolbox } from '../gameplay/DungeonRigging';
 import { FIELD_LOCK, RELOAD_TICKS } from '../gameplay/PartsInventory';
@@ -60,7 +61,12 @@ export class RiggingDock {
   cycle() {
     if (this.root.hidden) return;
     if (beginReload(this.lab())) this.status('');
-    else if (!toolbox(this.lab()).reload) this.status(t('没有可换的弹仓，或须先打空已灌装介质'));
+    else if (!toolbox(this.lab()).reload) {
+      const w = this.lab().wizard.wands, slot = w.slots[w.selected];
+      this.status(!slot?.rig ? line('先切到框架杖', 'Select a rig first') :
+        slot.aliquot ? line('先打出已灌装介质', 'Fire the extra dose first') :
+        line('无其他可用弹仓', 'No other available payload'));
+    }
     this.update(true);
   }
   scoop() {
@@ -86,13 +92,15 @@ export class RiggingDock {
     const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
     const state = q ? t('换弹中') : slot?.overheated ? t('过热 · 冷却中') : id ? term(PARTS[id].name) : t('无弹仓');
     const volume = slot?.aliquot ?? 0;
-    const labelText = state + (id && id !== 'empty' ? ' ' + volume + '/24' : '');
+    // Zero harvested cells is not an empty base payload: it still fires.
+    const labelText = state + (volume > 0 ? line(' · 灌装 +', ' · dose +') + volume : '');
     if (this.reload.firstChild?.textContent !== labelText) {
       if (this.reload.firstChild === this.level) this.reload.prepend(document.createTextNode(labelText));
       else if (this.reload.firstChild) this.reload.firstChild.textContent = labelText;
     }
     this.level.value = volume;
-    this.level.hidden = !id || id === 'empty';
+    this.level.hidden = !id || volume <= 0;
+    this.reload.setAttribute('aria-label', labelText);
     this.reload.dataset.hot = String(!!slot?.overheated);
     this.reload.title = t('R · 更换当前物质弹仓') + (slot?.heat ? t(' · 枪身热量 ') + Math.round(slot.heat) + '%' : '');
     this.progress.hidden = !q;

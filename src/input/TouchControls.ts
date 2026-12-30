@@ -1,3 +1,4 @@
+import { collectShownLoot } from './MobileLootAction';
 import { CombatChord } from './CombatChord';
 import { readyRig } from '../gameplay/ModularWeapons';
 import { mobileDungeonAction, nearbyMobileMedium, useFaradayAction, type FieldAction } from './MobileDungeonAction';
@@ -87,7 +88,9 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
     }
     const kind = combo ? '' : field?.kind ?? '';
     if (keys.interact.dataset.field !== kind) keys.interact.dataset.field = kind;
-    if (!field) return hide(fieldHint, true);
+    const lootId = !combo && field?.kind === 'gear' ? field.id : '';
+    if (keys.interact.dataset.lootId !== lootId) keys.interact.dataset.lootId = lootId;
+    if (!field || lootId) return hide(fieldHint, true);
     const r = canvas.getBoundingClientRect(), v = s.viewport;
     const x = r.left + (field.x - v.x) * r.width / v.width;
     const y = r.top + (field.y - v.y - 10) * r.height / v.height;
@@ -209,8 +212,10 @@ export function mountTouchControls(s: GameSession, hud: GameHud, actions: Action
       if (p.rolling || !p.grounded && state.down) return action('kick');
       const now = mobileDungeonAction(s, nearbyMobileMedium(s));
       if (field?.kind !== now?.kind || field?.label !== now?.label) return;
-      if (now?.kind === 'boss') { useFaradayAction(s, field?.socket); return; }
-      if (now?.kind === 'bench') hud.openRigging();
+      if (now?.kind === 'boss' && field?.kind === 'boss') { useFaradayAction(s, field.socket); return; }
+      if (field?.kind === 'gear' && now?.kind === 'gear') {
+        if (collectShownLoot(s.dungeon, field, now)) { hud.wizardHUD.sync(); hud.dungeonHUD.update(); }
+      } else if (now?.kind === 'bench') hud.openRigging();
       else if (now?.kind === 'fill') hud.rigging.scoop();
       else if (now && (now.label !== '阅读' || !s.lore.key('KeyE', false))) actions.enterPortal();
       else if (!now) action('kick');

@@ -34,7 +34,7 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
 }
 
 export function localContract(p: Point, room: OptionalRoom | undefined) {
-  return room?.state !== 'claimed' && room?.nearby(p.x+3,p.y+6);
+  return !!room?.actionable && room.nearby(p.x + 3, p.y + 6);
 }
 type Point = {x:number;y:number};
 
