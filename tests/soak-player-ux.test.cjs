@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
 const { WizardLab } = require('../.test-build/gameplay/WizardLab');
 const { DungeonLab } = require('../.test-build/gameplay/DungeonLab');
-const { localContract } = require('../.test-build/gameplay/DungeonInteractionPrompt');
+const { localContract, actionableContract } = require('../.test-build/gameplay/DungeonInteractionPrompt');
 const { lootAction, collectShownLoot } = require('../.test-build/input/MobileLootAction');
 const { liftLimit } = require('../.test-build/ui/FlightFeedback');
 const { deathCause } = require('../.test-build/ui/DeathReportBrief');
@@ -57,16 +57,27 @@ test('full belt quotes the real replaceable slot, rejects stale slot previews, a
   assert.equal(wands.slots[2].name, dropped.name);
   assert.ok(d.gear.items.some(q => q.exchanged && q.wand === a));
 });
-test('contract hint requires both the actual use radius and a payable/openable state', () => {
+test('contract proximity retains pending breach semantics, but an action requires local readiness', () => {
   const { d, p, pt } = setup(), r = d.cursed ?? d.contract;
   r.pos.x = pt.x + 114; r.pos.y = pt.y; r.state = 'ready';
   assert.equal(localContract(p, r), false);
+  assert.equal(actionableContract(d), false);
   r.pos.x = pt.x + 22;
   assert.equal(localContract(p, r), true);
-  for (const status of ['active', 'claimed', 'expired']) {
+  assert.equal(actionableContract(d), true);
+  for (const status of ['active', 'expired']) {
     r.state = status;
-    assert.equal(localContract(p, r), false);
+    assert.equal(localContract(p, r), true);
+    assert.equal(actionableContract(d), false);
   }
+  r.state = 'offered'; r.variant = 'breach';
+  assert.equal(d.nearContract, true);
+  assert.equal(actionableContract(d), false);
+  r.state = 'ready';
+  assert.equal(actionableContract(d), true);
+  r.state = 'claimed';
+  assert.equal(localContract(p, r), false);
+  assert.equal(actionableContract(d), false);
 });
 test('visible incident summary preserves causal order; lift feedback identifies the limiting physical resource', () => {
   const journal = ['火焰', '火焰', '刚体砸击'];

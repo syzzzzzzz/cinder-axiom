@@ -296,7 +296,7 @@ export class DungeonHUD {
     const bossPortal=this.lab.bossPortal;
     this.core.update(r.state==='playing' ? this.lab.boss?.snapshot() : undefined,bossPortal);
     const contract = this.lab.contract;
-    const local = this.lab.nearContract;
+    const local = this.lab.nearContract && contract?.actionable;
     const vault = VaultScene.nearby(this.lab), station = nearbyStation(this.lab);
     const offer = mountainAction(this.lab);
     const chain=nearestChain(this.lab);

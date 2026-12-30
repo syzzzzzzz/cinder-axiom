@@ -35,7 +35,7 @@ export function mobileDungeonAction(s: GameSession, refill?: Point): FieldAction
   const site = nearestEvent(d);
   if (site) return target(site, site.state === 'shop' ? line('购买', 'Buy') : line('交互', 'Use'));
   const contract = d.contract;
-  if (d.nearContract && contract) return target(contract.pos, contract.state === 'ready' ? '领取' : '开启');
+  if (d.nearContract && contract?.actionable) return target(contract.pos, contract.state === 'ready' ? '领取' : '开启');
   const chest = d.tower?.chests[d.chestNearby];
   if (chest) return target(chest, '开箱');
   if (VaultScene.nearby(d) && d.tower?.vault) return target(d.tower.vault, '取样');

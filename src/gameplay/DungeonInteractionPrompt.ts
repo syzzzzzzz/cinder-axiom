@@ -40,14 +40,17 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
 }
 
 export function localContract(p: Point, room: OptionalRoom | undefined) {
-  return !!room?.actionable && room.nearby(p.x + 3, p.y + 6);
+  return !!room && room.state !== 'claimed' && room.nearby(p.x + 3, p.y + 6);
+}
+
+export function actionableContract(d: DungeonLab) {
+  return d.nearContract && !!d.contract?.actionable;
 }
 type Point = {x:number;y:number};
 
 export function currentContract(p: Point, cursed: OptionalRoom | undefined, challenge: OptionalRoom | undefined) {
   if (localContract(p, cursed)) return cursed;
   if (localContract(p, challenge)) return challenge;
-  if (challenge?.state === 'offered' && challenge.nearby(p.x + 3, p.y + 6)) return challenge;
   return challenge?.state === 'ready' ? challenge : cursed;
 }
 

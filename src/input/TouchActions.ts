@@ -1,4 +1,5 @@
 import { faradayTarget } from '../gameplay/DungeonBossHost';
+import { actionableContract } from '../gameplay/DungeonInteractionPrompt';
 import { nearbyStation } from '../gameplay/DungeonRigging';
 import { VaultScene } from '../gameplay/DungeonVaultPlacement';
 import type { GameSession } from '../game/GameSession';
@@ -11,7 +12,7 @@ export function nearInteraction(s: GameSession) {
   const d = s.dungeon;
   if (d.run.state === 'playing' && faradayTarget(d)) return true;
   return interaction(d.run.state === 'playing', s.lore.plaqueAvailable(),
-    d.overExit, d.chestNearby, !!d.nearContract, !!d.gear.nearby || !!nearbyStation(d) || VaultScene.nearby(d));
+    d.overExit, d.chestNearby, actionableContract(d), !!d.gear.nearby || !!nearbyStation(d) || VaultScene.nearby(d));
 }
 export function guidedAngle(s: GameSession, assist: boolean) {
   const p = s.wizard.player;
