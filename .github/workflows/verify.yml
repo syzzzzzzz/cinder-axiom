@@ -40,6 +40,8 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/fixture-bin" >> "$GITHUB_PATH"
       - name: Require native EGL and Python readback fixtures
         run: python3 -c "import sys; sys.path.insert(0, 'scripts'); import numpy, PIL, egl_support"
+      - name: Prove a failed lettering gate cannot pass through tee
+        run: node scripts/verify-ci-lettering-exit.mjs
       - run: npm run check:hygiene
       - run: npm test
       - run: node scripts/phase13-wasm-verify.cjs
