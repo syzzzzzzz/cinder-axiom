@@ -37,20 +37,35 @@ test('six production ecologies: local reachable activities, remote non-blocking 
     const before=d.run.gold,p=d.wizard.player,poses=[];
     const report=validateDungeonMap(d.sim.world,t,reachable=>poses.push(...reachable));
     assert.ok(report.valid,JSON.stringify({biome,report}));
+    const witnesses=new Map();
     for(const q of field){
       const witness=poses.reduce((b,x)=>dist(x,q.field.approach)<dist(b,q.field.approach)?x:b,poses[0]);
       // Navigation validates an actual 6x12 actor. Stamped side fixtures reserve a true edge approach.
       if(dist(witness,q.field.approach)>20)throw Error(JSON.stringify({biome,q,witness}));
+      const access=poses.find(v=>Math.hypot(q.x-v.x,q.y-v.y+2)<=18.9&&dist(v,q.field.approach)<=21);
+      assert.ok(access,biome+': rendered station cannot be reached by actual E radius: '+q.id);
+      witnesses.set(q.id,access);
       assert.ok(dist(q,t.spawn)>145);
+      if(q.field.returnLeg){
+        const region=t.regionalJourneys[q.field.area];
+        assert.ok(region.returnPath.some(v=>dist(v,q)===0));
+        assert.ok(region.path.every(v=>dist(v,q)>32));
+        assert.ok(field.some(o=>o!==q&&o.field.area===q.field.area&&dist(o,q)>=75));
+      }
       for(let j=0;j<20;j++)solveEvent(d,q);
       assert.equal(q.state,'active',biome+': remote unvisited event paid itself');
       assert.equal(q.progress,0);
     }
     assert.equal(d.run.gold,before);
+    const origin={x:p.x,y:p.y},box=t.chests.findIndex(v=>dist(v,a.field.lock)===0);
+    const lockAccess=poses.find(v=>{p.x=v.x-3;p.y=v.y-12;return d.chestNearby===box;});
+    assert.ok(lockAccess,biome+': actual optional lock has no reachable interaction pose');
+    for(const q of field){focus(d,witnesses.get(q.id));assert.equal(nearestEvent(d)?.id,q.id);}
+    p.x=origin.x;p.y=origin.y;
     rows.push({biome,main:{groups:t.encounters.length,ordinaryExit:t.exit},regions:t.regionalJourneys.length,
       legacyEvents:base.map(q=>q.id),key:[a.x,a.y],lock:[a.field.lock.x,a.field.lock.y],lockDistrict:
-      t.regionalJourneys[zone].district??null,sites:field.map(q=>({id:q.id,x:q.x,y:q.y,area:q.field.area,
-      type:q.id==='gallery_key'?'key':q.field.assay?'assay':q.field.mounted?'fixture':'wall fitting'})),
+      t.regionalJourneys[zone].district??null,lockAccess,sites:field.map(q=>({id:q.id,x:q.x,y:q.y,area:q.field.area,
+      access:witnesses.get(q.id),returnLeg:!!q.field.returnLeg,type:q.id==='gallery_key'?'key':q.field.assay?'assay':q.field.mounted?'fixture':'wall fitting'})),
       escape:t.escapeTrail?.portal??null,player:{x:p.x,y:p.y}});
   }
   console.log('REGIONAL-CONTENT '+JSON.stringify(rows));

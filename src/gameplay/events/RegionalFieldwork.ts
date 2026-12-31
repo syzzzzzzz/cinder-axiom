@@ -58,7 +58,7 @@ function optionalAreas(t:TowerLayout){
 }
 export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Point[],find:Find,
   mount:(q:EventSite)=>void){
-  if(!t.grammar||t.depth>3||!t.regionalJourneys?.length)return;
+  if(!t.grammar||!t.regionalJourneys?.length)return;
   const e=d.run.expedition,areas=optionalAreas(t),profile=profiles[t.biomeId],road=t.journey??[];
   const key=d.run.seed+':galleries:'+t.depth, fixtures=shift(profile.fixtures,hash(key));
   const order=distinct([...profile.assays,...shift(assays,hash(key+':assay'))]);
@@ -112,5 +112,21 @@ export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Poin
     }
     const id=order.find(v=>!e.events.some(q=>q.id===v));if(!id)continue;
     add(makeEvent(id,p.x,p.y,hash(key+':'+a.id)),a.id,p,true);
+  }
+  // The trip back can offer a second, different experiment, not a row of identical chests.
+  // Serialize only optional real sites; a short branch without two distinct landings stays uncluttered.
+  const returns=[...areas].filter(a=>a.region.returnPath.length>2).sort((a,b)=>
+    Number(!!b.region.district)-Number(!!a.region.district)||b.region.returnPath.length-a.region.returnPath.length);
+  let added=0;
+  for(const a of returns){
+    if(added>=3)break;
+    const own=e.events.filter(q=>q.field?.area===a.id);
+    if(!own.length||own.length>1)continue;
+    const id=order.find(v=>!e.events.some(q=>q.id===v));if(!id)break;
+    const points=a.region.returnPath.filter(p=>dist(p,t.spawn)>177&&mainDistance(p)>60&&
+      own.every(q=>dist(p,q)>=75)&&a.region.path.every(v=>dist(v,p)>32));
+    const p=marker(points);if(!p)continue;
+    const q=add(makeEvent(id,p.x,p.y,hash(key+':return:'+a.id)),a.id,p,true);
+    q.field!.returnLeg=true;added++;
   }
 }

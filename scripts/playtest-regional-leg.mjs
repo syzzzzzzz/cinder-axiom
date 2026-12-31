@@ -5,6 +5,7 @@ import {preview} from 'vite';
 import {writeFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
 import tools from './audio-browser.cjs';
+import {waitForGame} from './browser-ready.mjs';
 
 const path=process.argv[2]||'/tmp/expedition-leg.json',maxSeconds=Number(process.argv[3]||120);
 const server=await preview({build:{outDir:process.env.FLOW_DIST||'dist'},preview:{host:'127.0.0.1',port:0}});
@@ -22,10 +23,11 @@ async function read(){
     const aim=enemy?{x:rect.left+(enemy.x+3-c.x)*rect.width/c.width,
       y:rect.top+(enemy.y+3-c.y)*rect.height/c.height}:null;
     return {tick:d.sim.ticks,x:p.x+3,y:p.y+12,hp:p.hp,dead:p.dead,playing:d.run.state,casts:d.wizard.wands.casts,
-      kills:d.run.kills,pending:!!d.run.ascension.offered?.length,aim,
+      kills:d.run.kills,pending:!!d.run.ascension.offers?.length,aim,
       input:{left:!!d.wizard.input.left,right:!!d.wizard.input.right,thrust:!!d.wizard.input.thrust},
       trusted:window.fieldTrusted,charge:d.run.ascension.charge,biome:d.run.biomeId,seed:d.run.seed,
-      near:d.run.expedition.events.find(q=>q.field&&Math.hypot(q.x-p.x-3,q.y-p.y-9)<18)?.id};
+      near:d.run.expedition.events.find(q=>q.field&&q.state==='active'&&Math.hypot(q.x-p.x-3,q.y-p.y-9)<18)?.id,
+      nearChest:d.chestNearby,key:d.run.expedition.events.find(q=>q.id==='gallery_key')?.field?.key};
   });
 }
 try{
@@ -36,17 +38,21 @@ try{
     },true);
   });
   await page.goto(server.resolvedUrls.local[0]+'?skipBench=1');
+  await waitForGame(page,180000);
   await page.locator('#hubStart').click();
   await page.waitForFunction(()=>window.__MININOITA__?.dungeon?.run?.state==='playing'&&
     window.__MININOITA__.dungeon.tower?.journey?.length&&document.querySelector('#modeHub')?.hidden);
-  entry=await read();start=performance.now();
+  entry=await read();start=performance.now();console.log('First natural frame',entry.biome,entry.seed,entry.tick);
   plan=await page.evaluate(()=>{
     const d=window.__MININOITA__.dungeon,t=d.tower,r=d.run.expedition.events.find(q=>q.id==='gallery_key');
     const side=r&&t.regionalJourneys?.[r.field.area];
     if(!side)return {target:'core',points:t.journey};
-    const end=side.path.reduce((i,v,j,arr)=>Math.hypot(v.x-r.x,v.y-r.y)<
-      Math.hypot(arr[i].x-r.x,arr[i].y-r.y)?j:i,0);
-    return {target:r.id,points:[...t.journey.slice(0,side.entry+1),...side.path.slice(1,end+1)]};
+    const lock=t.regionalJourneys.find(v=>v.reward?.x===r.field.lock.x&&v.reward?.y===r.field.lock.y);
+    const points=[...t.journey.slice(0,side.entry+1),...side.path.slice(1),...side.returnPath.slice(1)];
+    if(lock&&lock.entry>=side.returnAt){
+      points.push(...t.journey.slice(side.returnAt+1,lock.entry+1),...lock.path.slice(1));
+    }else points.push(...t.journey.slice(side.returnAt+1));
+    return {target:r.id,points};
   });
   let held='',last=entry,fire=false,certWall=0,stuck=0,lastAt=performance.now();
   while(performance.now()-start<maxSeconds*1000){
@@ -57,9 +63,12 @@ try{
       (Math.hypot(s.x-last.x,s.y-last.y)>.3||s.casts>last.casts||s.kills>last.kills))
       certWall+=Math.min(now-lastAt,2000);
     rows.push({wall:Math.round(now-start),certWall:Math.round(certWall),...s,aim:undefined});
+    if(rows.length%20===0)console.log('Sample (wall/engaged ms, pose, tick)',Math.round(now-start),
+      Math.round(certWall),Math.round(s.x),Math.round(s.y),s.tick);
     if(s.dead||s.playing==='dead')break;
     while(index+1<plan.points.length&&Math.abs(plan.points[index].x-s.x)<16&&
       Math.abs(plan.points[index].y-s.y)<25)index++;
+    if(s.pending){await page.keyboard.press('1');await page.waitForTimeout(100);last=s;lastAt=now;continue;}
     const dst=plan.points[index],key=dst.x>s.x?'d':'a';
     if(held!==key){if(held)await page.keyboard.up(held);await page.keyboard.down(key);held=key;}
     const stalled=s.tick>last.tick&&Math.hypot(s.x-last.x,s.y-last.y)<.8;
@@ -71,8 +80,8 @@ try{
       await page.mouse.move(s.aim.x,s.aim.y);
       if(!fire){await page.mouse.down();fire=true;}
     }else if(fire){await page.mouse.up();fire=false;}
-    if(s.near){await page.keyboard.press('e');if(s.near==='gallery_key')await page.keyboard.press('f');}
-    if(s.pending)await page.keyboard.press('1');
+    if(s.near||s.nearChest>=0)await page.keyboard.press('e');
+    if(index===plan.points.length-1&&Math.hypot(s.x-dst.x,s.y-dst.y)<18)break;
     lastAt=now;last=s;await page.waitForTimeout(190);
   }
   trusted=rows.at(-1)?.trusted??0;

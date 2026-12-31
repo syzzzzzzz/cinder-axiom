@@ -1,3 +1,4 @@
+import { regionalInstrument } from './RegionalArt';
 import { drawChains } from './MultiActChainRuntime';
 import { expanded, mechanism } from './ExpandedEvents';
 import type { DungeonLab } from '../DungeonLab';
@@ -27,15 +28,8 @@ export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
         c.fillRect(i * 10 - 12, -10, 4, 4);
         c.fillRect(i * 10 - 11, -12, 2, 2);
       }
-    } else if(q.id==='gallery_key'){
-      c.strokeRect(-6,-13,12,10);
-      if(!done){
-        c.save();c.translate(0,q.field?.key==='loose'?-3:-10);
-        c.strokeStyle=c.fillStyle='#ffda78';c.strokeRect(-4,-2,3,3);c.fillRect(0,-1,6,1);c.fillRect(3,0,1,2);
-        c.restore();
-      }
     } else if(q.field?.assay){
-      c.strokeRect(-5,-10,10,7);c.fillRect(q.powered?2:-4,-6,2,2);
+      regionalInstrument(c,q,now);
     } else if (expanded(q) && !done) {
       mechanism(c,q,now);
     } else if (id === 'trapped_miner' || id === 'acid_trapped_smuggler') {
