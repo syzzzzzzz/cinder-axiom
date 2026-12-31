@@ -7,8 +7,8 @@ import { assays } from './RegionalSamples';
 import { AIR, SOLID, phase } from '../../core/materials';
 
 type Point={x:number;y:number};
-type Region=NonNullable<TowerLayout['regionalJourneys']>[number]&{district?:string};
-type Find=(near:Point[],blocked:Point[])=>Point|undefined;
+type Region=NonNullable<TowerLayout['regionalJourneys']>[number];
+type Find=(near:Point[],blocked:Point[])=>(Point&{approach?:Point})|undefined;
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const profiles:Record<BiomeId,{fixtures:DrawId[];assays:FieldId[]}>={
   MINES:{fixtures:['trapped_miner','resonance_bell_shrine','counterweight_bridge','unpowered_drone'],
@@ -52,9 +52,8 @@ function sitesIn(region:Region,t:TowerLayout){
   return combined.filter(p=>dist(p,region.cache)<245 && dist(p,t.spawn)>177)
     .sort((a,b)=>Math.abs(dist(a,region.cache)-68)-Math.abs(dist(b,region.cache)-68));
 }
-type Escape={reward?:Point;path:Point[];entry:number;portal:Point;district?:string};
 function optionalAreas(t:TowerLayout){
-  return (t.regionalJourneys??[]).map((region,id)=>({region:region as Region,id,points:sitesIn(region,t)}))
+  return (t.regionalJourneys??[]).map((region,id)=>({region,id,points:sitesIn(region,t)}))
         .filter(a=>a.points.length&&(!a.region.reward||t.chests.some(c=>dist(c,a.region.reward!)<1)));
 }
 export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Point[],find:Find,
@@ -86,7 +85,7 @@ export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Poin
     }
   }
   // A one-way optional escape may have a sampler, never a stranded key or a locked portal.
-  const escape=(t as TowerLayout&{escapeTrail?:Escape}).escapeTrail;
+  const escape=t.escapeTrail;
   if(escape?.reward&&escape.path.length&&t.chests.some(p=>dist(p,escape.reward!)<1)){
     const ep={...escape,cache:escape.reward,returnAt:escape.entry,returnPath:[]};
     areas.push({region:ep,id:(t.regionalJourneys??[]).length,points:sitesIn(ep,t)});
@@ -102,8 +101,8 @@ export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Poin
     if(pt){
       const id=choices[0],roll=hash(key+':'+a.id+':'+id);
       const q=makeEvent(id,pt.x,pt.y,roll);
-      const approach=near.reduce((best,p)=>dist(p,pt)<dist(best,pt)?p:best);
-      add(q,a.id,approach);mount(q);e.seen.push(id);equipped++;continue;
+      const approach=pt.approach??near.reduce((best,p)=>dist(p,pt)<dist(best,pt)?p:best);
+      add(q,a.id,approach);q.field!.mounted=true;mount(q);e.seen.push(id);equipped++;continue;
     }
     const p=marker(near);if(!p)continue;
     const fitting=equipped<3?wall.find(id=>!e.seen.includes(id)&&!e.events.some(q=>q.id===id)):undefined;

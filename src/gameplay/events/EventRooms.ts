@@ -49,7 +49,7 @@ export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfW
         let open=true;
         for(let x=Math.min(p.x,p.x+dx)-3;x<=Math.max(p.x,p.x+dx)+3&&open;x++)
           for(let y=p.y-13;y<p.y;y++)if(w.mat[y*stride+x]!==M.AIR){open=false;break;}
-        if(open)return {x:p.x+dx,y:p.y};
+        if(open)return {x:p.x+dx,y:p.y,approach:{x:p.x,y:p.y}};
       }
     }
     return;

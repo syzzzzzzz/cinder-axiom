@@ -13,7 +13,7 @@ export type FieldId = 'gallery_key' | 'silt_press' | 'condensate_sampler' | 'cry
   | 'quench_sampler' | 'vent_kite' | 'cinder_sieve';
 export type EventId = DrawId | FieldId;
 type Point = {x:number;y:number};
-export type FieldSite = {area:number; assay?:true; approach:Point; lock?:Point;
+export type FieldSite = {area:number; assay?:true; mounted?:true; approach:Point; lock?:Point;
   key?:'latched'|'loose'|'carried'|'spent'};
 
 export interface EventSite {
