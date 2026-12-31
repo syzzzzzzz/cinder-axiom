@@ -1,3 +1,4 @@
+import { inspectCheckpoint } from './checkpoint-browser-store.mjs';
 // Software-browser E2E of real production factories with labelled assisted positioning and boss stimulus.
 // Never edits the run depth, forces a boss phase, replaces a factory, swaps the renderer, or replays input to restore.
 import assert from 'node:assert/strict';
@@ -81,24 +82,8 @@ try {
     await page.clock.fastForward(17);
   };
   let previous = '';
-  function currentDigest() {
-    return page.evaluate(async () => {
-      const bytes = await new Promise((resolve, reject) => {
-        const req = indexedDB.open('cinder-axiom-dungeon',1);
-        req.onerror = () => reject(req.error);
-        req.onupgradeneeded = () => req.result.createObjectStore('checkpoints');
-        req.onsuccess = () => {
-          const db = req.result, tx = db.transaction('checkpoints'), row = tx.objectStore('checkpoints').get('current');
-          row.onerror = () => reject(row.error);
-          tx.oncomplete = () => { db.close(); resolve(row.result); };
-        };
-      });
-      if (!bytes) return '';
-      const payload = await bytes.arrayBuffer();
-      window.__cinderSaveProbe = payload;
-      return [...new Uint8Array(await crypto.subtle.digest('SHA-256', payload))]
-        .map(x => x.toString(16).padStart(2,'0')).join('');
-    });
+  async function currentDigest() {
+    return (await inspectCheckpoint(page,{retainProbe:true}))?.sha256??'';
   }
   const fingerprint = () => page.evaluate(async () => {
     const d=window.__MININOITA__.dungeon, w=d.sim.world, wizard=d.wizard;

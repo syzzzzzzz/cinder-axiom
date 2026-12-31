@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
 import { watchStorage } from './u6-storage-witness.mjs';
+import { inspectCheckpoint, installCheckpoint } from './checkpoint-browser-store.mjs';
 
 const dir = process.env.FLOW_DIST || 'dist';
 const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 0, open: false } });
@@ -12,12 +13,13 @@ const browser = await chromium.launch({ executablePath: tools.audioBrowser(chrom
   args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const path = server.resolvedUrls.local[0];
 const rows = [], qa = process.env.U6_QA === '1';
-const testSeed=process.env.U6_SEED, fault=process.env.U6_STORAGE_FAULT, observe=process.env.U6_WITNESS==='1';
+const defaultSeed=process.env.U6_SEED, fault=process.env.U6_STORAGE_FAULT, observe=process.env.U6_WITNESS==='1';
+const legacy=process.env.U6_LEGACY_BLOB==='1';
 assert.ok(!fault||fault==='once'||fault==='always','Unknown injected storage fault');
 try {
   for (const [width, height] of [[1280,720],[915,412],[844,390]]) {
     if (process.env.U6_VIEW && +process.env.U6_VIEW !== width) continue;
-    const mobile = width < 1000;
+    const mobile = width < 1000, testSeed=process.env[`U6_SEED_${width}`]??defaultSeed;
     const log = (stage, data = {}) => console.log('U6_STAGE', JSON.stringify({viewport:[width,height],stage,...data}));
     log('loading menu');
     const ctx = await browser.newContext({viewport:{width,height}, isMobile:mobile, hasTouch:mobile,
@@ -130,36 +132,33 @@ try {
     if(mobile) await click('#touch-controls [data-touch-id=pause]');
     else await page.keyboard.press('Escape');
     await page.locator('#hubPauseLayer').waitFor({state:'visible'});
-    const savedBytes = () => page.evaluate(() => new Promise(resolve => {
-      const r = indexedDB.open('cinder-axiom-dungeon',1);
-      r.onerror = () => resolve(0);
-      r.onsuccess = () => {
-        const db = r.result;
-        if (!db.objectStoreNames.contains('checkpoints')) { db.close(); resolve(0); return; }
-        const tx = db.transaction('checkpoints','readonly');
-        const cb = tx.objectStore('checkpoints').get('current');
-        tx.oncomplete = () => { db.close(); resolve(cb.result instanceof Blob ? cb.result.size : 0); };
-        tx.onabort = () => { db.close(); resolve(0); };
-      };
-    }));
-    let bytes = 0;
+    const saved = () => inspectCheckpoint(page);
+    let committed;
     const timeout = Date.now()+45000;
-    while ((bytes = await savedBytes()) < 500 && Date.now() < timeout) {
-      await page.clock.fastForward(85);
-      await page.waitForTimeout(85);
+    while (!(committed=await saved()) && Date.now()<timeout) {
+      await page.clock.fastForward(85);await page.waitForTimeout(85);
     }
-    assert.ok(bytes >= 500, 'The production autosave must really commit before closing the page');
-    log('production autosave committed', {bytes});
+    assert.ok(committed?.bytes>=500,'The production autosave must really commit before closing the page');
+    assert.equal(committed.format,'phs3-inline-v1');
+    assert.equal(committed.chunks,Math.ceil(committed.bytes/32768));assert.ok(committed.maxChunkBytes<=32768);
+    const {bytes,sha256}=committed;
+    log('production autosave committed',committed);
+    if(legacy){
+      const original=await inspectCheckpoint(page,{packet:true});
+      await installCheckpoint(page,original.packet,true);
+      const old=await saved();assert.equal(old.format,'legacy-blob');assert.equal(old.sha256,sha256);
+      log('historical Blob recreated from real checkpoint',old);
+    }
     await page.close();
     await open();
-    if(fault||observe)assert.equal(await savedBytes(),bytes,'The committed slot must persist after document close');
+    assert.equal((await saved()).sha256,sha256,'Every committed byte persists across document closure');
     if(fault==='always'){
       await page.waitForFunction(()=>document.querySelector('#hubSaveStatus').dataset.saveState==='error');
       assert.equal(await page.locator('#hubContinue').isVisible(),false);
       const error=await page.locator('#hubSaveStatus').evaluate(n=>n.dataset.saveError);
-      assert.match(error,/NotReadableError/);
+      assert.match(error,/AbortError|NotReadableError/);
       assert.equal(await page.evaluate(()=>window.__u6InjectedReads),2,'Exactly one retry');
-      assert.equal(await savedBytes(),bytes,'Unrecoverable read must retain the old Blob');
+      assert.equal((await saved()).sha256,sha256,'Unrecoverable read must retain every committed byte');
       log('injected permanent read fault retained checkpoint',{bytes,error});
       await page.close();await open(); // A normal new document must recover the very same old slot.
     }
@@ -178,6 +177,36 @@ try {
     await live();
     assert.equal(await guard(),seed);
     log('cold resume playing', {seed});
+    if(legacy){
+      // A genuine old Blob was just cold-restored. Abort the next real writer after a chunk put has succeeded.
+      await page.evaluate(()=>{
+        const put=IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put=function(v,k){
+          const req=put.call(this,v,k);
+          if(this.name==='checkpoints'&&k==='current:chunk:0')req.addEventListener('success',()=>{
+            IDBObjectStore.prototype.put=put;window.__u6WriterAborted=true;this.transaction.abort();
+          });
+          return req;
+        };
+      });
+      const pause=()=>mobile?click('#touch-controls [data-touch-id=pause]'):page.keyboard.press('Escape');
+      async function waitSave(state){
+        const end=Date.now()+45000;
+        while(await page.locator('#pauseCheckpointStatus').getAttribute('data-save-state')!==state && Date.now()<end){
+          await page.clock.fastForward(85);await page.waitForTimeout(85);
+        }
+        assert.equal(await page.locator('#pauseCheckpointStatus').getAttribute('data-save-state'),state);
+      }
+      await pause();await waitSave('failed');assert.ok(await page.evaluate(()=>window.__u6WriterAborted));
+      const retained=await saved();assert.equal(retained.format,'legacy-blob');assert.equal(retained.sha256,sha256);
+      log('injected writer abort retained legacy checkpoint',retained);
+      await click('#hubResume');await page.clock.fastForward(17);await pause();await waitSave('saved');
+      const migrated=await saved();assert.equal(migrated.format,'phs3-inline-v1');assert.ok(migrated.maxChunkBytes<=32768);
+      log('real resumed legacy run saved as inline chunks',migrated);
+      await page.close();await open();assert.equal((await saved()).sha256,migrated.sha256);
+      await click('#hubContinue');await live();assert.equal(await guard(),seed);
+      log('migrated inline checkpoint cold resumed',{seed,sha256:migrated.sha256});
+    }
     await page.close(); // Custom entry is a separate startup case, not a pause-menu navigation test.
     await open();
     await click('#hubUtility');

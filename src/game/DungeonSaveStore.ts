@@ -1,3 +1,4 @@
+import { manifest, readRows, writeRows } from './CheckpointRows';
 type SaveStatus = 'unknown' | 'ready' | 'empty' | 'unavailable' | 'error';
 type ReadFailure = 'error' | 'unavailable';
 export type SaveRead = { state:'ready'; bytes:Uint8Array } | { state:'empty' } | { state:ReadFailure; error:string };
@@ -24,11 +25,11 @@ function open(factory: IDBFactory) {
 }
 
 // A successful request inside a failed transaction is NOT a successful save.
-// A single replacement put retains the previous Blob on quota failure/abort.
+// Transaction completion, not a successful request, confirms a committed write or clear.
 function transact<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (table: IDBObjectStore) => IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
     const tx = db.transaction(TABLE, mode);
-    tx.onabort = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new DOMException('Checkpoint transaction aborted','AbortError'));
     const req = run(tx.objectStore(TABLE));
     tx.oncomplete = () => resolve(req.result);
   });
@@ -84,21 +85,19 @@ export class DungeonSaveStore {
     });
   }
   save(bytes: Uint8Array, current = () => true): Promise<boolean> {
-    let blob: Blob;
+    let source: Uint8Array;
     try {
       if (!(bytes instanceof Uint8Array) || !bytes.byteLength) throw new Error('Empty checkpoint');
-      // Blob snapshots the exact view before this call returns, even for a queued write.
-      const source = bytes.buffer instanceof ArrayBuffer
-        ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-        : new Uint8Array(bytes);
-      blob = new Blob([source], { type: 'application/octet-stream' });
+      manifest(bytes.byteLength);
+      // Always own the exact input range before waiting on a queued transaction.
+      source = new Uint8Array(bytes);
     } catch {
       return this.enqueue(false, async () => { throw new Error('Invalid checkpoint'); });
     }
     return this.enqueue(false, async db => {
       // A delayed open/queued transaction must not commit a checkpoint for an abandoned intent.
       if (!current()) return false;
-      await transact(db, 'readwrite', table => table.put(blob, SLOT));
+      await writeRows(db,TABLE,SLOT,source);
       this.notify('ready');
       return true;
     });
@@ -106,14 +105,17 @@ export class DungeonSaveStore {
 
   loadResult(): Promise<SaveRead> {
     return this.enqueue<SaveRead>({state:'error',error:'Read failed'}, async db => {
-      const data: unknown = await transact(db, 'readonly', table => table.get(SLOT));
+      const data = await readRows(db,TABLE,SLOT);
       if (data === undefined) {
         this.notify('empty');
         return {state:'empty'};
       }
-      if (!(data instanceof Blob) || !data.size) throw new Error('Invalid save slot');
-      const bytes = new Uint8Array(await data.arrayBuffer());
-      if (bytes.length !== data.size) throw new Error('Truncated save slot');
+      let bytes:Uint8Array;
+      if(data instanceof Blob){
+        manifest(data.size); // Keep the historical format readable, with the same PHS3 byte limit.
+        bytes=new Uint8Array(await data.arrayBuffer());
+        if(bytes.length!==data.size)throw new Error('Truncated save slot');
+      }else bytes=data;
       this.notify('ready');
       return {state:'ready',bytes};
     }, (state,error)=>({state,error}));
@@ -125,7 +127,7 @@ export class DungeonSaveStore {
 
   clear() {
     return this.enqueue(false, async db => {
-      await transact(db, 'readwrite', table => table.delete(SLOT));
+      await transact(db, 'readwrite', table => table.clear());
       this.notify('empty');
       return true;
     });

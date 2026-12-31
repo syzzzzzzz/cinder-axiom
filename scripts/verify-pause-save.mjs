@@ -1,3 +1,4 @@
+import { inspectCheckpoint } from './checkpoint-browser-store.mjs';
 // Production IndexedDB/Continue round-trip. Delay or reject the actual encoder reply, not game state.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -77,21 +78,7 @@ async function sample(mode) {
       const status=document.querySelector('#pauseCheckpointStatus')?.dataset.saveState;
       return {created:p.created,received:p.received,held:!!p.delayed,status};
     });
-    const committed=()=>page.evaluate(async()=>{
-      const blob=await new Promise((resolve,reject)=>{
-        const req=indexedDB.open('cinder-axiom-dungeon',1);
-        req.onupgradeneeded=()=>req.result.createObjectStore('checkpoints');
-        req.onerror=()=>reject(req.error);
-        req.onsuccess=()=>{
-          const db=req.result,read=db.transaction('checkpoints').objectStore('checkpoints').get('current');
-          read.onsuccess=()=>{db.close();resolve(read.result);};
-          read.onerror=()=>{db.close();reject(read.error);};
-        };
-      });
-      if(!blob)return '';
-      return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))]
-        .map(c=>c.toString(16).padStart(2,'0')).join('');
-    });
+    const committed=async()=> (await inspectCheckpoint(page))?.sha256??'';
     async function pause() {
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#hubPauseLayer').isVisible(),true);

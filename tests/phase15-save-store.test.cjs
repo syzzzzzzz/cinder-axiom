@@ -5,45 +5,49 @@ const { bindContinueMenu } = require('../.test-build/game/ContinueMenu');
 
 // Fail *after* put succeeds. IndexedDB can abort the transaction for quota even after request success.
 function backend() {
-  let data,reads=0;
-  const factory = {
-    abortNext: false,
-    failReads:0,
-    get reads(){return reads;},
-    open() {
-      const req = { result: { transaction, close() {} } };
-      queueMicrotask(() => req.onsuccess());
-      return req;
-    },
+  let data=new Map(),reads=0;
+  const factory={
+    abortNext:false, failReads:0, get reads(){return reads;},get rows(){return data;},
+    legacy(bytes){data.clear();data.set('current',new Blob([bytes]));},
+    open(){const req={result:{transaction,close(){}}};queueMicrotask(()=>req.onsuccess());return req;},
   };
-  function transaction() {
-    let pending = data;
-    const tx = {
-      objectStore: () => ({
-        put(blob) { pending = blob; return { result: 'current' }; },
-        count() { return { result: Number(data !== undefined) }; },
-        get() {
-          reads++;
-          if(data instanceof Blob && factory.failReads>0){
+  function transaction(_table,mode){
+    const pending=new Map(data);let outstanding=0,ended=false;
+    function finish(){
+      if(ended||outstanding)return;
+      if(factory.abortNext){factory.abortNext=false;tx.abort();return;}
+      ended=true;if(mode==='readwrite')data=pending;tx.oncomplete?.();
+    }
+    function request(run){
+      const req={};outstanding++;
+      queueMicrotask(()=>{
+        if(ended)return;
+        try{req.result=run();req.onsuccess?.();}catch(error){tx.error=error;tx.abort();}
+        outstanding--;queueMicrotask(finish);
+      });
+      return req;
+    }
+    const tx={error:null,abort(){if(ended)return;ended=true;queueMicrotask(()=>tx.onabort?.());},
+      objectStore:()=>({
+        clear(){return request(()=>pending.clear());},
+        put(value,key){return request(()=>{pending.set(key,structuredClone(value));return key;});},
+        count(key){return request(()=>Number(pending.has(key)));},
+        get(key){return request(()=>{
+          if(key==='current')reads++;
+          const value=pending.get(key);
+          if(key==='current'&&factory.failReads>0){
             factory.failReads--;
-            const blob=data.slice();blob.arrayBuffer=async()=>{throw new DOMException('Injected read failure','NotReadableError');};
-            return {result:blob};
+            if(value instanceof Blob){
+              const b=value.slice();b.arrayBuffer=async()=>{throw new DOMException('Injected read failure','NotReadableError');};
+              return b;
+            }
+            throw new DOMException('Injected read failure','NotReadableError');
           }
-          return { result: data };
-        },
-        delete() { pending = undefined; return { result: undefined }; },
+          return structuredClone(value);
+        });},
       }),
     };
-    queueMicrotask(() => {
-      if (factory.abortNext) {
-        factory.abortNext = false;
-        tx.onabort();
-      } else {
-        data = pending;
-        tx.oncomplete();
-      }
-    });
-    return tx;
+    queueMicrotask(finish);return tx;
   }
   return factory;
 }
@@ -139,7 +143,7 @@ test('abandoned save intent is rejected after storage wait, leaving the previous
 test('cold read result distinguishes a missing slot, a refused read and a real existing legacy Blob',async()=>{
   const db=backend(),store=new DungeonSaveStore(()=>db);
   assert.deepEqual(await store.loadResult(),{state:'empty'});
-  await store.save(Uint8Array.of(7,8,9));db.failReads=1;
+  db.legacy(Uint8Array.of(7,8,9));db.failReads=1;
   const failed=await store.loadResult();
   assert.equal(failed.state,'error');assert.match(failed.error,/NotReadableError/);
   assert.equal(store.status,'error');assert.match(store.lastError,/Injected read failure/);
@@ -175,4 +179,40 @@ test('Continue cold read retries exactly once; persistent errors and invalid con
   await store.clear();await settle();assert.equal(status.dataset.saveState,'missing');
   assert.equal(button.hidden,true);assert.equal(status.dataset.saveError,undefined);
   detach();
+});
+
+
+test('large values use independent inline buffers, exact sizes, and atomically replace a legacy Blob',async()=>{
+  const {CHUNK_BYTES,chunkKey,CHECKPOINT_FORMAT}=require('../.test-build/game/CheckpointRows');
+  const db=backend(),store=new DungeonSaveStore(()=>db),prior=Uint8Array.of(4,5,6);
+  db.legacy(prior);
+  const slab=new Uint8Array(2_092_064+64);for(let n=0;n<slab.length;n++)slab[n]=n%253;
+  const expected=slab.slice(32,-32),source=slab.subarray(32,-32);
+  db.abortNext=true;assert.equal(await store.save(source),false);
+  assert.equal(db.rows.size,1);assert.ok(db.rows.get('current') instanceof Blob);
+  assert.deepEqual(await store.load(),prior);
+  const writing=store.save(source);source.fill(90);assert.equal(await writing,true);
+  const m=db.rows.get('current');assert.deepEqual(m,{format:CHECKPOINT_FORMAT,bytes:expected.length,
+    chunks:Math.ceil(expected.length/CHUNK_BYTES),chunkBytes:CHUNK_BYTES});
+  assert.equal(db.rows.size,m.chunks+1);
+  for(let i=0;i<m.chunks;i++){
+    const row=db.rows.get(chunkKey(i));assert.ok(row instanceof ArrayBuffer);
+    assert.equal(row.byteLength,Math.min(CHUNK_BYTES,expected.length-i*CHUNK_BYTES));
+  }
+  assert.deepEqual(await store.load(),expected);
+  db.abortNext=true;assert.equal(await store.save(Uint8Array.of(9)),false);assert.deepEqual(await store.load(),expected);
+  assert.equal(await store.save(prior),true);assert.equal(db.rows.size,2,'remove obsolete trailing chunks');
+  assert.deepEqual(await store.load(),prior);
+  assert.equal(await store.clear(),true);assert.equal(db.rows.size,0);
+});
+
+test('malformed manifest, missing chunk and wrong-length chunk fail closed with key retained',async()=>{
+  const {CHUNK_BYTES,chunkKey}=require('../.test-build/game/CheckpointRows');const db=backend(),store=new DungeonSaveStore(()=>db);
+  const data=new Uint8Array(CHUNK_BYTES+7);
+  for(const damage of [()=>db.rows.delete(chunkKey(1)),()=>db.rows.set(chunkKey(1),new ArrayBuffer(6)),
+    ()=>{db.rows.get('current').chunks=3;},()=>{db.rows.get('current').bytes=2**40;}]){
+    assert.equal(await store.save(data),true);damage();
+    const result=await store.loadResult();assert.equal(result.state,'error');
+    assert.match(result.error,/chunk|manifest|limit/);assert.equal(await store.refresh(),true);
+  }
 });

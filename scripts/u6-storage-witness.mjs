@@ -1,5 +1,6 @@
 /** Test-only observation of the actual IndexedDB key/Blob and a narrowly scoped injected transport error.
- * Does not generate a save, modify its bytes, change a transaction, or replace the PHS3 decoder. */
+ * Does not generate a save, modify its bytes, or replace the PHS3 decoder.
+ * New inline reads are deliberately aborted only in negative controls; legacy Blob reads can be refused. */
 export async function watchStorage(page,{seed, fault, observe}) {
   if(!seed&&!fault&&!observe)return;
   page.on('console',m=>{if(m.text().startsWith('U6_STORAGE '))console.log(m.text());});
@@ -15,7 +16,13 @@ export async function watchStorage(page,{seed, fault, observe}) {
         return random.call(this,a);
       };
     }
-    const slots=new WeakSet();
+    const slots=new WeakSet(),aborted=new WeakSet(),observer=new WeakSet();
+    window.__u6ObserverTx=observer;
+    let injected=0;
+    if(fault)window.__u6InjectedReads=0;
+    const inject=()=>fault==='always'||fault==='once'&&!injected;
+    const noteFault=(data)=>{injected++;window.__u6InjectedReads=injected;
+      emit('injectedReadFault',{...data,attempt:injected,mode:fault});};
     for(const name of ['get','put','count','delete','clear']){
       const native=IDBObjectStore.prototype[name];
       IDBObjectStore.prototype[name]=function(...args){
@@ -23,9 +30,17 @@ export async function watchStorage(page,{seed, fault, observe}) {
         if(this.name==='checkpoints'){
           req.addEventListener('success',()=>{
             const value=req.result;
-            if(name==='get'&&value instanceof Blob)slots.add(value);
-            if(name!=='get'||value!==undefined)emit(name,{key:name==='put'?args[1]:args[0],
-              value:value instanceof Blob?{bytes:value.size}:value});
+            const key=name==='put'?args[1]:args[0],tx=this.transaction;
+            if(name==='get'&&value instanceof Blob&&!observer.has(tx))slots.add(value);
+            if(name==='get'&&typeof key==='string'&&key.startsWith('current:chunk:')){
+              if(!observer.has(tx)&&!aborted.has(tx)&&inject()){
+                aborted.add(tx);noteFault({path:'inline-readonly-transaction',key,bytes:value?.byteLength});tx.abort();
+              }
+              if(key!=='current:chunk:0')return;
+            }
+            if(name==='put'&&typeof key==='string'&&key.startsWith('current:chunk:')&&key!=='current:chunk:0')return;
+            if(name!=='get'||value!==undefined)emit(name,{key,
+              value:value instanceof Blob?{bytes:value.size}:value instanceof ArrayBuffer?{bytes:value.byteLength}:value});
           });
           req.addEventListener('error',()=>emit(name+'Error',{name:req.error?.name,message:req.error?.message}));
         }
@@ -33,14 +48,11 @@ export async function watchStorage(page,{seed, fault, observe}) {
       };
     }
     const original=Blob.prototype.arrayBuffer;
-    let injected=0;
-    if(fault)window.__u6InjectedReads=0;
     Blob.prototype.arrayBuffer=function(){
       if(!slots.has(this))return original.call(this);
       const bytes=this.size;
-      if(fault==='always'||fault==='once'&&!injected){
-        injected++;window.__u6InjectedReads=injected;
-        emit('injectedReadFault',{bytes,attempt:injected,mode:fault});
+      if(inject()){
+        noteFault({path:'legacy-blob',bytes});
         return Promise.reject(new DOMException('U6 injected transport refusal','NotReadableError'));
       }
       return original.call(this).then(b=>{emit('realRead',{bytes,built:b.byteLength});return b;},error=>{
