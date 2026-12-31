@@ -54,11 +54,11 @@ jobs:
           node scripts/verify-context-recovery.mjs "$RUNNER_TEMP/context-recovery.json"
           node scripts/verify-boot-shaders.mjs "$RUNNER_TEMP/boot-shaders.json"
           node scripts/verify-mainline-fields.mjs "$RUNNER_TEMP/mainline-fields.json"
-          node scripts/verify-u6-entry.mjs "$RUNNER_TEMP/u6-entry.json"
+          U6_SEED_1280=5HE-1697 U6_SEED_844=9XL-T1E node scripts/verify-u6-entry.mjs "$RUNNER_TEMP/u6-entry.json"
       - name: Verify saved checkpoint survives transient and persistent read errors
         run: |
           U6_VIEW=1280 U6_SEED=5HE-1697 U6_STORAGE_FAULT=once node scripts/verify-u6-entry.mjs
-          U6_VIEW=1280 U6_SEED=5HE-1697 U6_STORAGE_FAULT=always node scripts/verify-u6-entry.mjs
+          U6_VIEW=844 U6_SEED=9XL-T1E U6_STORAGE_FAULT=always node scripts/verify-u6-entry.mjs
       - name: Check production entry HUD
         run: SPRINT_EXPECT_QA=0 node scripts/verify-sprint1-hud.mjs "$RUNNER_TEMP/sprint1-hud"
       - name: Cold-restore real standard floors and check Depth 1 loot and chain deaths
