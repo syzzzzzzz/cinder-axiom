@@ -32,28 +32,36 @@ try {
     const api = window.__GAME_API__;
     await api.startRoguelike('AUDIT-PLAIN', { biomeId: 'CORROSIVE', starterKit: 'oil' });
     api.setPaused(false);
-    const d = window.__MININOITA__.dungeon, p = d.wizard.player, start = d.tower.chests.at(-1);
-    return { spawn: [p.x, p.y], maxHp:p.maxHp, cache: [start.x, start.y], threats: d.enemies.audioTargets.slice(-2)
-      .map(e => e.kind), ambient: d.ambient };
+    const d = window.__MININOITA__.dungeon, p = d.wizard.player;
+    const cacheIndex = d.tower.chests.findIndex(q => Math.hypot(q.x-p.x-3,q.y-p.y-6)<44);
+    const start = d.tower.chests[cacheIndex];
+    if (!start) throw Error('Missing starter apron cache');
+    const threats = d.enemies.audioTargets.filter(e => e.encounter === 0)
+      .map(e => ({kind:e.kind,elite:!!e.elite,onWatch:!!e.onWatch}));
+    return { spawn: [p.x, p.y], maxHp:p.maxHp, cache: [start.x, start.y], cacheIndex, threats, ambient: d.ambient };
   });
-  assert.deepEqual(opening.threats, ['GAS_STALKER', 'ACID_CARRIER']);
+  assert.deepEqual(opening.threats.map(e=>e.kind), ['OIL_SLIME', 'GAS_STALKER', 'ACID_CARRIER']);
+  assert.ok(opening.threats.every(e=>!e.elite&&e.onWatch));
   assert.ok(opening.ambient >= .31);
   const key = opening.cache[0] < opening.spawn[0] ? 'a' : 'd';
   await page.keyboard.down(key);
   let reachable = false;
   for (let i = 0; i < 80; i++) {
     await page.clock.fastForward(17);
-    reachable = await page.evaluate(() => window.__MININOITA__.dungeon.chestNearby >= 0);
+    reachable = await page.evaluate(index => window.__MININOITA__.dungeon.chestNearby === index,
+      opening.cacheIndex);
     if (reachable) break;
   }
   await page.keyboard.up(key);
   assert.equal(reachable, true, 'Cache must be reachable by keyboard from actual spawn');
   await page.keyboard.press('e');
   await page.clock.fastForward(34);
-  const loot = await page.evaluate(() => {
+  const loot = await page.evaluate(index => {
     const d = window.__MININOITA__.dungeon;
-    return { gold:d.run.gold, hp:d.wizard.player.hp, maxHp:d.wizard.player.maxHp, drawn:window.pacingText() };
-  });
+    return { gold:d.run.gold, hp:d.wizard.player.hp, maxHp:d.wizard.player.maxHp, drawn:window.pacingText(),
+      opened:d.chestOpened(index) };
+  }, opening.cacheIndex);
+  assert.equal(loot.opened, true);
   assert.equal(loot.gold, 10);
   assert.equal(loot.maxHp, opening.maxHp + 6);
   assert.equal(loot.hp, loot.maxHp);
