@@ -8,7 +8,8 @@ const {generateBossCathedral}=require('../.test-build/gameplay/BossCathedral');
 const {validateDungeonMap}=require('../.test-build/gameplay/MapValidator');
 const {BIOME_IDS}=require('../.test-build/gameplay/Biomes');
 const {useEvent,solveEvent,contactEvent,nearestEvent}=require('../.test-build/gameplay/events/RandomEventSolvers');
-const {regionalCacheLocked,claimRegionalCache,regionalCacheHint}=require('../.test-build/gameplay/events/RegionalSamples');
+const {regionalCacheLocked,claimRegionalCache,regionalCacheHint}=
+  require('../.test-build/gameplay/events/RegionalSamples');
 const {makeEvent}=require('../.test-build/gameplay/events/RandomEventRegistry');
 const {installRegionalFieldwork}=require('../.test-build/gameplay/events/RegionalFieldwork');
 const {resume}=require('./expedition.cjs');
@@ -65,7 +66,8 @@ test('six production ecologies: local reachable activities, remote non-blocking 
     rows.push({biome,main:{groups:t.encounters.length,ordinaryExit:t.exit},regions:t.regionalJourneys.length,
       legacyEvents:base.map(q=>q.id),key:[a.x,a.y],lock:[a.field.lock.x,a.field.lock.y],lockDistrict:
       t.regionalJourneys[zone].district??null,lockAccess,sites:field.map(q=>({id:q.id,x:q.x,y:q.y,area:q.field.area,
-      access:witnesses.get(q.id),returnLeg:!!q.field.returnLeg,type:q.id==='gallery_key'?'key':q.field.assay?'assay':q.field.mounted?'fixture':'wall fitting'})),
+      access:witnesses.get(q.id),returnLeg:!!q.field.returnLeg,
+      type:q.id==='gallery_key'?'key':q.field.assay?'assay':q.field.mounted?'fixture':'wall fitting'})),
       escape:t.escapeTrail?.portal??null,player:{x:p.x,y:p.y}});
   }
   console.log('REGIONAL-CONTENT '+JSON.stringify(rows));
@@ -83,7 +85,7 @@ test('one-way/empty floor provides no inaccessible key and cannot charge the ord
   assert.equal(claimRegionalCache(d,t.escapeTrail.reward),false);
 });
 
-test('real site: cold restore keeps key phase and one-shot payout; touch contextual kick does not require a tool',async()=>{
+test('production chest: cold key phase and one-shot loot; contextual kick needs no rare tool',async()=>{
   let d=create();d.start(seed,{large:true,biomeId:'MINES'});
   let q=rack(d);const chest=q.field.lock,spare=d.tower.coreCache,items=d.gear.items.length;
   assert.equal(regionalCacheLocked(d,chest),true);assert.equal(regionalCacheLocked(d,spare),false);
@@ -110,7 +112,7 @@ test('real site: cold restore keeps key phase and one-shot payout; touch context
   d=await resume(d);assert.equal(rack(d).field.key,'spent');assert.equal(claimRegionalCache(d,chest),false);
 });
 
-test('a survey is not an idle reward: real sample depleted, sequential catalyst, two-sided mechanisms and no double pay',()=>{
+test('no idle reward: sample depleted, sequential catalyst, two-sided actuation, finite payout',()=>{
   const d=create(),w=d.sim.world,p=d.wizard.player,x=120,y=110;
   d.run.start('FIELD-SAMPLE');d.run.floor=1;
   const site=id=>{

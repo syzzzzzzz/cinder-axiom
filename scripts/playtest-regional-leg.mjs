@@ -88,7 +88,8 @@ try{
   if(held)await page.keyboard.up(held);
   if(fire)await page.mouse.up();
 }finally{
-  const result={method:'production dist, normal real-time Chromium, SwiftShader, trusted keyboard and mouse; no warps or artificial ticks',
+  const method='production dist / natural-clock Chromium / SwiftShader / trusted input / no warps or synthetic ticks';
+  const result={method,
     target:plan?.target,routeStep:index,elapsedAfterEntryMs:start?Math.round(performance.now()-start):0,
     sampledEngagedMs:rows.at(-1)?.certWall||0,trusted,entry:entry?{...entry,aim:undefined}:null,
     final:rows.at(-1),errors,rows};
