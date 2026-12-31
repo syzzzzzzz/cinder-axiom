@@ -8,8 +8,9 @@ const { generateBossCathedral }=require('../.test-build/gameplay/BossCathedral')
 const { BIOME_IDS,BIOMES }=require('../.test-build/gameplay/Biomes');
 const { validateDungeonMap }=require('../.test-build/gameplay/MapValidator');
 const fs=require('node:fs');
-const {WOOD,BURNING}=require('../.test-build/core/materials');
+const {WOOD,BURNING,FIRE}=require('../.test-build/core/materials');
 const {pixelAABBBlocked}=require('../.test-build/gameplay/Player');
+const {enemyLineOfSight}=require('../.test-build/gameplay/EnemyTerrain');
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const arc=p=>p.reduce((a,q,i)=>a.concat(i?a.at(-1)+D(q,p[i-1]):0),[]);
 const center=e=>({x:e.x+e.width/2,y:e.y+e.height});
@@ -48,16 +49,25 @@ function one(d,depth,biome,seed){
     const p=center(e),r=t.landmark;
     return r&&p.x>=r.x+r.width*.12&&p.x<=r.x+r.width*.88&&p.y>=r.y+r.height*.12&&p.y<=r.y+r.height*.88;
   });
-  let reachable=t.validation?.reachableStances??0;
+  let reachable=t.validation?.reachableStances??0,stances=[];
+  const geom=()=>{
+    let fire=0,burning=0;
+    for(let i=0;i<w.size;i++){if(w.mat[i]===FIRE)fire++;if(w.flags[i]&BURNING)burning++;}
+    return {fire,burning};
+  };
+  const initialFire=geom();
   if(process.env.AUDIT_MAP){
-    const report=validateDungeonMap(w,t);reachable=report.reachableStances;
+    const report=validateDungeonMap(w,t,p=>stances=p);reachable=report.reachableStances;
     const prefix=process.env.AUDIT_MAP+'-'+seed+'-'+t.biomeId+'-'+depth;
     fs.writeFileSync(prefix+'.mat',Buffer.from(w.mat));
     fs.writeFileSync(prefix+'.json',JSON.stringify({seed,depth,biome:t.biomeId,path:main,branches,regions,
       landmark:t.landmark,spawn:t.spawn,exit:t.exit,
-      guards:all.map(e=>({p:center(e),kind:e.kind,encounter:e.encounter})),
+      guards:all.map(e=>({p:center(e),kind:e.kind,encounter:e.encounter})),stances,
       camps:t.encounters,placed,gaps,total,width:w.width,height:w.height,valid:report.valid,reachable}));
   }
+  const visible=(p,e)=>D(p,center(e))<(e.encounter===0?56:124)&&
+    enemyLineOfSight(d.sim,p.x,p.y-6,e.x+e.width/2,e.y+e.height/2);
+  const arrival=stances.map(p=>({p,visible:all.filter(e=>visible(p,e)).length})).sort((a,b)=>b.visible-a.visible)[0];
   const byCamp={};for(const e of all)(byCamp[String(e.encounter??'unassigned')]??=[]).push(e);
   const camps=Object.entries(byCamp).map(([id,e])=>({id,n:e.length,types:e.map(a=>a.kind)}));
   const initial=all.map((e,i)=>({x:e.x,y:e.y,id:i,kind:e.kind,elite:e.elite,watch:!!e.onWatch,foot:center(e)}));
@@ -83,7 +93,7 @@ function one(d,depth,biome,seed){
   };
   for(let n=0;n<90;n++)frame();
   const idle={ticks:90,kills:d.run.kills,deaths:deadAt.slice(),alive:d.enemies.targets.length,hp:d.wizard.player.hp,
-    maxNearby,maxActive,casts:d.wizard.wands.casts,bridges:boardState()};
+    maxNearby,maxActive,casts:d.wizard.wands.casts,bridges:boardState(),fire:geom(),initialFire};
   let moved=null;
   if(depth===1){
     const p=d.wizard.player,x=p.x,dir=t.openingDirection??1;
@@ -91,10 +101,28 @@ function one(d,depth,biome,seed){
     for(let n=1;n<=180;n++){
       frame();
       if(all.some(e=>!e.dead&&e.encounter===0&&!e.onWatch)||p.dead){
-        moved={tick:n,x:p.x-x,dead:p.dead,openingLive:all.filter(e=>!e.dead&&e.encounter===0).length};break;
+        moved={tick:n,x:p.x-x,dead:p.dead,active:all.filter(e=>!e.dead&&!e.onWatch).length,openingLive:all.filter(e=>!e.dead&&e.encounter===0).length};break;
       }
     }
     d.wizard.input[dir>0?'right':'left']=false;
+  }
+  let arrivalControl=null;
+  if(process.env.NEAR_CONTROL){
+    const group=depth===1?2:1,guards=all.filter(e=>e.encounter===group&&!e.dead);
+    const options=stances.filter(v=>!pixelAABBBlocked(d.sim,v.x-3,v.y-12,6,12)&&
+      guards.some(e=>D(v,center(e))>24&&D(v,center(e))<72&&visible(v,e)));
+    const at=options.sort((a,b)=>guards.filter(e=>visible(b,e)).length-guards.filter(e=>visible(a,e)).length)[0];
+    if(at){
+      const p=d.wizard.player;d.wizard.stop();p.reset(at.x-3,at.y-12);d.camera.snap(w,p.x+3,p.y+6);d.updateWindow();
+      const beforeFire=geom();let near=0,fighters=0,peak=0;
+      for(let n=0;n<42;n++){
+        frame();near=Math.max(near,all.filter(e=>!e.dead&&!e.onWatch&&D(p,e)<184).length);
+        fighters=Math.max(fighters,guards.filter(e=>!e.dead&&!e.onWatch).length);
+        peak=Math.max(peak,all.filter(e=>!e.dead&&!e.onWatch).length);
+      }
+      arrivalControl={assistedStation:at,group,pack:guards.length,near,fighters,peak,hp:p.hp,casts:d.wizard.wands.casts,
+        beforeFire,afterFire:geom()};
+    }
   }
   let encounterControl=null;
   if(boards.length&&process.env.BRIDGE_CONTROL){
@@ -115,6 +143,8 @@ function one(d,depth,biome,seed){
   return {seed,depth,biome:t.biomeId,debugAssistedDepth:depth>1,valid:t.validation?.valid,reachable,attempts:t.attempts,
     total:Math.round(total),mainCampProjection:placed.map(p=>({...p,at:Math.round(p.at),offset:Math.round(p.offset)})),
     maxGap:Math.round(Math.max(...gaps)),gaps:gaps.map(Math.round),enemies:all.length,camps,core:core.length,
+    mainGroups:campsMain.length,mainEnemies:all.filter(e=>e.encounter!==undefined&&!t.encounters[e.encounter]?.optional).length,
+    optionalGroups:(t.encounters??[]).filter(c=>c.optional).length,arrival,arrivalControl,
     interactive:all.filter(e=>BIOMES[t.biomeId].enemies.slice(2).includes(e.kind)).length,initial,
     branchCounts:branches.map((_,i)=>assignment.filter(v=>v===i).length),
     regionCounts:regions.map((_,i)=>assignment.filter(v=>v===i+branches.length).length),

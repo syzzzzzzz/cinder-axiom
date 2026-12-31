@@ -108,8 +108,8 @@ try {
   assert.equal(opening.enemies.filter(e=>e.encounter===1).length,3);
   assert.ok(opening.groups.every((group, i) => {
     const n = opening.enemies.filter(e => e.encounter === i).length;
-    // Original camps retain the original 3–5 contract. Safe supplemental scouts are 1–2 only.
-    return group.supplemental ? n >= 1 && n <= 2 : n >= 3 && n <= 5;
+    // Opening remains two three-member groups; later packs enlarge only where actual footing permits.
+    return group.supplemental ? n >= 1 && n <= 5 : n >= 3 && n <= 5;
   }), JSON.stringify(opening.enemies));
   // Remaining checks use real keyboard and pointer events on the built product.
   const entranceOnly = process.env.FLOW_OPENING_ONLY === '1';

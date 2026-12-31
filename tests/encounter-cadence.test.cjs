@@ -67,7 +67,7 @@ test('BH9 real host adds route risk without flooding the opener or locking the o
   for(const c of added){
     const i=t.encounters.indexOf(c),members=all.filter(e=>e.encounter===i);
     assert.ok(poses.some(p=>D(p,{x:c.x,y:c.y+6})<1));
-    assert.ok(members.length>0&&members.length<=2&&members.every(e=>e.onWatch));
+    assert.ok(members.length>0&&members.length<=5&&members.every(e=>e.onWatch));
     assert.ok(members.every(e=>!pixelAABBBlocked(d.sim,e.x,e.y,e.width,e.height)));
   }
   const sim=d.sim,stepping=new GameStructures(sim);stepping.bind(true);

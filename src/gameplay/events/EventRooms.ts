@@ -1,3 +1,4 @@
+import { reinforceEncounters } from '../EncounterReinforcements';
 import { furnishSparseRoute } from './RegionalFallback';
 import { installRegionalFieldwork } from './RegionalFieldwork';
 import { expanded, mountExpanded } from './ExpandedEvents';
@@ -133,4 +134,13 @@ export function seedRegional(d:DungeonLab,t:TowerLayout,anchors:Point[]){
     ...(t.escapeTrail?[t.escapeTrail.portal]:[])];
   installRegionalFieldwork(d,t,blocked,(near,away)=>alcove(d,near,away,14,17,true),q=>mountEvent(d,q),anchors);
   furnishSparseRoute(d,t,routes.get(t)?.poses??[],blocked,anchors);
+  // These are now the real installed facilities, including the safely placed key and its lock.
+  // Preserve their material raster and safe braking approaches instead of moving them for enemies.
+  const sites=d.run.expedition;
+  const safe=[...anchors,...sites.storySites,...sites.events].map(p=>({...p,radius:38}));
+  for(const q of sites.events)if(q.field){
+    safe.push({...q.field.approach,radius:q.id==='gallery_key'?64:38});
+    if(q.field.lock)safe.push({...q.field.lock,radius:64});
+  }
+  reinforceEncounters(d.sim.world,t,routes.get(t)?.poses??[],safe);
 }

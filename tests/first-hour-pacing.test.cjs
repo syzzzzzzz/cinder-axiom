@@ -41,7 +41,7 @@ test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protecte
   assert.equal(packs[0].length,3);assert.equal(packs[1].length,3);
   for (const [i, members] of packs.entries()) {
     const site = d.encounters[i];
-    assert.ok(site.supplemental?members.length>=1&&members.length<=2:members.length===3);
+    assert.ok(site.supplemental?members.length>=1&&members.length<=5:members.length>=3&&members.length<=5);
     assert.ok(members.every(e=>Math.hypot(e.x-site.x,e.y-site.y)<70&&e.onWatch));
     if(!site.supplemental)assert.ok(d.entities.some(e=>e.kind==='K'&&Math.hypot(e.x-site.x,e.y-site.y)<=52));
   }
