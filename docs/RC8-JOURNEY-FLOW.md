@@ -122,3 +122,26 @@ Two viewports (1280×720 and 844×390, the latter reduced-motion touch emulation
 real kill, exactly six currency and one essence, with no duplicate payout and zero page errors.
 The 12 pointer/keyboard guard checks preserve the first 200ms protected casting interval.
 This is software Chromium evidence, not Windows D3D11 or physical Android certification.
+
+## Browser checkpoint durability follow-up
+
+CI #77 and #78 exposed cold-document reads of committed multi-megabyte IndexedDB Blobs failing
+with `NotReadableError` on software Chromium. A read exception is distinct from an empty slot.
+The same PHS3 packet now has a small `phs3-inline-v1` manifest and independently cloned ArrayBuffer
+records of at most 32 KiB (below Chromium's external large-value wrapper limit). One readwrite
+transaction replaces the manifest and all chunks; an aborted write preserves the previous entire
+slot. A single readonly transaction reads all chunks with exact length/count validation before
+PHS3 decoding. A missing chunk is corruption, never an absent save. A bounded read retry can
+recover one transient transaction error; a persistent error leaves the old checkpoint untouched.
+Existing readable legacy Blob checkpoints can still be resumed; a subsequent successful save
+migrates them. An already unreadable legacy external file cannot be recreated, and older builds
+are not promised to read the newer storage envelope. The PHS3 packet format has not changed.
+
+Both observed CI seeds were genuinely played and saved in the strict release browser: desktop
+`5HE-1697`, 2,525,488 bytes/78 chunks, and 844×390 `9XL-T1E`, 2,092,064 bytes/64 chunks. Reopening
+checks the original full checksum and cold-resumes the same seed. The deliberate transaction-abort
+controls prove one failure can recover, persistent failure retains every byte and a normal new
+page can still resume. A separate readable legacy fixture was made from a real PHS3 save; a real
+interrupted migration retained its byte digest, then an ordinary save wrote the new envelope,
+whose next cold page read an identical checksum and resumed play. Injected faults do not claim
+that they reproduce the original browser storage implementation failure.
