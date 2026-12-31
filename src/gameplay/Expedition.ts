@@ -2,7 +2,7 @@ import type { Story, StorySite } from './events/MultiActChains';
 import { seedChains } from './events/MultiActChainRuntime';
 import { blendLayer } from './AbyssLayers';
 import { prepareHabitat } from './biomes/AbyssNativeBiomes';
-import { seedEvents } from './events/EventRooms';
+import { seedEvents,seedRegional } from './events/EventRooms';
 import { OptionalRoom } from './OptionalRoom';
 import type { EventSite } from './events/RandomEventRegistry';
 import { onExpedition } from './meta/Campaign';
@@ -61,6 +61,7 @@ export function installExpedition(d:DungeonLab, a?:OptionalRoom,b?:OptionalRoom)
   if(t.native || t.grammar || t.macro || t.cathedral && d.run.floor===4) {
     seedEvents(d,t,OptionalRoom.sideAnchors(a,b));
     seedChains(d);
+    seedRegional(d,t,OptionalRoom.sideAnchors(a,b));
   }
   if(d.run.floor>=7 && t.grammar) {
     blendLayer(d,t);

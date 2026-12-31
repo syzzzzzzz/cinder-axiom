@@ -11,6 +11,7 @@ export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
   for (const q of d.run.expedition.events) {
     const { x, y, id, state } = q;
     if (state === 'failed') continue;
+    if(q.field&&(Math.abs(x-d.wizard.player.x)>d.camera.width||Math.abs(y-d.wizard.player.y)>d.camera.height))continue;
     c.save();
     c.translate(x, y);
     const done = state === 'complete', wave = Math.sin(now / 17);
@@ -26,6 +27,15 @@ export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
         c.fillRect(i * 10 - 12, -10, 4, 4);
         c.fillRect(i * 10 - 11, -12, 2, 2);
       }
+    } else if(q.id==='gallery_key'){
+      c.strokeRect(-6,-13,12,10);
+      if(!done){
+        c.save();c.translate(0,q.field?.key==='loose'?-3:-10);
+        c.strokeStyle=c.fillStyle='#ffda78';c.strokeRect(-4,-2,3,3);c.fillRect(0,-1,6,1);c.fillRect(3,0,1,2);
+        c.restore();
+      }
+    } else if(q.field?.assay){
+      c.strokeRect(-5,-10,10,7);c.fillRect(q.powered?2:-4,-6,2,2);
     } else if (expanded(q) && !done) {
       mechanism(c,q,now);
     } else if (id === 'trapped_miner' || id === 'acid_trapped_smuggler') {
@@ -69,7 +79,7 @@ export function drawEvents(d: DungeonLab, c: CanvasRenderingContext2D) {
     c.restore();
     if (nearest === q) {
       worldLabel(c, eventText(q.id) + ' · ' + eventPrompt(d, q), x, y - 21, 'action', accent);
-    } else if (!done && Math.abs(x - d.wizard.player.x) < 76) {
+    } else if (!done && Math.abs(x - d.wizard.player.x) < 76 && Math.abs(y - d.wizard.player.y) < 58) {
       worldLabel(c, state === 'shop' ? line('黑市', 'Market') : eventText(id), x, y - 21, 'trait', accent);
     }
   }

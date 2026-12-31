@@ -30,7 +30,7 @@ test('Optional rooms: 27 reachable draws; seeded without replacement, cold reloa
   assert.equal(ids.size, 27);
   const game = dungeon('PHYSICAL-ROOMS');
   const events = game.run.expedition.events;
-  assert.equal(events.length, eventDeck('PHYSICAL-ROOMS',1).length);
+  assert.equal(events.filter(q=>!q.field).length, eventDeck('PHYSICAL-ROOMS',1).length);
   const q = fixture('thermal_altar');
   d.sim.world.set(x,y-2,M.FIRE,true);
   solveEvent(d,q);

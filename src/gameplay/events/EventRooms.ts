@@ -1,3 +1,4 @@
+import { installRegionalFieldwork } from './RegionalFieldwork';
 import { expanded, mountExpanded } from './ExpandedEvents';
 import * as M from '../../core/materials';
 import type { DungeonLab } from '../DungeonLab';
@@ -23,7 +24,8 @@ export function markEventRoute(t:TowerLayout,poses:readonly Point[],walk:readonl
 }
 
 /** Find a real air pocket with a walkable sill. Never excavate a new opening into a seal. */
-export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfWidth: number, height: number) {
+export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfWidth: number, height: number,
+  local=false) {
   const w = d.sim.world, stride = w.width;
   const route=d.tower && routes.get(d.tower);
   const free = (x: number, y: number) => {
@@ -37,6 +39,21 @@ export function alcove(d: DungeonLab, targets: Point[], excluded: Point[], halfW
     }
     return !route || route.poses.some(b=>Math.abs(x-b.x)<18 && Math.abs(y-b.y)<11);
   };
+  if(local){
+    if(!route)return;
+    const spots=route.poses.filter(p=>targets.some(a=>Math.abs(p.x-a.x)<61&&Math.abs(p.y-a.y)<22));
+    for(const a of targets)for(const p of spots){
+      if(Math.abs(p.x-a.x)>58||Math.abs(p.y-a.y)>16)continue;
+      // Stand at the side of the installation. Keep the 6x12 actor clear and able to reach it.
+      for(const dx of [-16,16])if(free(p.x+dx,p.y)){
+        let open=true;
+        for(let x=Math.min(p.x,p.x+dx)-3;x<=Math.max(p.x,p.x+dx)+3&&open;x++)
+          for(let y=p.y-13;y<p.y;y++)if(w.mat[y*stride+x]!==M.AIR){open=false;break;}
+        if(open)return {x:p.x+dx,y:p.y};
+      }
+    }
+    return;
+  }
   for (const at of targets) {
     const x = Math.floor(at.x), y = Math.floor(at.y);
     for (let dist = 0; dist <= 66; dist += 3) for (const dx of [dist, -dist]) {
@@ -109,4 +126,8 @@ export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
     out.push(event);seen.push(id);
     taken.push(pt);
   }
+}
+export function seedRegional(d:DungeonLab,t:TowerLayout,anchors:Point[]){
+  const blocked=[...t.chests,t.spawn,t.exit,...t.enemies,...t.entities??[],...anchors];
+  installRegionalFieldwork(d,t,blocked,(near,away)=>alcove(d,near,away,14,17,true),q=>mountEvent(d,q));
 }

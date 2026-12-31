@@ -1,3 +1,4 @@
+import { surveyText } from './RegionalExpedition';
 import { expandedText } from './ExpandedEvents';
 import { english } from './locale';
 import type { EventId } from '../gameplay/events/RandomEventRegistry';
@@ -6,7 +7,7 @@ import { ALL_PARTS as PARTS, type PartId } from '../gameplay/ModularWeapons';
 
 export const line = (zh: string, en: string) => english ? en : zh;
 const events: Record<EventId, readonly [string, string, string, string]> = {
-  ...expandedText,
+  ...expandedText,...surveyText,
   thermal_altar: ['热力学献祭坛', 'Heat altar', '点火或献 15 血 · 永久散热', 'Ignite or pay 15 HP: cooling'],
   electrolysis_fountain: ['电解纯化泉', 'Volt spring', '双槽注盐水再通电', 'Brine both cells and shock'],
   hydrostatic_scale: ['静水压天平', 'Head lock', '右槽灌液开启锁舌', 'Fill the right tank'],

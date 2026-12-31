@@ -1,3 +1,4 @@
+import { hitSurvey,solveSurvey,useSurvey,surveyPrompt } from './RegionalSamples';
 import { hitChain } from './MultiActChainRuntime';
 import { expanded } from './ExpandedEvents';
 import { impactExpanded, solveExpanded, useExpanded } from './ExpandedEventSolvers';
@@ -17,6 +18,7 @@ export function nearestEvent(d: DungeonLab) {
 }
 
 export function eventPrompt(d: DungeonLab, q: EventSite) {
+  if(q.field?.assay)return surveyPrompt(d,q);
   if(q.id==='vacuum_pressure_bet' && q.progress) return Math.ceil((481-q.progress)/60)+' s';
   if (q.state !== 'shop') return eventText(q.id, true);
   const i = vendorIndex(d, q);
@@ -26,6 +28,7 @@ export function eventPrompt(d: DungeonLab, q: EventSite) {
 export function useEvent(d: DungeonLab, q: EventSite) {
   if (q.state === 'shop') return buySmuggled(d, q);
   if (q.state !== 'active') return false;
+  if(q.field?.assay)return useSurvey(d,q);
   if(expanded(q)) {
     const used=useExpanded(d,q);
     if(used!==undefined) return used;
@@ -86,6 +89,7 @@ export function contactEvent(d: DungeonLab, x: number, y: number, rig: Rig, blas
   hitChain(d,x,y,rig,blast,slam);
   for (const q of d.run.expedition.events) {
     if (q.state !== 'active' || Math.hypot(x - q.x, y - q.y + 4) > Math.max(10, slam, blast)) continue;
+    if(q.field?.assay){hitSurvey(d,q,rig,slam);continue;}
     if(expanded(q)) {impactExpanded(d,q,x,rig,blast,slam);continue;}
     if (q.id === 'trapped_miner') {
       if (blast || rig.PAYLOAD === 'acid') {
@@ -123,6 +127,13 @@ export const sector = (ticks: number, roll: number) => Math.floor((ticks + roll)
 
 export function solveEvent(d: DungeonLab, q: EventSite) {
   if (q.state !== 'active') return;
+  if(q.field){
+    const p=d.wizard.player;
+    if(Math.abs(q.x-p.x)>120||Math.abs(q.y-p.y)>90)return;
+    if(q.field.assay)return solveSurvey(d,q);
+    // Closed optional equipment must never pay a distant player from unattended ecology.
+    if(!q.field.approach||Math.hypot(q.x-p.x-3,q.y-p.y-9)>76)return;
+  }
   if(expanded(q)) return solveExpanded(d,q);
   const e = d.run.expedition, w = d.sim.world, field = scan(d, q);
   if (q.powered > 0) q.powered--;
