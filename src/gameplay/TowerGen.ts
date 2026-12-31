@@ -28,6 +28,15 @@ export interface TowerLayout extends FloorLayout {
   native?: import('./biomes/AbyssNativeBiomes').Habitat;
   arena?: 'AbyssSluiceArena' | 'FissionRingArena' | 'CapacitorWellArena';
   riggingStation?: Point;
+  openingDirection?: -1 | 1;
+  openingDrop?: number;
+  journey?: Point[];
+  coreCache?: Point;
+  journeyBranches?: import('./RouteBranches').JourneyBranch[];
+  regionalJourneys?: import('./RegionalJourneys').RegionalJourney[];
+  escapeTrail?: import('./SectorEscape').EscapeTrail;
+  journeyTerrain?: import('./JourneyTerrain').JourneyPiece[];
+  journeyRejected?: string[];
   encounters?: import('./EncounterTrail').Encounter[];
   vault?: import('./PhysicalVault').PhysicalVault;
   blueprintPlacement?: import('./GrammarBlueprints').InstalledRoom;

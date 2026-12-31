@@ -16,6 +16,7 @@ export type DungeonFixture = {
   biome?: BiomeId;
   kind: 'torch' | 'brazier' | 'canopy' | 'waylight';
   altar?: boolean;
+  branch?: boolean;
 };
 type Options = {
   seed?: string;

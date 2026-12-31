@@ -1,3 +1,8 @@
+import { sectorEscape,type EscapeTrail } from './SectorEscape';
+import { districtBounds } from './ExplorationDistricts';
+import { regionalJourneys,type RegionalJourney } from './RegionalJourneys';
+import { findRouteBranches,type JourneyBranch } from './RouteBranches';
+import { journeyEffort, leastEffortPath, landmarkJourney } from './RouteSearch';
 import { measurePacing,passesPacing,type Pacing } from './MapPacing';
 import { enemyStats } from './EnemyBody';
 import { exitLanding, spawnRunway } from './DungeonLandings';
@@ -13,6 +18,10 @@ type Device = Point & {kind:string; chamber?:Rect; width?:number; height?:number
 export interface MapValidationInput {
   grammar?: {route?:Point[]};
   biomeId?: string;
+  depth?: number;
+  openingDirection?: -1 | 1;
+  openingDrop?: number;
+  escapeTrail?:Pick<EscapeTrail,'portal'>;
   landmark?: Rect;
   biomeDevices?: readonly Device[];
   spawn: Point;
@@ -36,6 +45,7 @@ export interface MapValidationReport {
   breachClearanceValid: boolean;
   entitiesUnstuck: boolean;
   reachableStances: number;
+  alternateExitValid?: boolean;
 }
 const T = 16, W = 6, H = 12;
 const hard = (m: number) => m !== AIR && m !== SPARK && (phase[m] === SOLID || phase[m] === POWDER);
@@ -48,12 +58,12 @@ class Navigator {
   readonly floors: number[][];
   readonly seen: Uint8Array;
   readonly positions: Point[] = [];
-  private readonly parent: number[] = [];
   private readonly mask: Int32Array;
   private readonly boards: Uint8Array;
   private readonly stride: number;
   private readonly tops: Uint8Array;
   private readonly platformRows = new Set<number>();
+  private edgeCache?: (i:number)=>{to:number;cost:number}[];
   constructor(private readonly w: GridWorld, platforms: readonly Rect[], cleared: readonly Rect[] = []) {
     const { width, height, mat } = w;
     this.stride = width + 1;
@@ -137,15 +147,15 @@ class Navigator {
     }
     return true;
   }
-  private traverse(x: number, y: number, a: number, b: number) {
-    if (Math.abs(x-a) > 4*T || y-b > 5*T) return false;
+  private traverse(x: number, y: number, a: number, b: number, maxClimb=5*T) {
+    if (Math.abs(x-a) > 4*T || y-b > maxClimb) return false;
     if ((Math.abs(x-a) <= T && Math.abs(y-b) <= 3) || (x === a && b > y)) {
       if (this.segment(x,y,a,b)) return true;
     }
-    // Try two movement envelopes: a natural 48px jump or a short, fuel-limited 80px climb.
+    // Try a low hop and two bounded airborne envelopes. 48/80px are thrust-assisted, not a ballistic jump.
     // The crest can be early or late: one-way boards can be crossed upwards, never downwards.
-    for (const climb of [0, 3*T, 5*T]) {
-      if (y-b > climb) continue;
+    for (const climb of [0, 6, 3*T, 5*T]) {
+      if (y-b > climb || climb>maxClimb) continue;
       const top = Math.min(y-climb, b);
       // The final vertical descent is identical for all three crest choices.
       if (!this.segment(a,top,a,b)) continue;
@@ -157,11 +167,10 @@ class Navigator {
     return false;
   }
   run(start: Point) {
-    const enqueue = (c: number, y: number, parent = -1) => {
+    const enqueue = (c: number, y: number) => {
       const i = c*this.w.height + y;
       if (!this.seen[i]) {
         this.seen[i] = 1;
-        this.parent.push(parent);
         this.positions.push({ x: c*T+8, y });
       }
     };
@@ -176,18 +185,91 @@ class Navigator {
       for (let n = Math.max(0,c-4); n <= Math.min(this.floors.length-1,c+4); n++) {
         for (const d of this.floors[n]) {
           if (d < y-5*T || this.seen[n*this.w.height+d]) continue;
-          if (this.traverse(x,y,n*T+8,d)) enqueue(n,d,k);
+          if (this.walking({x,y},{x:n*T+8,y:d}) || this.traverse(x,y,n*T+8,d)) enqueue(n,d);
         }
       }
     }
   }
-  /** Shortest traversal-count route through real swept player poses, not the design tile centroids. */
-  pathTo(p: Point) {
-    const path: Point[] = [];
-    let i = this.positions.findIndex(q => Math.abs(q.x-p.x) <= T && Math.abs(q.y-H/2-p.y) <= T &&
-      this.segment(q.x,q.y,Math.round(p.x),Math.round(p.y)+H/2));
-    while (i >= 0) { path.push(this.positions[i]); i = this.parent[i]; }
-    return path.reverse();
+  /** Follow exact foot support and the real 6px step budget; no free jump reset on air. */
+  private walking(a: Point, b: Point) {
+    if (a.x === b.x || Math.abs(a.x-b.x) > T || Math.abs(a.y-b.y) > T+6) return false;
+    const dir = Math.sign(b.x - a.x), width = this.w.width;
+    let foot = a.y;
+    for (let x = a.x + dir; ; x += dir) {
+      let found = false;
+      for (const delta of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {
+        const y = foot + delta;
+        if (!this.clear(x, y)) continue;
+        let bearing = false;
+        for (let i = x - 3; i < x + 3; i++) {
+          const k = y * width + i;
+          bearing ||= !!this.tops[k] || (!this.boards[k] && hard(this.w.mat[k]));
+        }
+        if (!bearing) continue;
+        const clear = y < foot ? this.segment(x-dir,foot,x-dir,y) && this.segment(x-dir,y,x,y) :
+          this.segment(x-dir,foot,x,foot) && this.segment(x,foot,x,y);
+        if (!clear) continue;
+        foot = y; found = true; break;
+      }
+      if (!found) return false;
+      if (x === b.x) return foot === b.y;
+    }
+  }
+  routeEdges(){
+    if(this.edgeCache)return this.edgeCache;
+    const byCell=new Int32Array(this.seen.length).fill(-1);
+    this.positions.forEach((q,i)=>{byCell[Math.floor(q.x/T)*this.w.height+q.y]=i;});
+    const nav=this,cache=new Map<number,{to:number;cost:number}[]>();
+    return this.edgeCache=(i:number)=>{
+      const hit=cache.get(i);if(hit)return hit;
+      const a=nav.positions[i],c=Math.floor(a.x/T),height=nav.w.height,result:{to:number;cost:number}[]=[];
+      for(let col=Math.max(0,c-4);col<=Math.min(nav.floors.length-1,c+4);col++){
+        for(const y of nav.floors[col]){
+          const j=byCell[col*height+y];
+          if(j<0||j===i||a.y-y>5*T)continue;
+          const b=nav.positions[j],walking=nav.walking(a,b),jumping=walking||nav.traverse(a.x,a.y,b.x,b.y,6);
+          if(jumping||nav.traverse(a.x,a.y,b.x,b.y))
+            result.push({to:j,cost:journeyEffort(a,b,walking)+(!jumping?900:0)});
+        }
+      }
+      cache.set(i,result);return result;
+    };
+  }
+  /** Keep reachability separate from route quality: preferentially walk, then short drops, then jet. */
+  pathTo(p: Point, opening?: Point, landmark?: Rect) {
+    const nav=this,n=this.positions.length,edges=this.routeEdges();
+    const end=(i:number)=>{
+      const q=this.positions[i];
+      return Math.abs(q.x-p.x)<=T&&Math.abs(q.y-H/2-p.y)<=T&&
+        this.segment(q.x,q.y,Math.round(p.x),Math.round(p.y)+H/2);
+    };
+    const effortTo = (goal: Point, tolerance=0) => (i: number) => {
+      const q=nav.positions[i];
+      return Math.max(0,Math.abs(q.x-goal.x)-tolerance)+Math.max(0,Math.abs(q.y-goal.y)-tolerance)*.35;
+    };
+    const first = opening ? this.positions.findIndex(q=>q.x===opening.x && q.y===opening.y) : -1;
+    if(landmark){
+      const prefix=first>0?leastEffortPath(n,0,i=>i===first,edges,effortTo(opening!)):[0];
+      if(!prefix.length)return [];
+      return landmarkJourney(nav.positions,prefix[prefix.length-1],end,edges,landmark,prefix,
+        effortTo({x:p.x,y:p.y+H/2},T)).map(i=>nav.positions[i]);
+    }
+    if(first>0){
+      const a=leastEffortPath(n,0,i=>i===first,edges,effortTo(opening!));
+      const travelled=new Set(a.slice(0,-1));
+      function* onward(i:number){
+        for(const e of edges(i))yield {...e,cost:e.cost+(travelled.has(e.to)?180:0)};
+      }
+      const b=leastEffortPath(n,first,end,onward,effortTo({x:p.x,y:p.y+H/2},T));
+      if(a.length&&b.length)return [...a,...b.slice(1)].map(i=>this.positions[i]);
+    }
+    return leastEffortPath(n,0,end,edges,effortTo({x:p.x,y:p.y+H/2},T)).map(i=>this.positions[i]);
+  }
+  unvisited(){
+    const out:Point[]=[];
+    for(let i=0;i<this.floors.length;i++)for(const y of this.floors[i])
+      if(!this.seen[i*this.w.height+y])out.push({x:i*T+8,y});
+    return out;
   }
   near(p: Point, range = T) {
     return this.positions.some(q => Math.abs(q.x-p.x) <= range && Math.abs(q.y-H/2-p.y) <= range &&
@@ -245,8 +327,10 @@ function opticalPath(w:GridWorld,nav:Navigator,lamp:Device,x:number,y:number) {
   // The preinstalled shutter is usable only after a reachable, one-tile baffle can actually be excavated.
   return prism && (!entry || nav.near(entry,2*T));
 }
-export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
-  afterNav?:(positions:readonly Point[], path:readonly Point[])=>void): MapValidationReport {
+type NavRecorder=(positions:readonly Point[],path:readonly Point[],branches:()=>JourneyBranch[],
+  regions:(loops:readonly JourneyBranch[])=>RegionalJourney[],unvisited:()=>Point[],
+  escape:(areas:readonly RegionalJourney[])=>EscapeTrail|undefined)=>void;
+export function validateDungeonMap(w:GridWorld,d:MapValidationInput,afterNav?:NavRecorder): MapValidationReport {
   const nav = new Navigator(w,d.oneWayPlatforms);
   nav.run(d.spawn);
   const portal = typeof d.exit.width === 'number' && typeof d.exit.height === 'number'
@@ -313,13 +397,36 @@ export function validateDungeonMap(w: GridWorld, d: MapValidationInput,
     const [width,height] = enemyStats[mob.kind], extra = mob.elite ? 2 : 0;
     return bodyClear(mob,width+extra,height+extra);
   });
-  afterNav?.(openNav.positions, openNav.pathTo(entry));
+  if(afterNav){
+    const opening=d.depth===1&&d.grammar?{x:d.spawn.x+128*(d.openingDirection??1),
+      y:d.spawn.y+12+(d.openingDrop??0)}:undefined;
+    const landmark=d.grammar&&d.depth&&d.depth<=3?d.landmark:undefined;
+    const path=afterNav.length>1?openNav.pathTo(entry,opening,landmark):[];
+    const eligible=(p:Point)=>{
+      if([d.spawn,d.exit,d.secret,...d.entities,...(d.enemies??[])].some(q=>
+          Math.hypot(q.x-p.x,q.y-p.y)<52))return false;
+      for(let y=p.y-12;y<p.y;y+=2)for(let x=p.x-6;x<=p.x+6;x+=2)if(cell(w,x,y)!==AIR)return false;
+      return true;
+    };
+    afterNav(openNav.positions,path,()=>findRouteBranches(nav.positions,path,nav.routeEdges()),
+      loops=>regionalJourneys(openNav.positions,path,openNav.routeEdges(),loops,eligible,
+        districtBounds(d.biomeId,w.width,w.height)).map(r=>({ ...r,
+        ...(openNav!==nav&&!nav.positions.some(p=>p.x===r.cache.x&&p.y===r.cache.y)&&{requiresOpticalGate:true})
+      })),()=>openNav.unvisited(),areas=>sectorEscape(nav.positions,path,nav.routeEdges(),
+        districtBounds(d.biomeId,w.width,w.height),areas,p=>{
+          if([d.spawn,d.exit,d.secret,...d.entities,...(d.enemies??[])].some(q=>Math.hypot(q.x-p.x,q.y-p.y)<52))
+            return;
+          const to={x:p.x-8,y:p.y-16,width:16,height:16};return exitLanding(w,to)?to:undefined;
+        }));
+  }
   const pacing=d.grammar?.route && d.landmark
     ? measurePacing(w,d.grammar.route,d.landmark,d.biomeId==='CRYSTAL_HALL',secretRoomSealed) : undefined;
   const pacingValid=!pacing||passesPacing(pacing);
-  const valid=pacingValid && criticalPathReachable && spawnSafe && secretRoomSealed &&
+  const alt=d.escapeTrail?.portal,alternateExitValid=!alt||exitLanding(w,alt)&&
+    nav.near({x:alt.x+alt.width/2,y:alt.y+alt.height-6});
+  const valid=alternateExitValid&&pacingValid && criticalPathReachable && spawnSafe && secretRoomSealed &&
     breachClearanceValid && entitiesUnstuck && (landing?.exitStandable ?? true);
-  return { pacing,pacingValid,valid,landing,
+  return { pacing,pacingValid,valid,landing,...(alt&&{alternateExitValid}),
     criticalPathReachable,spawnSafe,secretRoomSealed,breachClearanceValid,entitiesUnstuck,
     reachableStances: nav.positions.length };
 }
@@ -334,4 +441,10 @@ export function terminalSurvey(w:GridWorld,spawn:Point,boards:Rect[]){
 }
 export function terminalLandings(w:GridWorld,spawn:Point,boards:Rect[],target:Point,all = false){
   return terminalSurvey(w,spawn,boards)(target,all);
+}
+
+/** Use the closed, real material raster for optional loops; an unopened optical door is not a shortcut. */
+export function planJourneyBranches(w:GridWorld,d:MapValidationInput,main:readonly Point[]):JourneyBranch[]{
+  const nav=new Navigator(w,d.oneWayPlatforms);nav.run(d.spawn);
+  return findRouteBranches(nav.positions,main,nav.routeEdges());
 }

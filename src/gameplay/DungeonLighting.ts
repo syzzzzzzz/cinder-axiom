@@ -26,6 +26,8 @@ export function lightDungeon(
   field.emit(x, y, final ? 255 : 109, final ? 185 : 66, final ? 48 : 238);
   field.emit(x - 2, y + 3, final ? 235 : 77, final ? 141 : 62, final ? 39 : 225);
   field.emit(x + 2, y - 3, final ? 255 : 106, final ? 206 : 64, final ? 67 : 224);
+  const alt=d.tower?.escapeTrail?.portal;
+  if(alt)field.emit(alt.x+alt.width/2,alt.y+alt.height/2,164,92,225);
   d.tower?.chests?.forEach((q, i) => {
     if (!opened.has(i)) field.emit(q.x, q.y, 212, 146, 57);
   });

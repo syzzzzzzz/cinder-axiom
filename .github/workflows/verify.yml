@@ -63,6 +63,8 @@ jobs:
           node scripts/verify-physical-chain-kill.mjs
       - name: Play the first-hour regression routes
         run: npm run verify:first-hour -- "$RUNNER_TEMP/first-hour-e2e.json"
+      - name: Check six natural entry journeys without jump or jet
+        run: node scripts/verify-journey-flow.mjs "$RUNNER_TEMP/journey-flow.json"
       - name: Check first-hour desktop and mobile UI
         run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-ui.mjs
       - name: Verify tutorial economy and damage in the incident seed
@@ -136,6 +138,7 @@ jobs:
           path: |
             ${{ runner.temp }}/first-hour-e2e.json
             ${{ runner.temp }}/input-chords.json
+            ${{ runner.temp }}/journey-flow.json
           if-no-files-found: warn
       - run: node scripts/phase13-browser-smoke.mjs
       - name: Confirm software cold-wall readbacks

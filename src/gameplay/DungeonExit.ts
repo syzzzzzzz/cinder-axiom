@@ -47,3 +47,19 @@ export function drawChests(c: CanvasRenderingContext2D, items: {x:number;y:numbe
       c.fillRect(x, y - 1, 2, 3);
     });
 }
+
+export function overFloorExit(p:{x:number;y:number;width:number;height:number;dead:boolean},
+  primary:TowerRect,alternate?:TowerRect){
+  if(p.dead)return false;
+  return [primary,...(alternate?[alternate]:[])].some(e=>p.x<e.x+e.width&&p.x+p.width>e.x&&
+    p.y<e.y+e.height&&p.y+p.height>e.y);
+}
+export function drawFloorExits(c:CanvasRenderingContext2D,e:TowerRect,floor:number,t:number,alternate?:TowerRect){
+  drawDungeonExit(c,e,floor,t);
+  if(alternate){
+    drawDungeonExit(c,alternate,floor,t);
+    // The branch exit has a distinct brass rim; no outside visual asset or false collision mode.
+    c.fillStyle='#8c7643';c.fillRect(alternate.x-2,alternate.y-1,2,alternate.height+2);
+    c.fillRect(alternate.x+alternate.width,alternate.y-1,2,alternate.height+2);
+  }
+}

@@ -56,3 +56,12 @@ export function reinforceDungeon(w: GridWorld, d: Structure, legacy = false) {
     reinforce(w, r.x + (r.width >> 1) - 48, base - 3, 96, 6);
   }
 }
+
+/** The optional descent gets the same tiny, physically supported bearing strip as the main portal. */
+export function reinforceEscape(w:GridWorld,portal:TowerRect){
+  const a=exitApron(portal),foot=portal.y+portal.height;
+  for(let y=foot;y<foot+4;y++)for(let x=a.x;x<a.x+a.width;x++){
+    const m=w.mat[y*w.width+x];if(m===M.WOOD||m===M.ICE)w.set(x,y,M.STONE);
+  }
+  reinforce(w,a.x,foot,a.width,4);
+}

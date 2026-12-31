@@ -1,3 +1,4 @@
+import { journeyTurn,routeForExplorer } from '../gameplay/JourneyProgress';
 import type { DungeonLab } from '../gameplay/DungeonLab';
 import { wayfinderTarget } from '../gameplay/EncounterTrail';
 import './wayfinder.css';
@@ -44,10 +45,15 @@ export class Wayfinder {
   update(d: DungeonLab) {
     if (!d.tower || d.run.state !== 'playing' || d.wizard.player.dead) return this.hide();
     const el = this.box, p = d.wizard.player, cam = d.camera, target = wayfinderTarget(d);
-    const dx = target.x - p.x - 3, dy = target.y - p.y - 6;
-    const x = (target.x - cam.x) / cam.width, y = (target.y - cam.y) / cam.height;
+    const from={x:p.x+3,y:p.y+6};
+    const alt=d.tower.escapeTrail,portal=alt?.portal;
+    const path=portal&&alt&&target.kind==='exit'&&target.x===portal.x+portal.width/2?alt.path:
+      routeForExplorer(d.tower.journey??[],d.tower.journeyBranches??[],from,target,d.tower.regionalJourneys??[]);
+    const turn=target.kind==='boss'?target:journeyTurn(d.sim.world,path,from,target);
+    const dx = turn.x - from.x, dy = turn.y - from.y;
+    const x = (turn.x - cam.x) / cam.width, y = (turn.y - cam.y) / cam.height;
     const onscreen = x >= 0 && x < 1 && y >= 0 && y < 1;
-    const distance = String(Math.ceil(Math.hypot(dx, dy)));
+    const distance = String(Math.ceil(Math.hypot(target.x-from.x,target.y-from.y)));
     el.hidden = false;
     if (el.dataset.kind !== target.kind) el.dataset.kind = target.kind;
     if (el.dataset.onscreen !== String(onscreen)) el.dataset.onscreen = String(onscreen);

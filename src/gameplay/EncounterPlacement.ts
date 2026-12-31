@@ -1,3 +1,5 @@
+import { insideLandmark } from './RouteSearch';
+import { journeyPosition } from './JourneyProgress';
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, FIRE, LAVA, SOLID, SPARK, STONE, phase } from '../core/materials';
 import { BIOMES } from './Biomes';
@@ -12,20 +14,44 @@ type Site = Point & { guards: EnemySpawn[]; vessel: Point; distance: number };
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const patrol = [112, 128, 144];
 
+/** Orient and slope the entry only when the actual settled raster has no wet or fragile machine pocket.
+ * Do not turn a natural reservoir into a corridor to make the opening easier. */
+export function selectOpening(w:GridWorld,tower:TowerLayout){
+  const p=tower.spawn,proposed=tower.openingDirection??1,drop=tower.openingDrop??0;
+  for(const [dir,delta] of [[proposed,drop],[proposed,0],[1,drop],[1,0]] as const){
+    let clear=true;
+    for(let i=34;i<=165&&clear;i++){
+      const x=p.x+i*dir,bed=p.y+12+Math.round(delta*Math.max(0,Math.min(1,(i-70)/34)));
+      if(x<33||x>=w.width-33){clear=false;break;}
+      for(let y=bed-34;y<bed+4;y++){
+        const m=w.mat[y*w.width+x];
+        if(m!==AIR&&phase[m]!==SOLID){clear=false;break;}
+      }
+    }
+    if(clear){tower.openingDirection=dir;tower.openingDrop=delta;return true;}
+  }
+  return false;
+}
+
 /** The scouts' approach belongs to the physical draft. Cut it BEFORE validation, never after.
  * Only repair missing bearings. The end of this short landing remains open to the first shaft. */
 export function cutOpeningWalk(w: GridWorld, tower: TowerLayout, room?: InstalledRoom) {
-  const p = tower.spawn, foot = p.y + 12, end = p.x + 165;
-  const bounds = { x: p.x + 34, y: foot - 34, width: 132, height: 38 };
+  const p=tower.spawn,foot=p.y+12,dir=tower.openingDirection??1;
+  const end=p.x+dir*165,start=p.x+dir*34,left=Math.min(start,end),right=Math.max(start,end);
+  const drop=tower.openingDrop??0;
+  const bounds={x:left,y:foot-34,width:right-left+1,height:38+drop};
   const authored = (x: number, y: number) => room && x >= (room.x+1)*16 && x < (room.x+room.width-1)*16 &&
     y >= (room.y+1)*16 && y < (room.y+room.height-1)*16;
-  for (let x = bounds.x; x <= end; x++) {
-    for (let y = bounds.y; y < foot; y++) {
-      if (w.mat[y * w.width + x] !== AIR && !authored(x, y)) w.set(x, y, AIR);
+  for (let x = left; x <= right; x++) {
+    // Leave the practice target on the flat lobby, then descend steadily into the first encounter terrace.
+    const grade=Math.max(0,Math.min(1,((x-p.x)*dir-70)/34)),bed=foot+Math.round(drop*grade);
+    for (let y=bed-34;y<bed;y++) {
+      const m=w.mat[y*w.width+x];
+      if(m!==AIR && phase[m]===SOLID && !authored(x,y)) w.set(x,y,AIR);
     }
-    for (let y = foot; y < foot + 4; y++) {
+    for(let y=bed;y<bed+4;y++){
       const m = w.mat[y * w.width + x];
-      if (phase[m] !== SOLID || m === AIR || m === SPARK) w.set(x, y, STONE);
+      if ((m===AIR||m===SPARK)&&!authored(x,y)) w.set(x,y,STONE);
     }
   }
   tower.oneWayPlatforms = tower.oneWayPlatforms?.filter(q => {
@@ -33,7 +59,7 @@ export function cutOpeningWalk(w: GridWorld, tower: TowerLayout, room?: Installe
     return false;
   });
   tower.entities = tower.entities?.filter(q => q.kind === 'E' || authored(q.x, q.y) ||
-    !(q.x >= p.x && q.x <= end && q.y >= bounds.y - 15 && q.y <= foot + 8));
+    !(q.x >= Math.min(p.x,end) && q.x <= Math.max(p.x,end) && q.y >= bounds.y - 15 && q.y <= foot + drop + 8));
   return bounds;
 }
 
@@ -127,11 +153,11 @@ function flank(w: GridWorld, a: Point, b: Point) {
 /** A pack and its real breakable vessel share unobstructed floor space. Reachability is
  * measured on final 6×12 body poses including vault masonry, not guessed from room centres. */
 function pickSite(w: GridWorld, positions: readonly Point[], path: readonly Point[], prior: Site[], fraction: number,
-  pair: readonly EnemyKind[], index: number) {
+  pair: readonly EnemyKind[], index: number, firstHour=true,preferred?:TowerLayout['landmark']) {
   const travel: number[] = [0];
   for (let i = 1; i < path.length; i++) travel[i] = travel[i-1] + dist(path[i-1], path[i]);
   const end = travel[travel.length - 1];
-  const desired = Math.min(fraction * end, index === 1 ? 305 : Infinity);
+  const desired = Math.min(fraction * end, firstHour && index === 1 ? 305 : Infinity);
   let choice: Site | undefined, best = Infinity;
   for (const p of positions) {
     if (prior.some(a => dist(a, p) < 128) || dist(p, path[0]) < 175) continue;
@@ -140,8 +166,12 @@ function pickSite(w: GridWorld, positions: readonly Point[], path: readonly Poin
       const d = dist(p, path[i]);
       if (d < near) { near = d; at = travel[i]; }
     }
-    const score = near * 2.8 + Math.abs(at - desired) +
-      (index === 1 ? dist(p, prior[0]) * .35 + Math.abs(p.y - prior[0].y) * .32 : 0);
+    // A chain of encounter rooms should advance along the same expedition, not point back up a shaft.
+    if(at < prior[prior.length-1].distance+64 || near>100 || p.y<prior[prior.length-1].y-34)continue;
+    if(fraction>=.8 && at<end*.64)continue;
+    const score = near * 2.8 + Math.abs(at - desired) -
+      (preferred&&insideLandmark(p,preferred,.12)?220:0) +
+      (firstHour && index === 1 ? dist(p, prior[0]) * .35 + Math.abs(p.y - prior[0].y) * .32 : 0);
     if (score >= best) continue;
     const lanes = positions.filter(q => flank(w, p, q))
       .sort((u,v) => dist(p, u) - dist(p, v));
@@ -165,9 +195,10 @@ function pickSite(w: GridWorld, positions: readonly Point[], path: readonly Poin
 export function stageEncounters(w: GridWorld, tower: TowerLayout, poses: readonly Point[], path: readonly Point[],
   local: readonly [EnemyKind, EnemyKind]) {
   if (path.length < 2) return false;
-  const p = tower.spawn, foot = p.y + 12;
-  const opening = patrol.map(dx => ({ x: p.x + dx, y: foot }));
-  const cask = { x: p.x + 158, y: foot };
+  const p=tower.spawn,foot=p.y+12+(tower.openingDrop??0);
+  const dir=tower.openingDirection??1;
+  const opening=patrol.map(dx=>({x:p.x+dir*dx,y:foot}));
+  const cask={x:p.x+dir*158,y:foot};
   if (opening.some(q => !poses.some(r => r.x === q.x && r.y === q.y) || !berth(w, q, 12, 13)) ||
       !berth(w, cask, 9, 11)) return false;
   const sites: Site[] = [{
@@ -180,15 +211,34 @@ export function stageEncounters(w: GridWorld, tower: TowerLayout, poses: readonl
     // Keep the oil lesson at spawn. The next landing introduces a local physical weakness.
     const group = sites.length === 1 ? [local[1], BIOMES[tower.biomeId].enemies[2], local[0]] :
       sites.length === 2 ? BIOMES[tower.biomeId].enemies.slice(2) : local;
-    const site = pickSite(w, candidates, path, sites, fraction, group, sites.length);
+    const site = pickSite(w,candidates,path,sites,fraction,group,sites.length,true,
+      fraction>=.55?tower.landmark:undefined);
     if (site) sites.push(site);
+  }
+  if(sites.length===3){
+    const total=path.slice(1).reduce((sum,q,i)=>sum+dist(q,path[i]),0);
+    if(sites[2].distance<total*.64){
+      const final=pickSite(w,candidates,path,sites.slice(0,2),.83,BIOMES[tower.biomeId].enemies.slice(2),2,
+        true,tower.landmark);
+      if(final)sites[2]=final;
+    }
   }
   if (sites.length < 3) return false;
   tower.encounters = sites.map(s => ({ x: s.x, y: s.y - 6 }));
-  const pathPoint = path.filter(q => dist(q, p) >= 150 && dist(q, p) <= 360 && safe(w, q) &&
-    sites.every(site => dist(site, q) >= 44)).sort((a, b) => dist(a, p) - dist(b, p))[0];
+  let travelled=0;
+  const pathPoint = path.find((q,i) => {
+    if(i)travelled+=dist(path[i-1],q);
+    return travelled>=150 && travelled<=Math.max(360,sites[1].distance) && safe(w,q) &&
+      sites.every(site => dist(site,q)>=44) && q.y>=p.y-12;
+  });
   if (pathPoint) tower.riggingStation = { x: pathPoint.x, y: pathPoint.y - 6 };
-  const entities = tower.entities ??= [];
+  stockSites(tower,sites);
+  layTrail(w,tower,path);
+  return true;
+}
+
+function stockSites(tower:TowerLayout,sites:readonly Site[]){
+  const entities=tower.entities??=[];
   // Far sentries enter the simulation first, leaving the starter pairing in the established order.
   for (let n = sites.length - 1; n >= 0; n--) {
     const site = sites[n];
@@ -197,6 +247,42 @@ export function stageEncounters(w: GridWorld, tower: TowerLayout, poses: readonl
     const mixType = tower.biomeId === 'FLOODED' || n === 0 ? 'CRYO_WATER' : 'ETHER_OIL';
     entities.push({ x: site.vessel.x, y: site.vessel.y - 6, kind: 'K', mixType });
   }
-  layTrail(w, tower, path);
+}
+
+/** Mid-game encounters follow the expedition too: local scouts, interactive counterplay, then a late elite.
+ * Retain authored blueprint/mechanism sentries; this pass replaces only the anonymous scattered guards. */
+export function stageDeeperEncounters(w:GridWorld,tower:TowerLayout,poses:readonly Point[],path:readonly Point[]){
+  if(path.length<2)return false;
+  const start:Site={...tower.spawn,guards:[],vessel:tower.spawn,distance:0};
+  const reserved=[...tower.chests,...tower.entities??[],...tower.enemies,tower.exit];
+  const candidates=poses.filter(q=>safe(w,q)&&!reserved.some(p=>dist(p,q)<30));
+  const pair=BIOMES[tower.biomeId].enemies,sites:Site[]=[];
+  for(const fraction of [.24,.52,.82]){
+    const index=sites.length,group=index===0?pair.slice(0,2):index===1?pair.slice(2):pair;
+    const q=pickSite(w,candidates,path,[start,...sites],fraction,group,index,false);
+    if(q)sites.push(q);
+  }
+  if(sites.length<2)return false;
+  tower.encounters=sites.map(q=>({x:q.x,y:q.y-6}));
+  stockSites(tower,sites);
+  layTrail(w,tower,path);
   return true;
+}
+
+/** A distant reward gallery earns an ecological guard, not a corridor full of filler mobs. */
+export function placeRegionalPatrols(w:GridWorld,tower:TowerLayout){
+  const main=tower.journey??[],blocked=[tower.spawn,tower.exit,...tower.enemies,...tower.chests,
+    ...tower.entities??[],...tower.biomeDevices??[]];
+  const kinds=BIOMES[tower.biomeId].enemies.slice(2);
+  let count=0;
+  for(const area of tower.regionalJourneys??[]){
+    if(count>=3||!area.reward)continue;
+    const kind=kinds[count%kinds.length],[width,height]=enemyStats[kind];
+    const found=area.path.find(p=>dist(p,area.cache)>32&&dist(p,area.cache)<130&&
+      journeyPosition(main,{x:p.x,y:p.y-6}).offset>112&&dist(p,tower.spawn)>240&&
+      !blocked.some(q=>dist(p,q)<42)&&safe(w,p)&&berth(w,p,width,height));
+    if(!found)continue;
+    const g=guard(found,kind,-1);const spawn={x:g.x,y:g.y,kind:g.kind};
+    tower.enemies.push(spawn);tower.entities?.push({x:g.x,y:g.y,kind:'E'});blocked.push(spawn);count++;
+  }
 }

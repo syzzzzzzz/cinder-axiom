@@ -1,3 +1,4 @@
+import { secretTreasure,drawSecretCurio,canReachSecretChest } from './SecretCurios';
 import { nearestChain, useChain, stepChains } from './events/MultiActChainRuntime';
 import { stepHabitat, nativeTower } from './biomes/AbyssNativeBiomes';
 import { deepArena } from './DungeonBossHost';
@@ -27,7 +28,7 @@ import type { BossCrucible } from './BossCrucible';
 import { PhysicalBoss } from './PhysicalBoss';
 import { drawEliteTraits } from './EliteTraits';
 import { attachDungeonBoss, generateBossHall, physicalBossDepth } from './DungeonBossHost';
-import { drawChests, drawDungeonExit } from './DungeonExit';
+import { drawChests,drawFloorExits,overFloorExit } from './DungeonExit';
 import { convertCrudeSurge } from './CrudeSurge';
 import { SimulationEngine } from '../core/SimulationEngine';
 import { W, H } from '../core/materials';
@@ -92,6 +93,7 @@ export class DungeonLab {
   private fixtures!: DungeonFixtures;
   effects: ReturnType<typeof applyMutators> | null = null;
   private readonly opened = new Set<number>();
+  chestOpened(index:number){return this.opened.has(index); }
   constructor(
     readonly sim: SimulationEngine,
     readonly wizard: WizardLab,
@@ -311,10 +313,7 @@ export class DungeonLab {
   get overExit() {
     if (this.run.state !== 'playing') return false;
     if (this.boss) return !!this.bossPortal;
-    const p = this.wizard.player,
-      e = this.layout.exit;
-    return !p.dead && p.x < e.x + e.width && p.x + p.width > e.x &&
-      p.y < e.y + e.height && p.y + p.height > e.y;
+    return overFloorExit(this.wizard.player,this.layout.exit,this.tower?.escapeTrail?.portal);
   }
   get contract() {
     return currentContract(this.wizard.player, this.cursed, this.challenge);
@@ -327,7 +326,7 @@ export class DungeonLab {
     const p = this.wizard.player;
     return this.tower.chests.findIndex(
       (q, i) => i !== this.cursed?.chestIndex && i !== this.challenge?.chestIndex && !this.opened.has(i) &&
-        Math.hypot(q.x - p.x - 3, q.y - p.y - 6) < 18,
+        Math.hypot(q.x-p.x-3,q.y-p.y-6)<18&&canReachSecretChest(this.tower,q,{x:p.x+3,y:p.y+6}),
     );
   }
   enter() {
@@ -374,10 +373,7 @@ export class DungeonLab {
       this.opened.add(index);
       const chest = this.tower?.chests[index];
       this.onAudioCue?.('chest',chest?.x ?? this.wizard.player.x,chest?.y ?? this.wizard.player.y);
-      const tower = this.tower;
-      const room = tower?.grammar?.secretRoom ?? (tower?.macro ? tower.rooms[tower.macro.secret] : undefined);
-      if (room && chest && chest.x >= room.x && chest.y >= room.y &&
-        chest.x < room.x + room.width && chest.y < room.y + room.height) this.gear.treasure(chest.x,chest.y);
+      secretTreasure(this,chest);
       chestVitality(this, chest, this.opened.size === 1);
       const reward = 8 + this.run.floor * 2;
       this.run.addLoot(reward, 0, 0); noteDungeonGold(this, reward);
@@ -423,6 +419,7 @@ export class DungeonLab {
     // Passive workbenches/chests are behind the actor; physical mechanisms and combat stay in front.
     drawRiggingStations(this,c);
     drawChests(c,this.tower?.chests,this.opened,this.cursed?.chestIndex,this.challenge?.chestIndex);
+    drawSecretCurio(this,c);
     this.wizard.draw(c, aim, t, false, false); drawFinish(this,c,t);
     this.enemies.draw(c, t); drawEliteTraits(c,this.enemies.audioTargets);
     this.contraptions?.draw(c);
@@ -433,7 +430,7 @@ export class DungeonLab {
     if (this.boss && this.tower?.cathedral) {
       this.boss.draw(c);
       if (this.boss.dead) drawCathedralPortals(c,this.tower.cathedral,t,this.run.floor===4);
-    } else drawDungeonExit(c,this.layout.exit,this.run.floor,t);
+    } else drawFloorExits(c,this.layout.exit,this.run.floor,t,this.tower?.escapeTrail?.portal);
     drawMountain(this, c);
     drawEvents(this, c);
     drawHybrid(this, c);

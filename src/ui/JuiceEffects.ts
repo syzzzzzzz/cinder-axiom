@@ -12,7 +12,9 @@ export type Notice =
   | `${'密库护壳' | '炼金晶核'} · +${number} 生命上限`
   | import('../gameplay/PhysicalCriticals').Critical
   | 'NO MANA'
-  | `已收容【${string}】 · ${string}`;
+  | `已收容【${string}】 · ${string}`
+  | `彩蛋【${string}】 · ${string}`
+  | `Easter egg [${string}] · ${string}`;
 const inks: Partial<Record<Notice, string>> = {
   'BREACH KILL! +3x GOLD': '#ffcf31',
   'ENV KILL! +2x GOLD': '#ffe18c',

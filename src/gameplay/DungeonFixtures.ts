@@ -47,7 +47,8 @@ export class DungeonFixtures {
       const f = this.mounts[i],
         wave = Math.sin(tick * 0.17 + i * 1.71) * 0.53 + Math.sin(tick * 0.37 + i * 0.57) * 0.47;
       if (f.kind === 'waylight') {
-        field.point(f.x+.5, f.y-1, 240 + 9*wave, 144 + 6*wave, 46, f.altar ? 68 : 44);
+        if(f.branch)field.point(f.x+.5,f.y-1,55,155+6*wave,184,34);
+        else field.point(f.x+.5,f.y-1,240+9*wave,144+6*wave,46,f.altar?68:44);
         continue;
       }
       const style=profile(f), [r,g,b]=style.tint;
@@ -62,9 +63,9 @@ export class DungeonFixtures {
       const f=this.mounts[i],{x,y,kind}=f;
       if (x < ox - 4 || x > ox + W + 4 || y < oy - 4 || y > oy + H + 4 || !this.lit(i)) continue;
       if (kind === 'waylight') {
-        c.fillStyle = '#6b4425'; c.fillRect(x-3, y-5, 7, 7);
-        c.fillStyle = '#ffa12f'; c.fillRect(x-2, y-4, 5, 5);
-        c.fillStyle = '#fff0a8'; c.fillRect(x-1, y-3, 3, 3);
+        c.fillStyle=f.branch?'#204954':'#6b4425';c.fillRect(x-3,y-5,7,7);
+        c.fillStyle=f.branch?'#43b9ce':'#ffa12f';c.fillRect(x-2,y-4,5,5);
+        c.fillStyle=f.branch?'#c2ffed':'#fff0a8';c.fillRect(x-1,y-3,3,3);
         if (f.altar) for (const sign of [-1, 1]) c.fillRect(x+sign*9, y-3, 1, 3);
         continue;
       }

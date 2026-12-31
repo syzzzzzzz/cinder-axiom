@@ -33,7 +33,9 @@ const mobile = {
   ...desktop, right: '右推摇杆，轻点跳跃', left: '左推摇杆，跳回台阶', aim: '拖动施法，点燃油桶',
   reload: '点亮起的弹仓换弹', shoot: '轻点试射，拖动瞄准', bench: '点装配终端',
 };
-export const guideText = (cue: GuideCue, touch: boolean, ignition = true) =>
+export const guideText = (cue: GuideCue, touch: boolean, ignition = true, direction=1) =>
+  direction===-1&&cue==='right'?(touch?'左推摇杆，轻点跳跃':'← 移动，空格跳过台阶'):
+    direction===-1&&cue==='left'?(touch?'右推摇杆，跳回台阶':'→ 回跳越过台阶'):
   cue === 'aim' && !ignition ? (touch ? '拖动施法，击中练习桶' : '左键射击，击中练习桶') :
     (touch ? mobile : desktop)[cue];
 
@@ -55,7 +57,7 @@ export class FirstDescent {
   private mounted?: Rig;
   private editedFrame = -1;
 
-  constructor(private preference: GuidePreference, readonly ignition = true) {}
+  constructor(private preference: GuidePreference, readonly ignition = true, readonly direction=1) {}
   private finish(result: Progress) {
     this.finished = result;
     this.preference.finish(result);
@@ -134,12 +136,13 @@ export class FirstDescent {
     if (this.finished || d.run.state !== 'playing' || d.run.floor !== 1) return;
     const { player: p, wands } = d.wizard, spawn = d.layout.spawn;
     this.casts = wands.casts;
-    this.movement(p.x - spawn.x, p.y - spawn.y, jump && p.vy < -.2, p.grounded);
+    this.movement((p.x-spawn.x)*this.direction,p.y-spawn.y, jump && p.vy < -.2, p.grounded);
     if (this.step <= 2 && (this.impactAge >= 0 || this.chain)) {
       const w = d.sim.world;
       let oil = 0, wood = 0, burning = 0;
       for (let j = 0; j < 9; j++) for (let i = 0; i < CASK_W; i++) {
-        const k = (spawn.y + 11 - j) * w.width + spawn.x + CASK_X + i;
+        const x=spawn.x+(this.direction===1?CASK_X+i:5-CASK_X-i);
+        const k=(spawn.y+11-j)*w.width+x;
         const mat = w.mat[k];
         if (mat === FIRE || w.flags[k] & BURNING) {
           burning++;

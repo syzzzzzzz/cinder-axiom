@@ -48,3 +48,17 @@ test('live map raster reveals real walls/corridors and refreshes broken terrain 
  a.deepEqual(px(6,6),[160,183,190,255]); // runtime destruction appears
  a.deepEqual(px(13,13),[12,17,29,255]);
 });
+
+test('sealed side chamber stays unknown even in the camera until the player actually enters',()=>{
+ const seen=[];const fake=()=>({width:160,height:96,getContext(){return {fillRect(...r){seen.push([this.fillStyle,...r]);},
+   setLineDash(){},clip(){},beginPath(){},rect(){},save(){},restore(){},strokeRect(){},moveTo(){},lineTo(){},
+   stroke(){},drawImage(){}};},
+   ownerDocument:{createElement:()=>fake()}});
+ const t=new TacticalMap(fake()),layout={rooms:[],pools:[],weakPoints:[],exit:{x:1500,y:900},
+   chests:[{x:170,y:100}],grammar:{secretRoom:{x:128,y:72,width:96,height:72}}};
+ t.reset(layout,1600,960);t.draw({x:0,y:0,width:480,height:270},30,60);
+ a.equal(t.isExplored(170,100),false);a.ok(!seen.some(c=>c[0]==='#edd38a'));
+ t.draw({x:0,y:0,width:480,height:270},160,100);a.equal(t.isExplored(170,100),true);
+ a.ok(seen.some(c=>c[0]==='#edd38a'));
+ t.draw({x:600,y:400,width:480,height:270},680,480);a.equal(t.isExplored(170,100),true);
+});

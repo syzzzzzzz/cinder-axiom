@@ -72,9 +72,10 @@ export class Onboarding {
     const d = this.session.dungeon;
     if (!replay && !this.store.firstRun || d.run.floor !== 1 || d.run.isSandboxed || !d.tower?.encounters) return;
     const g = this.lesson = new FirstDescent(this.store,
-      d.wizard.wands.slots[0]?.rig?.FIELD_MOD === 'igniter' && d.wizard.wands.slots[0]?.rig?.COUPLER === 'direct');
+      d.wizard.wands.slots[0]?.rig?.FIELD_MOD === 'igniter' && d.wizard.wands.slots[0]?.rig?.COUPLER === 'direct',
+      d.tower?.openingDirection??1);
     const { x, y } = d.layout.spawn;
-    d.wizard.wands.onRigContact = (a, b, rig) => g.contact(a - x, b - y, rig, d.wizard.wands.casts);
+    d.wizard.wands.onRigContact = (a, b, rig) => g.contact(g.direction===1?a-x:x+5-a,b-y,rig,d.wizard.wands.casts);
   }
   stop() {
     if (this.lesson) this.session.wizard.wands.onRigContact = undefined;
@@ -127,7 +128,8 @@ export class Onboarding {
     }
     const p = d.wizard.player, o = d.layout.spawn, v = s.viewport;
     const target = g.step === 1 ? STEP_X + 2 : g.step === 4 ? 15 : CASK_X + CASK_W / 2;
-    const x = o.x + target - v.x, y = o.y - v.y - (g.step === 4 ? 7 : 2);
+    const x=o.x+(g.step===4?target:g.direction===1?target:5-target)-v.x;
+    const y=o.y-v.y-(g.step===4?7:2);
     const hazard = dungeonFeedback(d);
     // The lesson still observes actual input. A warning or offscreen practice area only hides the prompt.
     if (!open && (x < 0 || x > v.width || y < 0 || y > v.height || hazard?.hazard || hazard?.hurt)) {
@@ -135,7 +137,7 @@ export class Onboarding {
       return;
     }
     const touch = document.body.classList.contains('touch-enabled');
-    const cue = g.cue(p.x + 3 > o.x + STEP_X + 2, g.step === 4 && this.atTerminal(), !!open);
+    const cue = g.cue((p.x-o.x)*g.direction+3>STEP_X+2, g.step === 4 && this.atTerminal(), !!open);
     const useButton = d.chestNearby >= 0 || d.overExit || d.gear.nearby?.beacon;
     const key = cue === 'bench' ? useButton ? 'button' :
       document.querySelector<HTMLSelectElement>('[data-bind=interact]')?.selectedOptions[0]?.text : '';
@@ -145,7 +147,8 @@ export class Onboarding {
       this.lastTouch = touch;
       this.lastKey = key ?? '';
       document.body.dataset.guide = cue;
-      const line = term(guideText(cue, touch || key === 'button', g.ignition)).replace(' E ', ' ' + (key || 'E') + ' ');
+      const line=term(guideText(cue,touch||key==='button',g.ignition,g.direction))
+        .replace(' E ',' '+(key||'E')+' ');
       this.band.hidden = !!open;
       if (open && modal) {
         const head = modal.querySelector('h2')!;

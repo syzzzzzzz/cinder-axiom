@@ -17,8 +17,9 @@ export function placeDungeonVault(w: GridWorld, tower: TowerLayout, poses: reado
   if (!tower.grammar) return undefined;
   const blueprint = tower.blueprintPlacement;
   const protect: Rect[] = [
-    tower.grammar.secretRoom, ...tower.weakPoints, ...(tower.oneWayPlatforms ?? []),
-    ...(tower.depth === 1 ? [{ x: tower.spawn.x, y: tower.spawn.y - 34, width: 170, height: 51 }] : []),
+    tower.grammar.secretRoom, ...tower.journeyTerrain ?? [], ...tower.weakPoints, ...(tower.oneWayPlatforms ?? []),
+    ...(tower.depth === 1 ? [{ x:tower.spawn.x+(tower.openingDirection===-1?-170:0),
+      y:tower.spawn.y-34,width:170,height:51+(tower.openingDrop??0) }] : []),
     ...(blueprint ? [{ x: blueprint.x * 16, y: blueprint.y * 16, width: blueprint.width * 16,
       height: blueprint.height * 16 }] : []),
     ...(tower.biomeDevices ?? []).flatMap(d => 'chamber' in d && d.chamber ? [d.chamber] : [

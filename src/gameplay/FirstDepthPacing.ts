@@ -1,4 +1,4 @@
-import { stageEncounters } from './EncounterPlacement';
+import { stageEncounters,stageDeeperEncounters } from './EncounterPlacement';
 import { layTrail } from './TrailLights';
 import type { GridWorld } from '../core/GridWorld';
 import { ACID, ACID_GAS, AIR, ETHER, FIRE, LAVA, SOLID, SPARK, phase } from '../core/materials';
@@ -43,11 +43,12 @@ export function stockFirstDepth(w: GridWorld, d: TowerLayout, positions: readonl
   path?: readonly Point[]) {
   if (!d.grammar) return true;
   if (d.depth !== 1) {
+    if(path&&d.depth<=3)return stageDeeperEncounters(w,d,positions,path);
     if (path) layTrail(w, d, path);
     return true;
   }
   const spawn = d.spawn, feet = spawn.y + 12;
-  const toward = Math.sign(d.exit.x - spawn.x) || 1;
+  const toward = d.openingDirection ?? (Math.sign(d.exit.x - spawn.x) || 1);
   const nearby = [...d.chests, ...d.enemies, ...(d.entities ?? []), ...(d.biomeDevices ?? [])];
   const free = (x: number, y: number, gap: number) =>
     !nearby.some(q => (q.x - x) ** 2 + (q.y - y) ** 2 < gap * gap);

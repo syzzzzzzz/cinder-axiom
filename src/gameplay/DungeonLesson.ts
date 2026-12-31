@@ -14,7 +14,9 @@ export const STEP_X = 34, CASK_X = 54, CASK_W = 14;
 // aiming down either lights the wood or cuts through it to spill a few real drops of oil.
 function placePracticeCrate(d: DungeonLab) {
   const w = d.sim.world, p = d.layout.spawn;
-  const x = Math.floor(p.x) + CASK_X, foot = Math.floor(p.y) + 12;
+  const dir=d.tower?.openingDirection??1,foot=Math.floor(p.y)+12;
+  const at=(offset:number)=>Math.floor(p.x)+(dir===1?offset:5-offset);
+  const x = dir===1?at(CASK_X):at(CASK_X+CASK_W-1);
   for (let dy = 1; dy <= 5; dy++) for (let dx = 0; dx < CASK_W; dx++) {
     if (w.mat[(foot - dy) * w.width + x + dx] !== M.AIR) return false;
   }
@@ -33,7 +35,7 @@ function placePracticeCrate(d: DungeonLab) {
   // A low, walkable threshold just beyond the 28 px + body-width clear runway. This is
   // part of the landing, not a tutorial-only collision mask: it also works on revisits.
   for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) {
-    const a = Math.floor(p.x) + STEP_X + i, b = foot - 1 - j;
+    const a=at(STEP_X+i),b=foot-1-j;
     if (w.mat[b * w.width + a] !== M.AIR) continue;
     w.set(a, b, M.STONE, true);
     w.colorRGBA[b * w.width + a] = j ? 0xff8bc5ee : 0xff465377;
@@ -55,7 +57,8 @@ export function placeFirstLesson(d: DungeonLab) {
     return true;
   };
   // The older optional chemistry lesson fits behind the player, never across the combat lane.
-  const sides = d.tower.encounters?.length && placePracticeCrate(d) ? [-1] : [1, -1];
+  const direction=d.tower.openingDirection??1;
+  const sides=d.tower.encounters?.length&&placePracticeCrate(d)?[-direction]:[direction,-direction];
   for (let dy = 0; dy <= 19; dy++) for (const dir of sides) for (let dx = 40; dx <= 81; dx++) {
     const x = Math.floor(p.x + dir * dx - (dir < 0 ? WIDTH : 0)), y = Math.floor(p.y + 12 + dy);
     if ((d.tower.chests ?? []).some(q => q.x >= x - 8 && q.x <= x + WIDTH + 8 && Math.abs(q.y - y) < 22)) continue;

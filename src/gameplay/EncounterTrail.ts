@@ -1,3 +1,4 @@
+import { journeyPosition } from './JourneyProgress';
 import { PhysicalBoss } from './PhysicalBoss';
 import { stations } from './DungeonRigging';
 import type { DungeonLab } from './DungeonLab';
@@ -14,6 +15,13 @@ export function wayfinderTarget(d: DungeonLab, reward = true): Objective {
   const p = d.wizard.player;
   const px = p.x + 3, py = p.y + 6;
   let nearest = Infinity;
+  const path=d.tower?.journey??[];
+  const progress=journeyPosition(path,{x:px,y:py});
+  const ahead=(x:number,y:number) => {
+    if(!path.length)return true;
+    const q=journeyPosition(path,{x,y});
+    return q.at>=progress.at-90 && q.offset<120;
+  };
   const target: Objective = { kind: 'exit', x: d.layout.exit.x + d.layout.exit.width / 2,
     y: d.layout.exit.y + d.layout.exit.height / 2 };
   function consider(kind: Objective['kind'], x: number, y: number) {
@@ -30,18 +38,38 @@ export function wayfinderTarget(d: DungeonLab, reward = true): Objective {
     for (const q of Object.values(d.tower.cathedral.portals)) consider('exit', q.x+q.width/2, q.y+q.height/2);
     return target;
   }
+  const forwardCamps=d.tower?.encounters?.map((q,i)=>({q,i})).filter(({q})=>!q.cleared&&ahead(q.x,q.y));
+  const nextCamp=path.length?forwardCamps?.[0]?.i:undefined;
   for (const e of d.enemies.audioTargets) {
     if (e.dead || (d.tower?.encounters && e.encounter === undefined)) continue;
+    if(path.length&&(d.tower?.encounters?e.encounter!==nextCamp:!ahead(e.x,e.y)))continue;
     consider('camp', e.x + e.width/2, e.y + e.height/2);
   }
   const workshop = stations(d)[1];
-  if (workshop && (workshop.camp < 0 || d.tower?.encounters?.[workshop.camp]?.cleared) && !d.run.workshopVisited) {
+  if (workshop && (workshop.camp < 0 || d.tower?.encounters?.[workshop.camp]?.cleared) &&
+      !d.run.workshopVisited && ahead(workshop.x,workshop.y)) {
     consider('workshop', workshop.x, workshop.y);
+  }
+  const core=d.tower?.coreCache;
+  if(core&&d.tower){
+    const chest=d.tower.chests.findIndex(q=>q.x===core.x&&q.y===core.y);
+    if(chest>=0&&!d.chestOpened(chest)&&ahead(core.x,core.y)&&
+        (target.kind==='exit'||journeyPosition(path,core).at<journeyPosition(path,target).at)){
+      target.kind='loot';target.x=core.x;target.y=core.y;
+      nearest=(px-core.x)**2+(py-core.y)**2;
+    }
   }
   // Once the player has left a drop behind it should not keep pulling them back indefinitely.
   if (reward) for (const q of d.gear.items) {
     if (q.beacon && Math.abs(px-q.x) < d.camera.width && Math.abs(py-q.y) < d.camera.height)
       consider('loot', q.x, q.y);
+  }
+  const side=d.tower?.escapeTrail;
+  if(side){
+    const s=journeyPosition(side.path,{x:px,y:py});
+    if(s.at>80&&s.offset+35<progress.offset&&s.offset<100){
+      target.kind='exit';target.x=side.portal.x+side.portal.width/2;target.y=side.portal.y+side.portal.height/2;
+    }
   }
   return target;
 }

@@ -12,11 +12,13 @@ type Sweep={left:number;right:number;top:number;bottom:number};
 const routes=new WeakMap<TowerLayout,{poses:readonly Point[];path:Sweep[]}>();
 export function markEventRoute(t:TowerLayout,poses:readonly Point[],walk:readonly Point[]) {
   // Falls can start anywhere along a ledge. Keep the full horizontal and vertical sweep clear.
-  const path=walk.map((b,i)=>{
+  const paths=[walk,...(t.escapeTrail?[t.escapeTrail.path]:[]),...(t.journeyBranches??[]).map(b=>b.path),
+    ...(t.regionalJourneys??[]).flatMap(b=>[b.path,b.returnPath])];
+  const path=paths.flatMap(walk=>walk.map((b,i)=>{
     const a=walk[i-1]??b;
     return {left:Math.min(a.x,b.x)-20,right:Math.max(a.x,b.x)+20,
       top:Math.min(a.y,b.y)-48,bottom:Math.max(a.y,b.y)+18};
-  });
+  }));
   routes.set(t,{poses,path});
 }
 
@@ -86,11 +88,13 @@ export function mountEvent(d: DungeonLab, q: EventSite) {
 
 export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
   const r = d.run, out = r.expedition.events;
-  const taken = [...t.chests, t.exit, ...t.enemies, ...(t.entities ?? []), ...anchors];
+  const taken=[...t.chests,t.exit,...t.enemies,...(t.entities??[]),...anchors,...(t.escapeTrail?[t.escapeTrail.portal]:[])];
   for (let i = -4; i <= 5; i++) taken.push({x: t.spawn.x + 32 * i, y: t.spawn.y});
-  const road = t.grammar?.route?.map(q => ({x: q.x * 16 + 8, y: q.y * 16 + 8})) ?? [];
+  const road=t.journey??t.grammar?.route?.map(q=>({x:q.x*16+8,y:q.y*16+8}))??[];
   const rooms = t.rooms.map(q => ({x: q.x + q.width / 2, y: q.y + q.height - 16}));
-  const side = anchors.map(q => ({ x: q.x + (q.x > t.spawn.x ? -48 : 48), y: q.y }));
+  const side=[...(t.escapeTrail?.reward?[t.escapeTrail.reward]:[]),...(t.journeyBranches??[]).map(q=>q.reward??q.cache),
+    ...(t.regionalJourneys??[]).map(q=>q.reward??q.cache),
+    ...anchors.map(q=>({x:q.x+(q.x>t.spawn.x?-48:48),y:q.y}))];
   const seen=r.expedition.seen??=[];
   for (const id of eventDeck(r.seed,r.floor,r.expedition.glass,seen,t.biomeId)) {
     const roll = hash(r.seed + '/' + r.floor + '/' + id);

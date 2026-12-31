@@ -13,7 +13,7 @@ const {installBlueprint}=require('../.test-build/gameplay/GrammarBlueprints');
 const samples=[
   ['MINES',11],['FROZEN_VAULT',0],['FOUNDRY',0],['FROZEN_VAULT',8],
   ['CORROSIVE',3],['MINES',1],['FLOODED',8],['CRYSTAL_HALL',1],
-  ['CRYSTAL_HALL',2],['FROZEN_VAULT',1],['FROZEN_VAULT',2],
+  ['CRYSTAL_HALL',2],['FROZEN_VAULT',1],['FROZEN_VAULT',2],['CRYSTAL_HALL',16],
 ];
 
 function checkRaster(w,level,b) {
@@ -52,12 +52,13 @@ function checkRaster(w,level,b) {
 test('15.1 production side rooms: 11 authored rasters across six biomes, not a list of claimed ids',()=>{
   const s=new SimulationEngine(32,32), seen=new Set();
   for(const [biome,index] of samples){
-    const seed='bp-'+index, key=seed+'|1';
+    const seed='bp-'+index;
     const level=generateMacroTower(s,seed,1,biome,[],false);
     const room=level.blueprintPlacement;
     assert.ok(room,biome+' '+seed+' '+level.blueprintFallback);
     assert.ok(level.validation.valid&&level.validation.pacingValid&&level.validation.secretRoomSealed);
     assert.ok(level.blueprintIds.includes(room.id));
+    const key=seed+'|1'+(level.attempts===1?'':'|retry:'+(level.attempts-1));
     const g=new GrammarCanvas(key+'|'+biome), route=planLandmarkFirst(g,biome);
     const original=route.map(({x,y})=>g.tiles[y][x]);
     assert.deepEqual(installBlueprint(g,route,biome,key),room);

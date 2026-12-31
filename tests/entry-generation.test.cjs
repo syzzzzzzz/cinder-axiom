@@ -6,7 +6,7 @@ const { macroSteps } = require('../.test-build/gameplay/MacroTower');
 const { RoguelikeRun } = require('../.test-build/gameplay/RoguelikeRun');
 const { enemyStats } = require('../.test-build/gameplay/EnemyBody');
 
-test('staged entry preserves every rc.4 terrain lane and realizes the upgraded third camp across retries', () => {
+test('staged rc.8 entry is deterministic across route-aware retries and retains the upgraded local camps', () => {
   const sim = new SimulationEngine(), run = new RoguelikeRun();
   run.start('fixed-seed-1', { large: true });
   const steps = macroSteps(sim, run.seed, 1, run.biomeId);
@@ -17,14 +17,18 @@ test('staged entry preserves every rc.4 terrain lane and realizes the upgraded t
     stages.add(result.value);
   }
   assert.ok(stages.has('route') && stages.has('validation') && stages.has('vault'));
-  assert.equal(result.value.attempts, 2);
+  assert.equal(result.value.attempts,2);
   assert.ok(result.value.validation.valid);
-  // 8d74f2b and Milestone A have identical terrain bytes. Only the 3rd pack and its E markers
-  // move (different hitboxes). Pin the full upgraded roster AND the old terrain independently.
+  // RC8 intentionally changes generated terrain and encounters. Preserve the deterministic roster,
+  // actual branch topology and new world-lane digest independently; old PHS3 snapshots are not regenerated.
+  assert.ok(result.value.journey.length>2);
+  assert.equal(result.value.journeyBranches.length,2);
+  assert.equal(result.value.regionalJourneys.length,6);
+  assert.deepEqual(result.value.coreCache,{x:664,y:505});
+  assert.equal(result.value.openingDirection,-1);
   const camp = result.value.enemies.filter(e=>e.encounter===2);
   assert.deepEqual(camp.map(e=>e.kind),['refracting_prism_wraith','resonant_tuning_warden','refracting_prism_wraith']);
-  // P1 swaps the second pack's species at the same bearings. Old/new full-layout
-  // comparison verified that the only changed fields are these three actors and their E markers.
+  // The second camp retains local species, now placed at the corresponding stage of the real route.
   const second = result.value.enemies.filter(e=>e.encounter===1);
   assert.deepEqual(second.map(e=>e.kind),['PRISM_TURRET','refracting_prism_wraith','CRYSTAL_SPIRIT']);
   assert.deepEqual(second.map(e=>[e.x+(enemyStats[e.kind][0]>>1),e.y+enemyStats[e.kind][1]]),
@@ -39,6 +43,6 @@ test('staged entry preserves every rc.4 terrain lane and realizes the upgraded t
       hash.update(sim.world[key]);
     }
   }
-  assert.equal(terrain.digest('hex'), '689a24ef5cefa8ed79be2962bc5f04da3a6c7e439b1e05dba134da2fc46151cb');
-  assert.equal(hash.digest('hex'), 'c4d8606a10be5e9e5ee5771c1bb0486486aedeaf5005108e8920997ec48036ef');
+  assert.equal(terrain.digest('hex'), '31d2283dc7bc8d619b1f3eb24555d2a2d2bfe78ee2be7b166172e359a84c9902');
+  assert.equal(hash.digest('hex'), '5e0c65d958cb2ef1a542d7ecc235ff60219c59d2eae9f0a491312c4cefa41af5');
 });

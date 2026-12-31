@@ -6,7 +6,9 @@ export interface MapLayout {
   pools: readonly (Rect & { material: number })[];
   weakPoints: readonly Rect[];
   exit: Point;
+  escapeTrail?:{portal:Rect};
   chests?: readonly Point[];
+  grammar?: {secretRoom?: Rect};
   vault?: { target: Point };
   /** A rest/chamber can expose its own supply marker, independent of the next-floor exit. */
   shop?: Point;
@@ -34,6 +36,7 @@ export class TacticalMap {
   private raster?: MapRaster;
   private image?: ImageData;
   private frames = 0;
+  private secretDiscovered = false;
   private readonly ctx: CanvasRenderingContext2D | null;
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d');
@@ -52,14 +55,19 @@ export class TacticalMap {
     this.raster = raster;
     this.image = undefined;
     this.frames = 0;
+    this.secretDiscovered = false;
     this.cols = Math.ceil(w / TILE);
     this.rows = Math.ceil(h / TILE);
     this.fog = new Uint8Array(this.cols * this.rows);
     this.dirty = true;
   }
+  private hidden(x:number,y:number){
+    const r=this.layout?.grammar?.secretRoom;
+    return !!r&&!this.secretDiscovered&&x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;
+  }
   isExplored(x: number, y: number) {
     return (
-      x >= 0 &&
+      !this.hidden(x,y) && x >= 0 &&
       y >= 0 &&
       x < this.w &&
       y < this.h &&
@@ -70,6 +78,10 @@ export class TacticalMap {
     const dst = this.ctx,
       l = this.layout;
     if (!dst || !l) return;
+    if(this.hidden(px,py)){
+      this.secretDiscovered=true;
+      this.dirty=true;
+    }
     if (this.raster && (++this.frames % 6) === 0) this.dirty = true;
     for (
       let y = Math.max(0, Math.floor(cam.y / TILE));
@@ -156,6 +168,9 @@ export class TacticalMap {
     }
     dst.drawImage(base, 0, 0);
     this.goal(dst, l.exit, exitTint, px, py, cw, ch, 0, true);
+    const alt=l.escapeTrail?.portal;
+    if(alt&&this.isExplored(alt.x+alt.width/2,alt.y+alt.height/2))
+      this.goal(dst,{x:alt.x+alt.width/2,y:alt.y+alt.height/2},'#9af6be',px,py,cw,ch,0,false);
     if (l.shop) this.goal(dst, l.shop, '#e6d690', px, py, cw, ch, 3, true);
     if (l.vault) this.goal(dst, l.vault.target, vaultTint, px, py, cw, ch, 7, true);
     const x = Math.min(cw - 3, Math.max(2, Math.round(px * sx)));

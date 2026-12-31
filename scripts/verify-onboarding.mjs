@@ -8,7 +8,7 @@ import tools from './audio-browser.cjs';
 const key = 'cinder.onboarding.v1';
 const touchId = id => '#touch-controls [data-touch-id=' + id + ']';
 const dock = id => '#riggingDock [data-rig=' + id + ']';
-const seed = 'AUDIT-PLAIN';
+const seed = process.env.U5_SEED || 'AUDIT-PLAIN';
 
 async function run(ctx, mobile, url) {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
@@ -59,9 +59,10 @@ async function run(ctx, mobile, url) {
   const read = () => page.evaluate(key => {
     const { dungeon: d, wizard: { player: p, wands: w } } = window.__MININOITA__;
     const s = d.layout.spawn, g = document.querySelector('#onboarding'), world = d.sim.world;
+    const dir = d.tower.openingDirection ?? 1, target = x => s.x + (dir === 1 ? x : 5 - x);
     let oil = 0, wood = 0, fire = 0, burningOil = 0;
-    for (let y = s.y - 3; y < s.y + 12; y++) for (let x = s.x + 44; x <= s.x + 77; x++) {
-      const index = y * world.width + x, m = world.mat[index];
+    for (let y = s.y - 3; y < s.y + 12; y++) for (let x = 44; x <= 77; x++) {
+      const index = y * world.width + target(x), m = world.mat[index];
       if (m === 5) oil++;
       if (m === 4) wood++;
       if (m === 10 || world.flags[index] & 2) fire++;
@@ -85,7 +86,7 @@ async function run(ctx, mobile, url) {
       markerVisible: visible(m), terminalOnscreen:
       targetX >= 0 && targetX <= v.width && targetY >= 0 && targetY <= v.height,
       cause: p.lastDamageSource,
-      dx: p.x - s.x, dy: p.y - s.y, ground: p.grounded, hp: p.hp, casts: w.casts,
+      dir, worldDx: p.x - s.x, dx: (p.x - s.x) * dir, dy: p.y - s.y, ground: p.grounded, hp: p.hp, casts: w.casts,
       material: w.slots[0].rig.PAYLOAD, guide: g.hidden ? null : Number(g.dataset.step),
       cue: document.body.dataset.guide, status: localStorage.getItem(key), oil, wood, fire, burningOil,
       tick: d.sim.ticks, reload: d.run.parts?.reload?.remaining ?? 0 };
@@ -114,7 +115,8 @@ async function run(ctx, mobile, url) {
     return state;
   };
   const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  async function move(side, ticks, jump = false) {
+  async function move(side, ticks, jump = false, absolute = false) {
+    if (!absolute) side *= await page.evaluate(() => window.__MININOITA__.dungeon.tower.openingDirection ?? 1);
     if (mobile) {
       const a = await center(touchId('stick')), pos = { ...a, x: a.x + side * 44 };
       await touch('touchStart', a);
@@ -146,11 +148,12 @@ async function run(ctx, mobile, url) {
   }
   async function shoot(dx, dy) {
     const pt = await page.evaluate(({ dx, dy }) => {
-      const { x, y } = window.__MININOITA__.dungeon.layout.spawn;
+      const d = window.__MININOITA__.dungeon, { x, y } = d.layout.spawn;
+      const tx = x + ((d.tower.openingDirection ?? 1) === 1 ? dx : 5 - dx);
       const p = window.__MININOITA__.wizard.player;
       const v = window.__GAME_API__.getState().viewport, r = document.querySelector('#world').getBoundingClientRect();
-      return { x: r.x + (x + dx - v.x) * r.width / v.width, y: r.y + (y + dy - v.y) * r.height / v.height,
-        angle: Math.atan2(y + dy - p.y - 5, x + dx - p.x - 3) };
+      return { x: r.x + (tx - v.x) * r.width / v.width, y: r.y + (y + dy - v.y) * r.height / v.height,
+        angle: Math.atan2(y + dy - p.y - 5, tx - p.x - 3) };
     }, { dx, dy });
     if (mobile) {
       const a = await center(touchId('cast'));
@@ -264,7 +267,7 @@ async function run(ctx, mobile, url) {
   const usable = q => q.station === '装配终端' && (!compactBench || q.field === 'bench');
   const approach = [];
   for (let i = 0; i < 12 && !usable(returned); i++) {
-    await move(returned.dx > -8 ? -1 : 1, 4);
+    await move(returned.worldDx > -8 ? -1 : 1, 4, false, true);
     await step(2);
     returned = await read();
     approach.push({ dx: returned.dx, tick: returned.tick, hp: returned.hp,

@@ -8,9 +8,9 @@ const brass = ink([140, 93, 52]), soot = ink([32, 28, 37]);
 
 /** Amber caged lamps, not open flames. Use the validated walk and real destructible anchors;
  * the metalwork lives in the background and can never block a shot or ignite the practice cask. */
-export function layTrail(w: GridWorld, d: TowerLayout, path: readonly Point[]) {
+export function layTrail(w: GridWorld, d: TowerLayout, path: readonly Point[],alternate=false) {
   const { line, rect } = brushes(w);
-  const lamps: Point[] = [];
+  const lamps:Point[]=alternate?d.fixtures.filter(q=>q.kind==='waylight'):[];
   function lamp(cx: number, foot: number, altar = false) {
     for (const dx of [0, -7, 7, -14, 14]) {
       const x = Math.round(cx) + dx;
@@ -48,20 +48,20 @@ export function layTrail(w: GridWorld, d: TowerLayout, path: readonly Point[]) {
           rect(x-11,y+10,23,2,brass);
         }
         d.fixtures.push({ kind: 'waylight', x, y, anchorX: ax, anchorY: ay, material: w.mat[ay*w.width+ax],
-          phase: x % 360, altar });
+          phase:x%360,altar,branch:alternate });
         lamps.push({ x, y });
         return;
       }
     }
   }
-  if (d.encounters) {
+  if (!alternate&&d.encounters) {
     for (const [i, e] of d.encounters.entries()) lamp(e.x, e.y+6, i === 1);
-    lamp(d.spawn.x + 50, d.spawn.y + 12);
+    lamp(d.spawn.x+50*(d.openingDirection??1),d.spawn.y+12);
   }
-  lamp(d.exit.x + (d.exit.width >> 1), d.exit.y + d.exit.height);
+  if(!alternate)lamp(d.exit.x+(d.exit.width>>1),d.exit.y+d.exit.height);
   for (let n = 1; n < path.length; n++) {
     const a = path[n-1], b = path[n];
-    const steps = Math.ceil(Math.hypot(a.x-b.x, a.y-b.y) / 58);
+    const steps = Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/(alternate?80:58));
     for (let k = 1; k <= steps; k++) lamp(a.x+(b.x-a.x)*k/steps, a.y+(b.y-a.y)*k/steps);
   }
 }
