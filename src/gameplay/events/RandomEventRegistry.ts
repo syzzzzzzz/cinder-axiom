@@ -14,6 +14,7 @@ export type FieldId = 'gallery_key' | 'silt_press' | 'condensate_sampler' | 'cry
 export type EventId = DrawId | FieldId;
 type Point = {x:number;y:number};
 export type FieldSite = {area:number; assay?:true; mounted?:true; returnLeg?:true; approach:Point; lock?:Point;
+  stop?:'loop-out'|'loop-back'|'escape'|'approach'|'landmark'|'workshop'|'rest-stop';
   key?:'latched'|'loose'|'carried'|'spent'};
 
 export interface EventSite {

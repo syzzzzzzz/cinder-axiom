@@ -57,7 +57,7 @@ function optionalAreas(t:TowerLayout){
         .filter(a=>a.points.length&&(!a.region.reward||t.chests.some(c=>dist(c,a.region.reward!)<1)));
 }
 export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Point[],find:Find,
-  mount:(q:EventSite)=>void){
+  mount:(q:EventSite)=>void,reserved:readonly Point[]=[]){
   if(!t.grammar||!t.regionalJourneys?.length)return;
   const e=d.run.expedition,areas=optionalAreas(t),profile=profiles[t.biomeId],road=t.journey??[];
   const key=d.run.seed+':galleries:'+t.depth, fixtures=shift(profile.fixtures,hash(key));
@@ -70,7 +70,10 @@ export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Poin
     q.field={area,approach,...(assay?{assay:true as const}:{})};e.events.push(q);all.push(q);return q;
   };
   // Only an OPTIONAL generated reward can be locked. Install its rack in a DISTINCT returnable gallery.
-  const sorted=areas.filter(a=>a.region.reward).sort((a,b)=>Number(!!b.region.district)-Number(!!a.region.district)||
+  const ordinary=(p:Point)=>t.chests.some(q=>dist(q,p)<1)&&!reserved.some(q=>dist(q,p)<1)&&
+    (!t.coreCache||dist(p,t.coreCache)>1);
+  const sorted=areas.filter(a=>a.region.reward&&ordinary(a.region.reward))
+    .sort((a,b)=>Number(!!b.region.district)-Number(!!a.region.district)||
     dist(b.region.cache,t.spawn)-dist(a.region.cache,t.spawn));
   let installed=false;
   for(const lock of sorted){
