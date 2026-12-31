@@ -13,6 +13,7 @@ const {regionalCacheLocked,claimRegionalCache,regionalCacheHint}=
 const {makeEvent}=require('../.test-build/gameplay/events/RandomEventRegistry');
 const {installRegionalFieldwork}=require('../.test-build/gameplay/events/RegionalFieldwork');
 const {resume}=require('./expedition.cjs');
+const {keyLanding,MIN_KEY_BRAKE,bestKeyLanding}=require('../.test-build/gameplay/events/KeyLanding');
 const M=require('../.test-build/core/materials');
 const seed='AUDIT-PLAIN',dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 const create=()=>new DungeonLab(new SimulationEngine(),new WizardLab(),generateMacroTower,generateBossCathedral);
@@ -27,11 +28,14 @@ test('six production ecologies: local reachable activities, remote non-blocking 
     const field=events.filter(q=>q.field),base=events.filter(q=>!q.field),a=rack(d);
     assert.ok(base.length>=1&&base.length<=2);
     assert.ok(field.length>=3,JSON.stringify({biome,events}));
-    assert.ok(a?.field.lock,biome+': missing separate key location');
-    assert.ok(dist(a,a.field.lock)>180);
-    const zone=t.regionalJourneys.findIndex(r=>r.reward&&dist(r.reward,a.field.lock)===0);
-    assert.ok(zone>=0&&zone!==a.field.area);
-    assert.ok(!t.escapeTrail?.reward||dist(a.field.lock,t.escapeTrail.reward)>3);
+    let zone=-1;
+    if(a){
+      assert.ok(a.field.lock&&dist(a,a.field.lock)>180);
+      zone=t.regionalJourneys.findIndex(r=>r.reward&&dist(r.reward,a.field.lock)===0);
+      assert.ok(zone>=0&&zone!==a.field.area);
+      assert.ok(!t.escapeTrail?.reward||dist(a.field.lock,t.escapeTrail.reward)>3);
+      const margin=keyLanding(d.sim.world,a);assert.ok(Math.min(margin.left,margin.right)>=MIN_KEY_BRAKE);
+    }else assert.ok(t.chests.every(p=>!regionalCacheLocked(d,p)),biome+' absent rack cannot lock loot');
     assert.ok(!regionalCacheLocked(d,t.exit));
     assert.ok(!regionalCacheLocked(d,t.coreCache));
     assert.equal(new Set(events.map(q=>q.id)).size,events.length,biome+' duplicate paid event');
@@ -58,14 +62,15 @@ test('six production ecologies: local reachable activities, remote non-blocking 
       assert.equal(q.progress,0);
     }
     assert.equal(d.run.gold,before);
-    const origin={x:p.x,y:p.y},box=t.chests.findIndex(v=>dist(v,a.field.lock)===0);
-    const lockAccess=poses.find(v=>{p.x=v.x-3;p.y=v.y-12;return d.chestNearby===box;});
-    assert.ok(lockAccess,biome+': actual optional lock has no reachable interaction pose');
+    const origin={x:p.x,y:p.y},box=a?t.chests.findIndex(v=>dist(v,a.field.lock)===0):-1;
+    const lockAccess=a?poses.find(v=>{p.x=v.x-3;p.y=v.y-12;return d.chestNearby===box;}):null;
+    if(a)assert.ok(lockAccess,biome+': actual optional lock has no reachable interaction pose');
     for(const q of field){focus(d,witnesses.get(q.id));assert.equal(nearestEvent(d)?.id,q.id);}
     p.x=origin.x;p.y=origin.y;
     rows.push({biome,main:{groups:t.encounters.length,ordinaryExit:t.exit},regions:t.regionalJourneys.length,
-      legacyEvents:base.map(q=>q.id),key:[a.x,a.y],lock:[a.field.lock.x,a.field.lock.y],lockDistrict:
-      t.regionalJourneys[zone].district??null,lockAccess,sites:field.map(q=>({id:q.id,x:q.x,y:q.y,area:q.field.area,
+      legacyEvents:base.map(q=>q.id),key:a?[a.x,a.y]:null,lock:a?[a.field.lock.x,a.field.lock.y]:null,
+      brake:a?keyLanding(d.sim.world,a):null,lockDistrict:t.regionalJourneys[zone]?.district??null,lockAccess,
+      sites:field.map(q=>({id:q.id,x:q.x,y:q.y,area:q.field.area,
       access:witnesses.get(q.id),returnLeg:!!q.field.returnLeg,
       type:q.id==='gallery_key'?'key':q.field.assay?'assay':q.field.mounted?'fixture':'wall fitting'})),
       escape:t.escapeTrail?.portal??null,player:{x:p.x,y:p.y}});
@@ -138,4 +143,19 @@ test('no idle reward: sample depleted, sequential catalyst, two-sided actuation,
   q=site('gallery_key');q.field.key='latched';q.field.lock={x:280,y:65};
   contactEvent(d,x,y-4,{FIELD_MOD:'magnet'});assert.equal(q.field.key,'latched');
   useEvent(d,q);contactEvent(d,x,y-4,{FIELD_MOD:'magnet'});assert.equal(q.field.key,'loose');
+});
+
+test('braking bay uses continuous structural footing, rejects planks, ice, oil and a hidden head obstruction',()=>{
+  const d=create(),w=d.sim.world,center={x:100,y:120};
+  for(let x=45;x<=155;x++)for(let y=120;y<124;y++)w.set(x,y,M.STONE,true);
+  assert.deepEqual(keyLanding(w,center),{left:36,right:36});
+  assert.equal(bestKeyLanding(w,[center],()=>0),center);
+  for(const m of [M.WOOD,M.ICE,M.AIR]){
+    for(let x=108;x<=139;x++)for(let y=120;y<124;y++)w.set(x,y,m,true);
+    assert.equal(bestKeyLanding(w,[center],()=>0),undefined);
+  }
+  for(let x=108;x<=139;x++)for(let y=120;y<124;y++)w.set(x,y,M.STONE,true);
+  w.set(110,119,M.OIL,true);assert.equal(bestKeyLanding(w,[center],()=>0),undefined);
+  w.set(110,119,M.AIR,true);w.set(110,109,M.STONE,true);
+  assert.equal(bestKeyLanding(w,[center],()=>0),undefined);
 });

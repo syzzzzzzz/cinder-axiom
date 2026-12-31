@@ -1,3 +1,4 @@
+import { bestKeyLanding } from './KeyLanding';
 import { AIR, SOLID, POWDER, phase } from '../../core/materials';
 import type { DungeonLab } from '../DungeonLab';
 import type { TowerLayout } from '../TowerGen';
@@ -11,7 +12,7 @@ const dup=(a:Point|undefined,b:Point|undefined)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
 const foot=(p:Point)=>({x:p.x,y:p.y+7});
 const ids:Record<TowerLayout['biomeId'],EventId[]>={
   MINES:['crystal_resonator','silt_press','vent_kite','thermal_altar','cinder_sieve'],
-  FOUNDRY:['quench_sampler','vent_kite','cinder_sieve','thermal_altar','crystal_resonator'],
+  FOUNDRY:['quench_sampler','vent_kite','cinder_sieve','thermal_altar','crystal_resonator','condensate_sampler'],
   FLOODED:['vent_kite','condensate_sampler','unpowered_drone','crystal_resonator','silt_press'],
   CORROSIVE:['silt_press','vent_kite','condensate_sampler','crystal_resonator','thermal_altar'],
   CRYSTAL_HALL:['crystal_resonator','vent_kite','prism_beam_lock','quench_sampler','thermal_altar'],
@@ -50,14 +51,23 @@ export function furnishSparseRoute(d:DungeonLab,t:TowerLayout,poses:readonly Poi
     h.events.push(q);all.push(p);return q;
   };
   const fresh=()=>ids[t.biomeId].find(id=>!h.events.some(v=>v.id===id));
-  const place=(points:Point[],kind:Kind,area?:number)=>{
-    const id=fresh(),p=points.find(p=>valid(p)&&proven(p));if(p&&id)return put(p,kind,id,area);
+  const place=(points:Point[],kind:Kind,area?:number,preferred?:EventId)=>{
+    const id=preferred&&!h.events.some(v=>v.id===preferred)?preferred:fresh();
+    const p=points.find(p=>valid(p)&&proven(p));if(p&&id)return put(p,kind,id,area);
   };
   const ordinary=(p:Point)=>{
     const i=t.chests.findIndex(q=>dup(p,q));
     return i>=0&&!reserved.some(q=>dup(p,q))&&!dup(p,t.coreCache)&&
       !dup(p,t.escapeTrail?.reward)&&!dup(p,t.exit);
   };
+  const esc=t.escapeTrail;
+  if(esc?.path.length){
+    const path=esc.path,target=path[Math.floor(path.length*.66)];
+    // The descent is real but one-way: offer a field experiment, never a key, cost or portal lock.
+    const middle=path.slice(Math.floor(path.length*.40),Math.ceil(path.length*.88))
+      .filter(p=>dist(p,esc.portal)>55&&road.every(v=>dist(v,p)>60)).sort((a,b)=>dist(a,target)-dist(b,target));
+    if(!h.events.some(q=>q.field&&middle.some(p=>dist(p,q)<30)))place(middle,'escape',n+1,'vent_kite');
+  }
   for(const [i,b] of loops.entries()){
     const pivot=b.path.findIndex(p=>dup(p,b.cache));if(pivot<=0||pivot>=b.path.length-1)continue;
     const outbound=b.path.slice(1,pivot+1),back=b.path.slice(pivot+1,-1);
@@ -68,8 +78,9 @@ export function furnishSparseRoute(d:DungeonLab,t:TowerLayout,poses:readonly Poi
       const dest=target??(shelf&&{x:shelf.x,y:shelf.y-7});
       if(dest){
         // The key must be obtainably BEFORE the detour even if this loop rejoins a lower one-way ledge.
-        const source=road.slice(1,b.start+1).filter(p=>valid(p)&&proven(p)&&dist(p,dest)>165)
-          .sort((a,v)=>dist(a,t.riggingStation??t.spawn)-dist(v,t.riggingStation??t.spawn))[0];
+        const before=road.slice(1,b.start+1);
+        const nearby=poses.filter(p=>valid(p)&&dist(p,dest)>165&&before.some(a=>dup(a,p)||approach(p,a)));
+        const source=bestKeyLanding(w,nearby,p=>dist(p,t.riggingStation??t.spawn));
         if(source){
           if(!target){t.chests.push(dest);all.push(dest);}
           const q=put(source,'approach','gallery_key');q.field!.key='latched';q.field!.lock={...dest};
@@ -77,14 +88,6 @@ export function furnishSparseRoute(d:DungeonLab,t:TowerLayout,poses:readonly Poi
       }
     }
     place(outbound.slice().reverse(),'loop-out',n+3+i);place(back,'loop-back',n+3+i);
-  }
-  const esc=t.escapeTrail;
-  if(esc?.path.length){
-    const path=esc.path,target=path[Math.floor(path.length*.66)];
-    // The descent is real but one-way: offer a field experiment, never a key, cost or portal lock.
-    const middle=path.slice(Math.floor(path.length*.40),Math.ceil(path.length*.88))
-      .filter(p=>dist(p,esc.portal)>55&&road.every(v=>dist(v,p)>60)).sort((a,b)=>dist(a,target)-dist(b,target));
-    if(!h.events.some(q=>q.field&&middle.some(p=>dist(p,q)<30)))place(middle,'escape',n+1);
   }
   const spots=[...road,...loops.flatMap(b=>b.path)],land=t.landmark;
   const focus:([Point,Kind])[]=[];

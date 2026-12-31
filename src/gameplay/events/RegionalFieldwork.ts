@@ -1,3 +1,4 @@
+import { bestKeyLanding } from './KeyLanding';
 import type { DungeonLab } from '../DungeonLab';
 import type { TowerLayout } from '../TowerGen';
 import type { BiomeId } from '../Biomes';
@@ -81,10 +82,20 @@ export function installRegionalFieldwork(d:DungeonLab,t:TowerLayout,blocked:Poin
     const dest=lock.region.reward!;
     const sources=areas.filter(s=>s.id!==lock.id).sort((a,b)=>a.region.entry-b.region.entry);
     for(const src of sources){
-      const p=marker(src.points.filter(v=>dist(v,dest)>180));
+      const p=bestKeyLanding(d.sim.world,src.points.filter(v=>dist(v,dest)>180&&space(d,v)&&
+        !all.some(a=>dist(a,v)<35)&&!road.some(a=>dist(a,v)<49)),v=>Math.abs(dist(v,src.region.cache)-68));
       if(!p)continue;
       const q=add(makeEvent('gallery_key',p.x,p.y,hash(key+':rack')),src.id,p,true);
       q.field!.key='latched';q.field!.lock={...dest};installed=true;break;
+    }
+    if(!installed){
+      const ahead=road.slice(1,lock.region.entry+1).filter(v=>dist(v,t.spawn)>177&&dist(v,dest)>180&&
+        space(d,v)&&!all.some(a=>dist(a,v)<35));
+      const p=bestKeyLanding(d.sim.world,ahead,v=>dist(v,t.riggingStation??t.spawn));
+      if(p){
+        const q=add(makeEvent('gallery_key',p.x,p.y,hash(key+':rack')),areas.length+2,p,true);
+        q.field!.key='latched';q.field!.lock={...dest};q.field!.stop='approach';installed=true;
+      }
     }
   }
   // A one-way optional escape may have a sampler, never a stranded key or a locked portal.

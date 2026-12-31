@@ -9,10 +9,12 @@ const {validateDungeonMap}=require('../.test-build/gameplay/MapValidator');
 const {nearestEvent}=require('../.test-build/gameplay/events/RandomEventSolvers');
 const fallback=require('../.test-build/gameplay/events/RegionalFallback');
 const {regionalCacheLocked}=require('../.test-build/gameplay/events/RegionalSamples');
+const {keyLanding,MIN_KEY_BRAKE}=require('../.test-build/gameplay/events/KeyLanding');
+const {resume}=require('./expedition.cjs');
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // Real host and ordinary seeded runs: no biome override, warped topology, free drops or layout stubs.
-test('ungroomed seeds: playable optional work even with zero remote districts',()=>{
+test('ungroomed seeds: playable optional work even with zero remote districts',async()=>{
   const original=fallback.furnishSparseRoute,rows=[];let capture;
   fallback.furnishSparseRoute=(d,t,...rest)=>{
     const w=d.sim.world,originalMat=Buffer.from(w.mat),regular=t.chests.length;
@@ -30,7 +32,9 @@ test('ungroomed seeds: playable optional work even with zero remote districts',(
       if(seed==='BH9-00M'){
         assert.equal(d.run.biomeId,'FOUNDRY');assert.equal(t.regionalJourneys.length,0);
         assert.equal(capture.before.length,2);assert.ok(field.some(q=>q.field.stop));
-        const esc=field.find(q=>q.field.stop==='escape');assert.ok(esc&&esc.x>world.width*.5);
+        const esc=field.find(q=>q.field.stop==='escape');assert.ok(esc?.id==='vent_kite'&&esc.x>world.width*.5);
+        assert.deepEqual(keyLanding(world,{x:248,y:348}),{left:0,right:0});
+        assert.ok(field.length>=6);
         assert.ok(t.escapeTrail.path.some(v=>v.x===esc.x&&v.y===esc.y));
         assert.equal(regionalCacheLocked(d,t.escapeTrail.portal),false);
         assert.equal(regionalCacheLocked(d,t.escapeTrail.reward),false);
@@ -49,6 +53,7 @@ test('ungroomed seeds: playable optional work even with zero remote districts',(
       assert.equal(d.run.expedition.events.length,count);assert.equal(t.chests.length,boxes);
       const key=field.find(q=>q.id==='gallery_key');let lock=null;
       if(key){
+        assert.ok(Math.min(...Object.values(keyLanding(world,key)))>=MIN_KEY_BRAKE);
         const b=key.field.lock,i=t.chests.findIndex(q=>D(q,b)<.1),v=poses.find(v=>(focus(v),d.chestNearby===i));
         assert.ok(i>=0&&i!==d.challenge?.chestIndex&&i!==d.cursed?.chestIndex&&v);
         assert.equal(regionalCacheLocked(d,t.exit),false);assert.equal(regionalCacheLocked(d,t.coreCache),false);
@@ -56,11 +61,16 @@ test('ungroomed seeds: playable optional work even with zero remote districts',(
         focus(key.field.approach);d.enter();d.enter();d.enter();assert.equal(key.field.key,'carried');
         focus(v);assert.equal(d.chestNearby,i);d.enter();assert.equal(d.chestOpened(i),true);
         assert.equal(key.field.key,'spent');lock=[b.x,b.y];
-      }
-      rows.push({seed,biome:t.biomeId,districts:t.regionalJourneys.length,...capture,visited,lock});
+      }else assert.ok(t.chests.every(q=>!regionalCacheLocked(d,q)));
+      rows.push({seed,biome:t.biomeId,districts:t.regionalJourneys.length,...capture,visited,lock,
+        brake:key?keyLanding(world,key):null});
       console.log('SPARSE '+JSON.stringify(rows.at(-1)));
       if(seed==='BH9-00M'){
-        const events=d.run.expedition.events;
+        const events=d.run.expedition.events,ids=events.map(q=>q.id);
+        const restored=await resume(d);
+        assert.deepEqual(restored.run.expedition.events.map(q=>q.id),ids);
+        assert.equal(regionalCacheLocked(restored,restored.tower.exit),false);
+        if(!key)assert.ok(restored.tower.chests.every(q=>!regionalCacheLocked(restored,q)));
         for(const extra of [{cathedral:{}},{native:{}},{arena:{}},{depth:4},{grammar:undefined}]){
           d.run.expedition.events=[];original(d,{...t,...extra},poses,[]);
           assert.equal(d.run.expedition.events.length,0);assert.equal(t.chests.length,boxes);
