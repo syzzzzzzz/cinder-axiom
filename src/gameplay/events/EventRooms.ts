@@ -128,6 +128,7 @@ export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
   }
 }
 export function seedRegional(d:DungeonLab,t:TowerLayout,anchors:Point[]){
-  const blocked=[...t.chests,t.spawn,t.exit,...t.enemies,...t.entities??[],...anchors];
+  const blocked=[...t.chests,t.spawn,t.exit,...t.enemies,...t.entities??[],...anchors,
+    ...(t.escapeTrail?[t.escapeTrail.portal]:[])];
   installRegionalFieldwork(d,t,blocked,(near,away)=>alcove(d,near,away,14,17,true),q=>mountEvent(d,q));
 }

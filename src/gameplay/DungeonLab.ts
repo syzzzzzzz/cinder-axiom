@@ -1,4 +1,4 @@
-import { secretTreasure,drawSecretCurio,canReachSecretChest } from './SecretCurios';
+import { secretTreasure,drawSecretCurio,canReachSecretChest,beforeTreasure } from './SecretCurios';
 import { nearestChain, useChain, stepChains } from './events/MultiActChainRuntime';
 import { stepHabitat, nativeTower } from './biomes/AbyssNativeBiomes';
 import { deepArena } from './DungeonBossHost';
@@ -370,8 +370,9 @@ export class DungeonLab {
       if (this.biomeContraptions?.usePressure(x + 3, y + 6)) return true;
       const index = this.chestNearby;
       if (index < 0) return this.gear.nearby ? VaultScene.collect(this) : false;
-      this.opened.add(index);
       const chest = this.tower?.chests[index];
+      if(!beforeTreasure(this,chest))return false;
+      this.opened.add(index);
       this.onAudioCue?.('chest',chest?.x ?? this.wizard.player.x,chest?.y ?? this.wizard.player.y);
       secretTreasure(this,chest);
       chestVitality(this, chest, this.opened.size === 1);

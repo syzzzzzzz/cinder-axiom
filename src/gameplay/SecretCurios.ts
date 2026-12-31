@@ -1,3 +1,5 @@
+import { regionalCacheLocked,regionalCacheHint,claimRegionalCache } from './events/RegionalSamples';
+import { announce } from './Expedition';
 import { english } from '../i18n/locale';
 import type { BiomeId } from './Biomes';
 import type { DungeonLab } from './DungeonLab';
@@ -32,8 +34,13 @@ export function canReachSecretChest(tower:TowerLayout|null|undefined,chest:Point
   const room=tower?.grammar?.secretRoom??(tower?.macro?tower.rooms[tower.macro.secret]:undefined);
   return !room||!inside(room,chest)||inside(room,p);
 }
+export function beforeTreasure(d:DungeonLab,chest:Point|undefined){
+  if(!regionalCacheLocked(d,chest))return true;
+  announce(d,regionalCacheHint(d));return false;
+}
 export function secretTreasure(d:DungeonLab,chest:Point|undefined){
   if(!chest||!d.tower)return;
+  claimRegionalCache(d,chest);
   const tower=d.tower,room=tower.grammar?.secretRoom??(tower.macro?tower.rooms[tower.macro.secret]:undefined);
   if(!room||!inside(room,chest)||!canReachSecretChest(tower,chest,{x:d.wizard.player.x+3,y:d.wizard.player.y+6}))return;
   d.gear.treasure(chest.x,chest.y);

@@ -1,3 +1,4 @@
+import { regionalCacheLocked } from './events/RegionalSamples';
 import { overFloorExit } from './DungeonExit';
 import { abyssGate } from './bosses/AbyssBossVariants';
 import { physicalBossDepth, crucibleDepth } from './PactProgression';
@@ -34,7 +35,7 @@ export function drawDungeonPrompt(d: DungeonLab, c: CanvasRenderingContext2D, ox
           : d.large && physicalBossDepth(d.run.floor) ? t('[E / ↓] 进入法拉第牢笼')
             : d.large && crucibleDepth(d.run.floor) ? t('[E / ↓] 进入裂变圣堂') :
               alt&&overFloorExit(p,alt)?t('[E / ↓] 备用下降') : t('[E / ↓] 进入圣山')
-          : t('[E / ↓] 打开宝箱'),
+          : regionalCacheLocked(d,d.tower?.chests[d.chestNearby])?t('[E / ↓] 锁箱 · 缺钥匙'):t('[E / ↓] 打开宝箱'),
         px = Math.max(ox + 47, Math.min(ox + d.camera.width - 47, p.x + 3)),
         py = Math.max(oy + 15, p.y - 9);
       worldLabel(c, l, px, py, 'action', '#dbbdff');
