@@ -74,6 +74,12 @@ test('real site: cold restore keeps key phase and one-shot payout; touch context
   assert.equal(regionalCacheLocked(d,chest),true);assert.equal(regionalCacheLocked(d,spare),false);
   assert.ok(regionalCacheHint(d));assert.equal(claimRegionalCache(d,chest),false);
   assert.equal(d.gear.items.length,items);assert.equal(useEvent(d,q),false,'cannot retrieve at range');
+  const slot=d.tower.chests.findIndex(v=>dist(v,chest)===0);
+  assert.ok(slot>=0);const gold=d.run.gold;
+  d.wizard.player.x=chest.x-3;d.wizard.player.y=chest.y-6;
+  assert.equal(d.chestNearby,slot);
+  d.enter();assert.equal(d.chestOpened(slot),false);assert.equal(d.run.gold,gold);
+  assert.equal(d.gear.items.length,items);assert.equal(d.run.expedition.notice,regionalCacheHint(d));
   focus(d,q);assert.equal(nearestEvent(d),q);assert.equal(d.enter(),true);assert.equal(q.progress,1);
   assert.ok(d.enter());assert.equal(q.field.key,'loose');
   assert.equal(regionalCacheLocked(d,chest),true,'released key must actually be taken');
@@ -82,7 +88,9 @@ test('real site: cold restore keeps key phase and one-shot payout; touch context
   assert.equal(regionalCacheLocked(d,chest),false);
   const old=d.gear.items.length;
   assert.equal(claimRegionalCache(d,spare),false);
-  assert.equal(claimRegionalCache(d,chest),true);assert.ok(d.gear.items.length>old);
+  d.wizard.player.x=chest.x-3;d.wizard.player.y=chest.y-6;
+  assert.equal(d.chestNearby,slot);assert.ok(d.enter());assert.equal(d.chestOpened(slot),true);
+  assert.ok(d.gear.items.length>old);assert.equal(d.run.gold-gold,8+d.run.floor*2);
   assert.equal(claimRegionalCache(d,chest),false);assert.equal(q.field.key,'spent');
   d=await resume(d);assert.equal(rack(d).field.key,'spent');assert.equal(claimRegionalCache(d,chest),false);
 });
@@ -108,7 +116,7 @@ test('a survey is not an idle reward: real sample depleted, sequential catalyst,
   p.x=x+5;for(let i=0;i<3;i++){useEvent(d,q);solveEvent(d,q);}assert.equal(q.powered,1);
   q=site('crystal_resonator');useEvent(d,q);p.x=x-8;useEvent(d,q);solveEvent(d,q);assert.equal(q.progress,1);
   // Let the real kick edge settle rather than accepting held input twice.
-  for(let i=0;i<20;i++){p.step(d.sim,{},[]);solveEvent(d,q);}
+  for(let i=0;i<20;i++){p.step(d.sim,{});solveEvent(d,q);}
   p.x=x+2;useEvent(d,q);solveEvent(d,q);assert.equal(q.powered,1);
   q=site('gallery_key');q.field.key='latched';q.field.lock={x:280,y:65};
   contactEvent(d,x,y-4,{FIELD_MOD:'magnet'});assert.equal(q.field.key,'latched');
