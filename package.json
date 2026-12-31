@@ -1,6 +1,6 @@
 {
   "name": "cinder-axiom",
-  "version": "2.3.2-rc.8",
+  "version": "2.3.2-rc.9",
   "private": true,
   "type": "module",
   "scripts": {
