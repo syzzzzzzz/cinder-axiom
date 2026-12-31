@@ -18,9 +18,12 @@ test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protecte
   const d = dungeon.tower, p = dungeon.wizard.player;
   assert.equal(d.validation.valid, true);
   assert.equal(validateDungeonMap(dungeon.sim.world, d).valid, true);
-  const cache = d.chests.at(-1);
-  assert.ok(Math.hypot(cache.x - p.x - 3, cache.y - p.y - 6) < 44);
-  const pair = d.enemies.slice(-2).map(e => {
+  const cache = d.chests.find(q => Math.hypot(q.x - p.x - 3, q.y - p.y - 6) < 44);
+  assert.ok(cache, 'the starter cache is on the apron even when optional chests are appended');
+  const opening = d.enemies.filter(e => e.encounter === 0);
+  assert.equal(opening.length, 3);
+  assert.equal(opening[0].kind, 'OIL_SLIME');
+  const pair = opening.slice(1).map(e => {
     const [w, h] = enemyStats[e.kind];
     const distance = Math.hypot(e.x + w / 2 - p.x, e.y + h / 2 - p.y);
     assert.ok(distance > 96 && distance <= 310 && !e.elite, JSON.stringify(e));
@@ -66,7 +69,15 @@ test('AUDIT-PLAIN Corrosive opener contains real reachable gold and two protecte
   assert.equal(wayfinderTarget(dungeon).kind, 'loot');
   dungeon.gear.items.pop();
   for (const e of packs.flat()) e.hp = 0;
-  assert.equal(wayfinderTarget(dungeon).kind, 'exit', 'side-room sentries never hijack the route');
+  assert.ok(d.coreCache, 'the real landmark reward is a mainline destination');
+  const core = wayfinderTarget(dungeon);
+  assert.deepEqual(core, {kind:'loot',...d.coreCache});
+  p.reset(d.coreCache.x-3,d.coreCache.y-6);
+  const coreIndex = d.chests.indexOf(d.coreCache);
+  assert.equal(dungeon.chestNearby, coreIndex);
+  assert.equal(dungeon.enter(), true);
+  assert.equal(dungeon.chestOpened(coreIndex), true);
+  assert.equal(wayfinderTarget(dungeon, false).kind, 'exit', 'side-room sentries never hijack the route');
 });
 
 test('opener placement uses measured poses and leaves terrain byte-exact', () => {
