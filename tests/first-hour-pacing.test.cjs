@@ -155,3 +155,13 @@ test('hazard semantics match actual damage source and never charge HP for a pres
   assert.equal(feedback.localHazard(d), 'pressure');
   assert.equal(p.hp, 97);
 });
+
+test('starter patrol waits past the practice barrel but responds immediately to a real hit',()=>{
+  const {Enemy}=require('../.test-build/gameplay/EnemyBody');
+  const scout=()=>Enemy.atSpawn({kind:'ACID_CARRIER',x:232,y:196,encounter:0},1,1);
+  const waiting=scout();
+  assert.equal(waiting.engage(true,70),false);assert.equal(waiting.onWatch,true);
+  assert.equal(waiting.engage(true,55),true);assert.equal(waiting.onWatch,false);
+  const hit=scout();hit.lastPlayerHitTick=1;
+  assert.equal(hit.engage(true,110),true);assert.equal(hit.onWatch,false);
+});

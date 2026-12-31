@@ -25,6 +25,7 @@ test('staged rc.8 entry is deterministic across route-aware retries and retains 
   assert.equal(result.value.journeyBranches.length,2);
   assert.equal(result.value.regionalJourneys.length,6);
   assert.deepEqual(result.value.coreCache,{x:664,y:505});
+  assert.equal(result.value.grammar.challengeCage,true);
   assert.equal(result.value.openingDirection,-1);
   const camp = result.value.enemies.filter(e=>e.encounter===2);
   assert.deepEqual(camp.map(e=>e.kind),['refracting_prism_wraith','resonant_tuning_warden','refracting_prism_wraith']);
@@ -44,5 +45,5 @@ test('staged rc.8 entry is deterministic across route-aware retries and retains 
     }
   }
   assert.equal(terrain.digest('hex'), '9df16f12de70d7cd79b3e9e64f76bce1fa183b71fc1057a35e9f25b8cdaeede0');
-  assert.equal(hash.digest('hex'), '4d06f1bc7d980f1bc6a4675bc315d4aee7b38d761de7e9795dd8d09a79fda827');
+  assert.equal(hash.digest('hex'), '2a105246a0bea859ad412952fa6ca6184a2f2f4f1b57d3adc84655446613b925');
 });

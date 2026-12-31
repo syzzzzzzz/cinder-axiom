@@ -258,7 +258,11 @@ async function run(ctx, mobile, url) {
   const deadline = returned.tick + 320;
   for (let i = 0; i < 120 && returned.guide === null && returned.tick < deadline; i++) {
     assert.ok(returned.hp > 0, 'Player must survive the voluntary retreat');
-    await step(4);
+    // If the cave itself emits a new hazard, the player should keep retreating within the real
+    // starting runway rather than stand in a corrosive plume waiting for a warning to time out.
+    if(returned.warnings.some(v=>v.includes('腐蚀')||v.includes('缺氧'))&&returned.dx>-8){
+      await move(-1,4);await step(2);
+    }else await step(4);
     returned = await read();
   }
   const safe = await check(4);
