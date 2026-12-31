@@ -30,7 +30,7 @@ try {
         const box = await page.locator(selector).boundingBox();
         assert.ok(box, 'Missing visible ' + selector);
         const x=box.x+box.width/2,y=box.y+box.height/2;
-        const hit = await page.evaluate(({x,y,selector})=>document.elementFromPoint(x,y)?.closest(selector)!==null,
+        const hit = await page.evaluate(({x,y,selector})=>!!document.elementFromPoint(x,y)?.closest(selector),
           {x,y,selector});
         assert.ok(hit,'Intercepted '+selector);
         if(mobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
@@ -44,20 +44,73 @@ try {
       // Fixed game clock for the labelled test fixture. Controls remain real DOM input.
       const fixture = await page.evaluate(() => {
         const d=window.__MININOITA__.dungeon, {player:p,wands}=d.wizard;
-        const w=d.sim.world, ox=Math.floor(p.x)+8, oy=Math.floor(p.y);
+        const w=d.sim.world;
         const slot = wands.slots[0]; wands.select(0);
         if (!wands.setRig(0,{...slot.rig,PAYLOAD:'oil'})) throw Error('oil fixture');
         p.growHealth(24); p.hurt(30,'落石');
         wands.slots[0].heat=77;
-        // 5x4 accessible oil patch. Simulation is not advanced while checking exact draw conservation.
-        for(let y=oy;y<oy+4;y++) for(let x=ox;x<ox+5;x++) w.set(x,y,5);
+        // Place a real 5x4 patch in existing empty air on the settled player's adjacent floor.
+        // Never paint through a wall, alter support masonry, or give the test free tank contents.
+        const foot=Math.round(p.y+12),cx=Math.floor(p.x+3),oy=foot-4;
+        const support=new Set([1,9,15,32,54]);
+        const ox=[cx+7,cx-11,cx+10,cx-14].find(a=>{
+          for(let x=a;x<a+5;x++){
+            if(!support.has(w.mat[foot*w.width+x]))return false;
+            for(let y=oy;y<foot;y++)if(w.mat[y*w.width+x]!==0)return false;
+          }
+          return true;
+        });
+        if(ox===undefined)throw Error('Missing accessible floor for oil fixture');
+        let created=0;
+        for(let y=oy;y<foot;y++)for(let x=ox;x<ox+5;x++){
+          w.set(x,y,5);if(w.mat[y*w.width+x]===5)created++;
+        }
         window.qaOilFixture={ox,oy};
-        return { max:p.maxHp,hp:p.hp,wound:p.resources.wound };
+        return {max:p.maxHp,hp:p.hp,wound:p.resources.wound,player:[p.x,p.y],grounded:p.grounded,
+          patch:{ox,oy,foot,created,support:w.mat[foot*w.width+ox]}};
       });
       const compact = mobile && width > height;
       for (let i=0; i<9; i++) await page.clock.fastForward(17);
-      await tap(compact ? '#touch-controls [data-touch-id=interact][data-field=fill]' : '#riggingDock [data-rig=fill]');
+      const fill=compact?'#touch-controls [data-touch-id=interact][data-field=fill]':'#riggingDock [data-rig=fill]';
+      const tank = () => page.evaluate(() => {
+        const d=window.__MININOITA__.dungeon,{player:p,wands}=d.wizard,w=d.sim.world,slot=wands.slots[0];
+        let oil=0;for(let i=0;i<w.mat.length;i++)if(w.mat[i]===5)oil++;
+        const meter=document.getElementById('payloadLevel'),reserve=slot.oilReserve??0,aliquot=slot.aliquot??0;
+        return {tick:d.sim.ticks,oil,reserve,aliquot,total:reserve+aliquot,level:meter.value,capacity:meter.max,
+          casts:wands.casts,selected:wands.selected,payload:slot.rig?.PAYLOAD,player:[p.x,p.y]};
+      });
+      const before=await tank();
+      assert.equal(fixture.grounded,true);assert.equal(fixture.patch.created,20);
+      assert.equal(before.selected,0);assert.equal(before.payload,'oil');
+      assert.equal(before.reserve,12);assert.equal(before.aliquot,0);assert.equal(before.level,before.total);
+      assert.equal(before.capacity,24);
+      await tap(fill);
+      const filled=await tank(),delta=filled.aliquot-before.aliquot;
+      // The clock is paused: no CA tick can move, evaporate, ignite or otherwise consume oil.
+      assert.equal(filled.tick,before.tick);assert.equal(filled.reserve,before.reserve);
+      assert.ok(delta>0);assert.equal(before.oil-filled.oil,delta);
+      assert.equal(filled.total-before.total,delta);assert.equal(filled.total,before.capacity);
+      assert.equal(filled.casts,before.casts);
+      // A repeated real pointer action at full capacity must neither vacuum material nor increase the tank.
+      // On compact touch the still-visible action is revalidated by the normal context dispatcher.
+      await tap(fill);
+      const repeated=await tank();
+      assert.equal(repeated.tick,filled.tick);assert.equal(repeated.oil,filled.oil);
+      assert.equal(repeated.aliquot,filled.aliquot);assert.equal(repeated.reserve,filled.reserve);
+      assert.equal(repeated.total,filled.total);assert.equal(repeated.level,filled.level);
+      assert.equal(repeated.casts,filled.casts);
       await page.clock.fastForward(34);
+      const synced=await tank();assert.equal(synced.level,filled.total);assert.equal(synced.total,filled.total);
+      // If the refreshed full-tank action is still visible, use its real button once more at HUD 24.
+      // Compact touch may instead replace the stale fill action with another context; do not activate that.
+      const fillStillVisible=await page.locator(fill).isVisible();let syncedRepeat=null;
+      if(fillStillVisible){
+        await tap(fill);syncedRepeat=await tank();
+        assert.equal(syncedRepeat.tick,synced.tick);assert.equal(syncedRepeat.oil,synced.oil);
+        assert.equal(syncedRepeat.total,synced.total);assert.equal(syncedRepeat.level,synced.level);
+        assert.equal(syncedRepeat.aliquot,synced.aliquot);assert.equal(syncedRepeat.reserve,synced.reserve);
+        assert.equal(syncedRepeat.casts,synced.casts);
+      }
       const result = await page.evaluate(() => {
         const {dungeon:d}=window.__MININOITA__, {player:p,wands}=d.wizard, w=d.sim.world;
         const hud=document.querySelector('#wizardHUD'), r=hud.getBoundingClientRect();
@@ -83,15 +136,16 @@ try {
       });
       assert.equal(fixture.max,124);
       assert.ok(fixture.wound>0&&result.wound>0&&result.activeWound>0);
-      assert.ok(result.fill>0&&result.level===result.fill);
-      assert.ok(result.oil<20&&result.fill>=20-result.oil);
+      assert.ok(result.fill>0&&result.level===filled.total);
+      assert.equal(result.fill,filled.aliquot);
       assert.ok(result.heat>40&&result.label==='蓄能'&&result.hp.endsWith('/124'));
       assert.ok(result.text.every(n=>n.size>=13&&n.excess<=2),JSON.stringify(result));
       assert.deepEqual(result.clashes,[],JSON.stringify(result));
       assert.ok(result.visible[0]>=0&&result.visible[1]>=0&&result.visible[2]<=width&&result.visible[3]<=height);
       assert.ok(result.levelsInside);
       assert.deepEqual(errors,[]);
-      audit.push({viewport:[width,height],...result,errors});
+      audit.push({viewport:[width,height],...result,fixture,before,filled,repeated,synced,
+        fillStillVisible,syncedRepeat,errors});
       console.log(JSON.stringify(audit.at(-1)));
     } finally { await ctx.close(); }
   }
