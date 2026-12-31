@@ -1,3 +1,4 @@
+import { bindBattleCue } from './BattleMarks';
 import { raid } from './HolyMarket';
 import { contactEvent } from './events/RandomEventSolvers';
 import { CRYSTAL, ICE } from '../core/materials';
@@ -9,6 +10,7 @@ import type { DungeonLab } from './DungeonLab';
 export function bindCombatNotifications(d: DungeonLab, onBreach: () => void) {
   const p = d.wizard.player; bindSpellCues(d);
   bindAscension(d);
+  bindBattleCue(d.sim,(kind,x,y) => d.onAudioCue?.(kind,x,y));
   d.wizard.wands.onFixture = (x, y, rig) => {
     contactEvent(d, x, y, rig);
     raid(d, x, y, rig);

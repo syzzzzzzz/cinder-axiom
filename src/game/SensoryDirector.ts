@@ -2,19 +2,20 @@ import type { SfxKind } from '../audio/SfxMaterials';
 import type { GameSession } from './GameSession';
 
 export const sensoryKinds = [
-  'stress', 'collapse', 'splash', 'critFire', 'critArc', 'critBrittle', 'critFlux',
+  'strike','guard','stress', 'collapse', 'splash', 'critFire', 'critArc', 'critBrittle', 'critFlux',
   'impact', 'brittle', 'acid', 'arc', 'crush', 'boss', 'bossPhase', 'rail', 'hydrogen', 'pressure', 'backdraft',
 ] as const;
 export type SensoryKind = typeof sensoryKinds[number];
 const CAP = 64;
 const codes = new Map(sensoryKinds.map((k, i) => [k, i]));
 const voices: Readonly<Record<SensoryKind, SfxKind>> = {
-  stress: 'stress', collapse: 'collapse', splash: 'splash',
+  strike:'strike',guard:'guard',stress: 'stress', collapse: 'collapse', splash: 'splash',
   critFire: 'thermite', critArc: 'spark', critBrittle: 'brittle', critFlux: 'inductionHit',
   impact: 'pixel', brittle: 'cryo', acid: 'acidBurst', arc: 'spark', crush: 'collapse', boss: 'chain',
   bossPhase: 'prism', rail: 'inductionHit', hydrogen: 'hydrogenFlash', pressure: 'breach', backdraft: 'backdraft',
 };
 const impact: Readonly<Record<SensoryKind, number>> = {
+  strike:.12, guard:.04,
   stress: .05, collapse: .88, splash: .28, critFire: .54, critArc: .42, critBrittle: .62, critFlux: .56,
   impact: .15, brittle: .45, acid: .16, arc: .33, crush: .72, boss: 1, bossPhase: .81, rail: .7,
   hydrogen: .73, pressure: .74, backdraft: .95,

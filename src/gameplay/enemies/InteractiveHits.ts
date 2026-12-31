@@ -40,7 +40,7 @@ export function reactToHit(e: Enemy, r: ResponseState, n: number, hit: string, d
       if (falling.has(hit)) return Math.max(n, e.hp * 32);
       if (hit === '下砸' || hit === '环境爆燃') r.fracture = 90;
       if (hot.has(hit) && hit !== '环境爆燃') return rupture(e, '环境热裂');
-      if (front && direct && n < 25 && !r.fracture) { e.flash = 4; return 0; }
+      if (front && direct && n < 25 && !r.fracture) return 0;
       return r.fracture ? 2 * n : n;
     case 'marsh_gas_cyst':
       if (hot.has(hit) || arc.has(hit) || hit === 'SPARK_BOLT') return rupture(e, '环境短路气爆');

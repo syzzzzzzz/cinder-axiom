@@ -1,3 +1,4 @@
+import { weaponHit } from './WeaponHitReaction';
 import { nativeStats, nativeHit } from './enemies/AbyssNativeEnemies';
 import { interactiveStats, initialResponse, isInteractive,
   type ResponseState } from './enemies/BiomeInteractiveEnemies';
@@ -5,7 +6,7 @@ import { reactToHit, rigImpact, resonance } from './enemies/InteractiveHits';
 import type { Rig } from './ModularWeapons';
 import { rollElite, eliteScale, type Trait } from './EliteTraits';
 import { classifyPhysicalHit, physicalCritical, type Critical } from './PhysicalCriticals';
-import { emitBattleDamage } from './BattleMarks';
+import { emitBattleDamage, markWeaponContact } from './BattleMarks';
 import { StainComponent } from './Stains';
 import type { EnemyKind as Kind, EnemySpawn } from './WorldGen';
 export const enemyStats: Record<Kind, [number, number, number]> = {
@@ -45,6 +46,7 @@ export class Enemy {
       if (depth === 1 && spawn.encounter < 2 && !spawn.elite)
         e.hp = Math.min(e.hp, spawn.encounter === 0 ? 28 : 46);
     }
+    e.maxHp=e.hp;
     return e;
   }
   /** Stop distant patrols wandering out of their pack, not gravity, stains, or blast impulses. */
@@ -56,6 +58,8 @@ export class Enemy {
   readonly width: number;
   readonly height: number;
   hp: number;
+  maxHp: number;
+  declare impactReady?: number;
   readonly stains = new StainComponent();
   vx = 0;
   vy = 0;
@@ -124,6 +128,7 @@ export class Enemy {
     this.width = w + (elite ? 2 : 0);
     this.height = h + (elite ? 2 : 0);
     this.hp = Math.round(hp * (1 + 0.12 * (depth - 1)) * (elite ? 1.75 : 1));
+    this.maxHp=this.hp;
     if(kind==='molten_silica_form') this.birthHp=this.hp;
   }
   get wet() {
@@ -132,13 +137,15 @@ export class Enemy {
   get dead() {
     return this.hp <= 0;
   }
-  hitAt(x: number, y: number, n: number, source: string, projectile?: string) {
-    if (this.dead) return;
+  hitAt(x: number, y: number, n: number, source: string, projectile?: string, vx?: number, vy?: number) {
+    if (this.dead || n<=0) return;
+    const prior=this.hp; this.maxHp??=prior; this.onWatch=false;
     const dx = x - this.x - this.width / 2, dy = y - this.y - this.height * 0.48;
     if (this.kind === 'ACID_CARRIER' && n >= 25 && dy <= 0 && dx * dx + dy * dy <= (this.width * 0.42) ** 2) {
       this.sacBurst = true;
       this.hurt(this.hp + n, source, projectile);
     } else this.hurt(n, source, projectile, dx * this.lastSide >= 0);
+    weaponHit(this,prior,x,y,projectile,vx,vy);
   }
   hurt(n: number, source: string, projectile?: string, front = true) {
     if (this.dead || n <= 0) return;
@@ -188,6 +195,11 @@ export class Enemy {
     const priorHp = this.hp;
     this.hp = Math.max(0, this.hp - n);
     emitBattleDamage(this, priorHp - this.hp, source, !!crit);
+    if(source==='踢击') {
+      const speed=Math.hypot(this.vx,this.vy)||1;
+      markWeaponContact(this,this.x+this.width/2,this.y+this.height/2,
+        this.vx/speed,this.vy/speed,priorHp-this.hp,this.dead);
+    }
     this.flash = 4;
     if (this.dead) {
       this.env = !direct;

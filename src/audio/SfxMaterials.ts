@@ -1,13 +1,14 @@
 // Deterministic procedural PCM: every layer is generated locally. Cache the dry one-shot, spatialize at emission.
 export type SfxKind = 'coreChord'|'coilChord'|
   'breach'|'backdraft'|'brittle'|'chain'|'kill'|'cryo'|'thermite'|'ether'|'prism'|
+  'strike'|'guard'|
   'valve'|'discovery'|'wand'|'footstep'|'hit'|'pixel'|'coin'|'heartbeat'|'hitstop'|'dash'|'wood'|'blast'|'chest'|
   'stress'|'collapse'|'splash'|'spark'|'pop'|'wind'|'acidBurst'|'inductionHit'|'hydrogenFlash'|
   'rigClick'|'oilWarning'|'floodWarning'|'attackWarning'|'stoneWarning'|'hissWarning'|'frostWarning';
 export const duration: Record<SfxKind,number> = {
   coreChord:.76,coilChord:.62,
   breach:.72,backdraft:.62,brittle:.52,chain:.49,kill:.24,cryo:.31,thermite:.46,ether:.28,prism:.49,
-  valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
+  strike:.135,guard:.11,valve:.6,discovery:.38,wand:.13,footstep:.10,hit:.12,pixel:.075,coin:.2,
   heartbeat:.34,hitstop:.045,dash:.12,wood:.12,blast:.60,chest:.45,
   stress:.23,collapse:.58,splash:.37,spark:.092,pop:.081,wind:.9,acidBurst:.33,inductionHit:.29,hydrogenFlash:.38,
   rigClick:.10,oilWarning:.24,floodWarning:.31,attackWarning:.28,stoneWarning:.42,hissWarning:.37,frostWarning:.36,
@@ -15,6 +16,8 @@ export const duration: Record<SfxKind,number> = {
 // Bursty contacts are onset cues, not a retriggering sequencer. Rearm after silence, not every N frames.
 interface Gate { gap: number; limit: number; hz: number; onset?: boolean }
 const contacts: Partial<Record<SfxKind, Gate>> = {
+  strike: { gap:.085, limit:2, hz:1950 },
+  guard: { gap:.18, limit:1, hz:1450 },
   spark: { gap: .36, limit: 1, hz: 1450, onset: true },
   pixel: { gap: .18, limit: 4, hz: 1050, onset: true },
   pop: { gap: .52, limit: 1, hz: 820, onset: true },
@@ -97,7 +100,9 @@ export function sfxBuffer(c: BaseAudioContext,id:SfxKind,freq:number,chime=false
       case 'brittle':
         for(const [time,h] of icy)v+=.15*dec(t-time,.046)*sin(t*h);
         v+=.19*hi*dec(t,.043)+.17*bell(t-.06,freq*2);break;
-      case 'kill':v=.15*lp*dec(t,.032);break;
+      case 'strike':v=.52*dec(t,.043)*sweep(t,178,68,.08)+.25*lp*dec(t,.041)+.12*bell(t,635);break;
+      case 'guard':v=.24*dec(t,.054)*(sin(t*780)+.48*sin(t*1230))+.18*lp*dec(t,.027);break;
+      case 'kill':v=.37*dec(t,.066)*sweep(t,147,55,.14)+.23*lp*dec(t,.047);break;
       case 'heartbeat':v=.5*(dec(t,.041)*sin(52*t)+.72*dec(t-.16,.048)*sin(52*(t-.16)));break;
       case 'hitstop':v=.66*dec(t,.024)*sweep(t,94,43,.045);break;
       case 'cryo':v=.17*hi*dec(t,.058)+.21*dec(t,.11)*(sin(t*2140)+.48*sin(t*3260));break;

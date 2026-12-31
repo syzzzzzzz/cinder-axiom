@@ -14,6 +14,7 @@ import { installExpedition } from './Expedition';
 import { nearestEvent, solveEvent, useEvent } from './events/RandomEventSolvers';
 import { drawEvents } from './events/EventArt';
 import { attune, lootFactor } from './Expedition';
+import { bindBattleActor } from './BattleMarks';
 import { bindCombatNotifications } from './DungeonBindings';
 import { hallEffects, crucibleDepth } from './PactProgression';
 import { chestVitality, environmentVitality } from './DungeonResourceRewards';
@@ -259,6 +260,7 @@ export class DungeonLab {
     const p = this.wizard.player;
     const actors = this.enemies.targets, machines = this.contraptions;
     const targets = machines?.targets.length ? [...actors, ...machines.targets] : actors;
+    for (const e of actors) bindBattleActor(this.sim,e);
     attune(this); stepHabitat(this);
     stepRigging(this);
     const mountain = activeMarket(this), guard = mountain?.guardian;

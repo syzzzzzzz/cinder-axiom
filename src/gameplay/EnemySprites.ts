@@ -1,3 +1,4 @@
+import { drawContactHealth } from './BattleMarks';
 import { nativeTones, nativeKind, drawNative } from './enemies/AbyssNativeEnemies';
 import { worldLabel } from '../ui/WorldLettering';
 import { isInteractive } from './enemies/BiomeInteractiveEnemies';
@@ -197,6 +198,7 @@ export function drawEnemySprites(c: Canvas, tick: number, mobs: readonly Enemy[]
     }
     if (e.stains.brittleTicks && p !== white) diamond(c, -2, -2, 1, 3, '#63bdef', '#cafaff');
     c.restore();
+    if (!corpse) drawContactHealth(c,e,x,y);
     const warn = corpse ? 0 : warningFraction(e);
     if (!warn) continue;
     const r = Math.ceil(Math.max(e.width, e.height) / 2) + 2;

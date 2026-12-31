@@ -113,7 +113,7 @@ export class WandPrograms{
         // Resolve the carrier's affix once on contact, not per child or every held timer tick.
         if (hit) {
           const damage = this.damage * v[1] * .64 * affixDamage(f.affix, hit), carrier = f.plan.carrier;
-          if (hit.hitAt) hit.hitAt(x, y, damage, carrier, carrier);
+          if (hit.hitAt) hit.hitAt(x, y, damage, carrier, carrier, f.vx, f.vy);
           else hit.hurt(damage, carrier, carrier);
           if (f.lootProgram && hit.dead) markProgram(hit);
           if (hit.dead && f.affix === 'FLUX_WAKE') releaseCombatFlux(s, x, y, group(targets), hit);

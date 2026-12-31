@@ -65,7 +65,7 @@ export interface SpellTarget {
   onMagnet?(): void;
   onFieldHeat?(x:number,y:number,dose:number,kind:'eddy'|'joule'):void;
   containsPoint?(x: number, y: number): boolean;
-  hitAt?(x: number, y: number, amount: number, source: string, projectile?: string): void;
+  hitAt?(x: number, y: number, amount: number, source: string, projectile?: string, vx?:number, vy?:number): void;
   hurt(amount: number, source: string, projectile?: string): void;
 }
 export interface WandSlot {

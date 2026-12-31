@@ -123,7 +123,7 @@ export class Wands extends WandFrames {
     }
   }
   private hit(t: SpellTarget, p: Projectile, m: Modifier, environment = '', power = spells[p][1],
-    x?: number, y?: number, affix?: WandAffix) {
+    x?: number, y?: number, affix?: WandAffix, shot?: Shot) {
     if (t.dead) return;
     const crit = m === 'WET_CRIT' && t.wet > 15;
     const wetArc = p === 'CHAIN_LIGHTNING' && t.wet > 15 && t.combatant, hp = t.hp ?? 0;
@@ -131,7 +131,7 @@ export class Wands extends WandFrames {
     const n = power * affixDamage(affix, t) * (this.rogue && !isElement(p) && !environment && !crit ? 0.64 : 1) *
       (crit ? 2.5 : 1) * (p === 'CHAIN_LIGHTNING' && t.wet > 15 ? 1.5 : 1);
     const source = environment || (crit ? 'WET_CRIT' : p);
-    if (x !== undefined && y !== undefined && t.hitAt) t.hitAt(x,y,n,source,p);
+    if (x !== undefined && y !== undefined && t.hitAt) t.hitAt(x,y,n,source,p,shot?.vx,shot?.vy);
     else t.hurt(n,source,p);
     if (wetArc && this.activeWorld && hp > (t.hp ?? hp)) emitDiscovery(this.activeWorld,'L07');
     if (crit) this.onNotice?.('WET CRIT!', t.x + t.width / 2, t.y);
@@ -169,7 +169,7 @@ export class Wands extends WandFrames {
     if (!direct || !s.pierced.has(direct)) boltContact(this.ascensions, sim, s, x, y, direct);
     if (direct && !s.sprayHits?.has(direct) && !s.pierced.has(direct)) {
       if (s.rig) direct.onRigImpact?.(s.rig);
-      this.hit(direct, s.p, s.m, '', spells[s.p][1] * (s.rigPower ?? 1), x, y, s.affix);
+      this.hit(direct, s.p, s.m, '', spells[s.p][1] * (s.rigPower ?? 1), x, y, s.affix, s);
       if (direct.dead && s.affix === 'FLUX_WAKE') releaseCombatFlux(sim,x,y,group(t),direct);
       s.sprayHits?.add(direct);
     }
@@ -268,7 +268,7 @@ export class Wands extends WandFrames {
       spent += smokeLoss(cell, s.amp);
       const hit = targetAt(t, x, y);
       if (hit && s.amp === 'FOCUS') {
-        if (!s.pierced.has(hit)) this.hit(hit, s.p, s.m, '', spells[s.p][1] * (s.rigPower ?? 1), x, y, s.affix);
+        if (!s.pierced.has(hit)) this.hit(hit, s.p, s.m, '', spells[s.p][1] * (s.rigPower ?? 1), x, y, s.affix, s);
         s.pierced.add(hit);
       } else if (hit) {
         this.impact(sim, s, x, y, lastX, lastY, t);
@@ -369,7 +369,7 @@ export class Wands extends WandFrames {
           if (s.p === 'PRISM_BEAM') {
             this.lastPrismRays = tracePrism(sim,x,y,theta,this.light.bind(this),
               (a,b) => targetAt(target,a,b),
-              (z, p, a, b) => this.hit(z, 'PRISM_BEAM', s.m, '', p * (s.rigPower ?? 1), a, b, s.affix),
+              (z, p, a, b) => this.hit(z, 'PRISM_BEAM', s.m, '', p * (s.rigPower ?? 1), a, b, s.affix, s),
               (a,b) => {
                 this.contact(sim, s, a, b, a, b, target);
                 releaseInfusion(infusion,sim,a,b,s.vx,s.vy);
@@ -419,7 +419,7 @@ export class Wands extends WandFrames {
           if (!s.pierced.has(hit) && !s.sprayHits?.has(hit)) {
             boltContact(this.ascensions, sim, s, a, b, hit);
             if (s.rig) hit.onRigImpact?.(s.rig);
-            this.hit(hit, s.p, s.m, '', v[1] * (s.rigPower ?? 1), a, b);
+            this.hit(hit, s.p, s.m, '', v[1] * (s.rigPower ?? 1), a, b, undefined, s);
             s.sprayHits?.add(hit);
           }
           s.pierced.add(hit);
