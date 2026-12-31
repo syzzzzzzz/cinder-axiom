@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import tools from './audio-browser.cjs';
+import { watchStorage } from './u6-storage-witness.mjs';
 
 const dir = process.env.FLOW_DIST || 'dist';
 const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 0, open: false } });
@@ -11,6 +12,8 @@ const browser = await chromium.launch({ executablePath: tools.audioBrowser(chrom
   args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const path = server.resolvedUrls.local[0];
 const rows = [], qa = process.env.U6_QA === '1';
+const testSeed=process.env.U6_SEED, fault=process.env.U6_STORAGE_FAULT, observe=process.env.U6_WITNESS==='1';
+assert.ok(!fault||fault==='once'||fault==='always','Unknown injected storage fault');
 try {
   for (const [width, height] of [[1280,720],[915,412],[844,390]]) {
     if (process.env.U6_VIEW && +process.env.U6_VIEW !== width) continue;
@@ -19,10 +22,12 @@ try {
     log('loading menu');
     const ctx = await browser.newContext({viewport:{width,height}, isMobile:mobile, hasTouch:mobile,
       deviceScaleFactor:mobile ? 2 : 1});
-    let page, cdp;
+    let page, cdp, opened=0;
     const errors = [];
     const open = async () => {
       page = await ctx.newPage();
+      const n=opened++;
+      await watchStorage(page,{seed:n===0?testSeed:undefined,fault:n===1?fault:undefined,observe});
       cdp = await ctx.newCDPSession(page);
       page.on('pageerror', e => {errors.push(e.message); console.error('PAGE_ERROR',e.message);});
       const start = new Date('2026-01-01T00:00:00Z');
@@ -119,6 +124,7 @@ try {
     }
     await click('#hubStart'); await page.clock.fastForward(1); await live();
     const seed = await guard();
+    if(testSeed)assert.equal(seed,testSeed);
     await verifyQa(false);
     log('playing after one click', {seed});
     if(mobile) await click('#touch-controls [data-touch-id=pause]');
@@ -146,11 +152,23 @@ try {
     log('production autosave committed', {bytes});
     await page.close();
     await open();
+    if(fault||observe)assert.equal(await savedBytes(),bytes,'The committed slot must persist after document close');
+    if(fault==='always'){
+      await page.waitForFunction(()=>document.querySelector('#hubSaveStatus').dataset.saveState==='error');
+      assert.equal(await page.locator('#hubContinue').isVisible(),false);
+      const error=await page.locator('#hubSaveStatus').evaluate(n=>n.dataset.saveError);
+      assert.match(error,/NotReadableError/);
+      assert.equal(await page.evaluate(()=>window.__u6InjectedReads),2,'Exactly one retry');
+      assert.equal(await savedBytes(),bytes,'Unrecoverable read must retain the old Blob');
+      log('injected permanent read fault retained checkpoint',{bytes,error});
+      await page.close();await open(); // A normal new document must recover the very same old slot.
+    }
     await page.locator('#hubContinue').waitFor({state:'visible',timeout:45000}).catch(async error => {
       const status = await page.locator('#hubSaveStatus').evaluate(n => ({text:n.textContent,...n.dataset}));
       throw Error(JSON.stringify({status,errors}),{cause:error});
     });
-    log('saved run validated in fresh document');
+    if(fault==='once')assert.equal(await page.evaluate(()=>window.__u6InjectedReads),1,'Injected read fault exercised');
+    log('saved run validated in fresh document',{fault});
     await verifyQa(false);
     const returning = await menu();
     assert.equal(returning.primary,2);

@@ -1,5 +1,5 @@
 import { t } from '../i18n/messages';
-import { dungeonSaveStore } from './DungeonSaveStore';
+import { dungeonSaveStore, type SaveRead } from './DungeonSaveStore';
 import { restoreDungeonFrame } from './DungeonCheckpoint';
 
 /** No Continue action until the committed slot is readable and passes the real cold decoder. */
@@ -19,21 +19,35 @@ export function bindContinueMenu(
     status!.textContent = message;
     status!.hidden = !message;
   }
+  function showState(state: typeof store.status, error?: string) {
+    status!.dataset.saveState = state === 'empty' ? 'missing' : state;
+    if(error)status!.dataset.saveError=error;
+    else delete status!.dataset.saveError;
+    note(state === 'unavailable' ? t('此浏览器暂时无法使用本地存档。')
+      : state === 'error' ? t('本地存档读写失败。') : '');
+  }
+  const failed = (result:SaveRead) => result.state==='error'||result.state==='unavailable';
   const refresh = async () => {
     if (busy || checking || disposed) return;
     verified = undefined;
     button.hidden = true;
     if (!isMenu()) return;
     const { status: state } = store;
-    note(state === 'unavailable' ? t('此浏览器暂时无法使用本地存档。')
-      : state === 'error' ? t('本地存档读写失败。') : '');
+    showState(state,store.lastError);
     if (state !== 'ready') return;
     checking = true;
     status.dataset.saveState = 'checking';
     delete status.dataset.saveError;
     try {
-      const bytes = await store.load();
-      if (!bytes) { status.dataset.saveState = 'missing'; return; }
+      let result = await store.loadResult();
+      // Chromium may not be able to read a just-committed Blob from a new document.
+      // Reopen the database once; never convert a failed read into a missing slot or delete it.
+      if(failed(result) && !disposed && isMenu()) result=await store.loadResult();
+      if (disposed || !isMenu()) return;
+      if (result.state !== 'ready') {
+        showState(result.state, 'error' in result ? result.error : undefined); return;
+      }
+      const {bytes}=result;
       await validate(bytes);
       if (disposed || !isMenu()) return;
       verified = bytes;

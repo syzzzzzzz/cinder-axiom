@@ -5,9 +5,11 @@ const { bindContinueMenu } = require('../.test-build/game/ContinueMenu');
 
 // Fail *after* put succeeds. IndexedDB can abort the transaction for quota even after request success.
 function backend() {
-  let data;
+  let data,reads=0;
   const factory = {
     abortNext: false,
+    failReads:0,
+    get reads(){return reads;},
     open() {
       const req = { result: { transaction, close() {} } };
       queueMicrotask(() => req.onsuccess());
@@ -20,7 +22,15 @@ function backend() {
       objectStore: () => ({
         put(blob) { pending = blob; return { result: 'current' }; },
         count() { return { result: Number(data !== undefined) }; },
-        get() { return { result: data }; },
+        get() {
+          reads++;
+          if(data instanceof Blob && factory.failReads>0){
+            factory.failReads--;
+            const blob=data.slice();blob.arrayBuffer=async()=>{throw new DOMException('Injected read failure','NotReadableError');};
+            return {result:blob};
+          }
+          return { result: data };
+        },
         delete() { pending = undefined; return { result: undefined }; },
       }),
     };
@@ -123,4 +133,46 @@ test('abandoned save intent is rejected after storage wait, leaving the previous
   assert.equal(await late, false);
   assert.equal(store.status, 'ready');
   assert.deepEqual(await store.load(), Uint8Array.of(7, 8));
+});
+
+
+test('cold read result distinguishes a missing slot, a refused read and a real existing legacy Blob',async()=>{
+  const db=backend(),store=new DungeonSaveStore(()=>db);
+  assert.deepEqual(await store.loadResult(),{state:'empty'});
+  await store.save(Uint8Array.of(7,8,9));db.failReads=1;
+  const failed=await store.loadResult();
+  assert.equal(failed.state,'error');assert.match(failed.error,/NotReadableError/);
+  assert.equal(store.status,'error');assert.match(store.lastError,/Injected read failure/);
+  assert.equal(await store.refresh(),true,'read failure did not remove the key');
+  assert.deepEqual(await store.loadResult(),{state:'ready',bytes:Uint8Array.of(7,8,9)});
+  assert.equal(store.lastError,undefined);
+});
+
+test('Continue cold read retries exactly once; persistent errors and invalid content retain the committed bytes',async t=>{
+  const db=backend(),store=new DungeonSaveStore(()=>db);
+  await store.save(Uint8Array.of(7,8,9));db.failReads=1;
+  const button=new EventTarget(),hub={},status={dataset:{}};
+  const savedDocument=global.document;
+  global.document={querySelector:key=>({'#hubContinue':button,'#modeHub':hub,'#hubSaveStatus':status})[key]};
+  t.after(()=>{if(savedDocument===undefined)delete global.document;else global.document=savedDocument;});
+  let validation=0,invalid=false;
+  const detach=bindContinueMenu(()=>true,()=>true,store,async bytes=>{
+    validation++;assert.deepEqual(bytes,Uint8Array.of(7,8,9));
+    if(invalid)throw Error('PHS3 checksum');
+  });
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
+  assert.equal(db.reads,2);assert.equal(validation,1);assert.equal(button.hidden,false);
+  assert.equal(status.dataset.saveState,'ready');
+  db.failReads=5;await store.refresh();await settle();
+  assert.equal(db.reads,4,'permanent fault is not an unlimited retry loop');
+  assert.equal(validation,1);assert.equal(button.hidden,true);assert.equal(status.dataset.saveState,'error');
+  assert.match(status.dataset.saveError,/NotReadableError/);assert.notEqual(status.textContent,'');
+  db.failReads=0; invalid=true;await store.refresh();await settle();
+  assert.equal(db.reads,5,'invalid checkpoint is not a storage transport retry');
+  assert.equal(validation,2);assert.equal(status.dataset.saveState,'invalid');
+  assert.equal(button.hidden,true);assert.match(status.dataset.saveError,/checksum/);
+  assert.deepEqual(await store.load(),Uint8Array.of(7,8,9));
+  await store.clear();await settle();assert.equal(status.dataset.saveState,'missing');
+  assert.equal(button.hidden,true);assert.equal(status.dataset.saveError,undefined);
+  detach();
 });

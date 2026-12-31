@@ -1,4 +1,7 @@
 type SaveStatus = 'unknown' | 'ready' | 'empty' | 'unavailable' | 'error';
+type ReadFailure = 'error' | 'unavailable';
+export type SaveRead = { state:'ready'; bytes:Uint8Array } | { state:'empty' } | { state:ReadFailure; error:string };
+const describe = (error:unknown) => error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 const DATABASE = 'cinder-axiom-dungeon';
 const TABLE = 'checkpoints';
 const SLOT = 'current';
@@ -35,21 +38,24 @@ export class DungeonSaveStore {
   private tail: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
   private state: SaveStatus = 'unknown';
+  private reason?: string;
   constructor(private readonly factory: () => IDBFactory | undefined = () => globalThis.indexedDB) {}
 
   get status() { return this.state; }
+  get lastError() { return this.reason; }
   subscribe(listener: () => void) {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
-  private notify(status: SaveStatus) {
-    this.state = status;
+  private notify(status: SaveStatus, error?:string) {
+    this.state = status; this.reason=error;
     for (const listener of this.listeners) {
       try { listener(); } catch { /* A detached menu must not invalidate an already committed save. */ }
     }
   }
 
-  private enqueue<T>(fallback: T, work: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  private enqueue<T>(fallback: T, work: (db: IDBDatabase) => Promise<T>,
+    failed?: (state:ReadFailure,error:string)=>T): Promise<T> {
     const next = this.tail.then(async () => {
       let db: IDBDatabase | undefined;
       try {
@@ -57,9 +63,10 @@ export class DungeonSaveStore {
         if (!factory) throw new Error('No IndexedDB');
         db = await open(factory);
         return await work(db);
-      } catch {
-        this.notify(db ? 'error' : 'unavailable');
-        return fallback;
+      } catch (error) {
+        const state=db ? 'error' : 'unavailable', detail=describe(error);
+        this.notify(state,detail);
+        return failed ? failed(state,detail) : fallback;
       } finally {
         db?.close();
       }
@@ -97,19 +104,23 @@ export class DungeonSaveStore {
     });
   }
 
-  load(): Promise<Uint8Array | null> {
-    return this.enqueue<Uint8Array | null>(null, async db => {
+  loadResult(): Promise<SaveRead> {
+    return this.enqueue<SaveRead>({state:'error',error:'Read failed'}, async db => {
       const data: unknown = await transact(db, 'readonly', table => table.get(SLOT));
       if (data === undefined) {
         this.notify('empty');
-        return null;
+        return {state:'empty'};
       }
       if (!(data instanceof Blob) || !data.size) throw new Error('Invalid save slot');
       const bytes = new Uint8Array(await data.arrayBuffer());
       if (bytes.length !== data.size) throw new Error('Truncated save slot');
       this.notify('ready');
-      return bytes;
-    });
+      return {state:'ready',bytes};
+    }, (state,error)=>({state,error}));
+  }
+  async load(): Promise<Uint8Array | null> {
+    const result=await this.loadResult();
+    return result.state==='ready' ? result.bytes : null;
   }
 
   clear() {
