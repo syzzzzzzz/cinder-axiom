@@ -45,5 +45,6 @@ test('staged rc.8 entry is deterministic across route-aware retries and retains 
     }
   }
   assert.equal(terrain.digest('hex'), '9df16f12de70d7cd79b3e9e64f76bce1fa183b71fc1057a35e9f25b8cdaeede0');
-  assert.equal(hash.digest('hex'), '2a105246a0bea859ad412952fa6ca6184a2f2f4f1b57d3adc84655446613b925');
+  // The material digest above is unchanged; only watch/group placements and real route metadata move.
+  assert.equal(hash.digest('hex'), 'a24949d0f9048959546263db97d3f9bd327a3aa3d5c3a7b61683523ee0c9b99a');
 });

@@ -5,7 +5,8 @@ import type { DungeonLab } from './DungeonLab';
 import type { Enemy } from './EnemyBody';
 import { reducedMotion } from '../ui/MotionPreference';
 
-export type Encounter = { x: number; y: number; cleared?: boolean;
+export type Encounter = { x: number; y: number; cleared?: boolean; routeAt?:number;
+  optional?:true; supplemental?:true; patrol?:true;
   flare?: { x: number; y: number; vx: number; vy: number; tick: number } };
 export type Objective = { x: number; y: number; kind: 'camp' | 'exit' | 'loot' | 'boss' | 'workshop' };
 
@@ -38,7 +39,9 @@ export function wayfinderTarget(d: DungeonLab, reward = true): Objective {
     for (const q of Object.values(d.tower.cathedral.portals)) consider('exit', q.x+q.width/2, q.y+q.height/2);
     return target;
   }
-  const forwardCamps=d.tower?.encounters?.map((q,i)=>({q,i})).filter(({q})=>!q.cleared&&ahead(q.x,q.y));
+  const forwardCamps=d.tower?.encounters?.map((q,i)=>({q,i})).filter(({q})=>!q.cleared&&!q.optional&&
+    (q.routeAt===undefined?ahead(q.x,q.y):q.routeAt>=progress.at-90))
+    .sort((a,b)=>(a.q.routeAt??a.i)-(b.q.routeAt??b.i));
   const nextCamp=path.length?forwardCamps?.[0]?.i:undefined;
   for (const e of d.enemies.audioTargets) {
     if (e.dead || (d.tower?.encounters && e.encounter === undefined)) continue;
@@ -82,7 +85,7 @@ export function clearEncounter(d: DungeonLab, e: Enemy) {
   const next = wayfinderTarget(d, false), x = e.x + e.width / 2, y = e.y + e.height / 2;
   const length = Math.max(1, Math.hypot(next.x - x, next.y - y));
   camp.flare = { x, y, vx: (next.x - x) / length, vy: (next.y - y) / length, tick: d.sim.ticks };
-  return camp;
+  return camp.patrol?undefined:camp;
 }
 
 export function drawEncounterTrail(d: DungeonLab, c: CanvasRenderingContext2D) {

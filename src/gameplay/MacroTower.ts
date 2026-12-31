@@ -1,3 +1,4 @@
+import { enrichRouteEncounters } from './RouteEncounterCadence';
 import { reinforceEscape } from './DungeonFoundations';
 import type { EscapeTrail } from './SectorEscape';
 import type { RegionalJourney } from './RegionalJourneys';
@@ -194,6 +195,7 @@ export function* macroSteps(sim: SimulationEngine, seed: string, depth: number, 
       if (!landmarkId) {
         installMainlinePressure(sim, draft, walk);
         placeRouteElite(sim.world, draft, walk, poses);
+        enrichRouteEncounters(sim.world,draft,poses);
         sim.enableWorldElectromagnetism();
       }
       // Post-decoration pressure fixtures and regional sentries must never invalidate a certified floor.

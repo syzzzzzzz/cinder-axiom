@@ -4,7 +4,8 @@ const { SimulationEngine } = require('../.test-build/core/SimulationEngine');
 const { generateMacroTower } = require('../.test-build/gameplay/MacroTower');
 const { Player, pixelAABBBlocked } = require('../.test-build/gameplay/Player');
 const { BIOME_IDS } = require('../.test-build/gameplay/Biomes');
-const { leastEffortPath, journeyEffort, insideLandmark, landmarkJourney } = require('../.test-build/gameplay/RouteSearch');
+const { leastEffortPath, journeyEffort, insideLandmark, landmarkJourney }=
+  require('../.test-build/gameplay/RouteSearch');
 const { journeyPosition, journeyTurn } = require('../.test-build/gameplay/JourneyProgress');
 const { guideText } = require('../.test-build/gameplay/FirstDescent');
 const M = require('../.test-build/core/materials');
@@ -78,7 +79,8 @@ test('real generated six-ecology D1 routes descend in encounter order and reduce
       to:{x:d.encounters[0].x,y:d.encounters[0].y+6}});
     assert.ok(opener.advance>=opener.goal&&opener.stalls===0,JSON.stringify({biome,opener}));
     assert.equal(d.encounters[0].x,d.spawn.x+128*(d.openingDirection??1));
-    const progression=d.encounters.map(p=>journeyPosition(route,p).at);
+    const progression=d.encounters.filter(p=>!p.optional).map(p=>p.routeAt??journeyPosition(route,p).at)
+      .sort((a,b)=>a-b);
     assert.ok(progression.every((q,i)=>!i||q>progression[i-1]),JSON.stringify({biome,progression}));
     const pieces=d.journeyTerrain??[];
     added+=pieces.length;
@@ -117,9 +119,13 @@ test('Depth 2 and 3 retain physical route rewards but introduce ordered groups o
     assert.ok(d.validation.valid);
     assert.ok(d.encounters.length>=2,biome);
     assert.ok(d.journeyBranches.length>=1,biome);
-    const at=d.encounters.map(q=>journeyPosition(d.journey,q).at);
+    const at=d.encounters.filter(q=>!q.optional).map(q=>q.routeAt??journeyPosition(d.journey,q).at).sort((a,b)=>a-b);
     assert.ok(at.every((v,i)=>!i||v>at[i-1]),JSON.stringify({depth,biome,at}));
-    for(let i=0;i<d.encounters.length;i++)assert.ok(d.enemies.filter(e=>e.encounter===i).length>=3);
+    for(let i=0;i<d.encounters.length;i++){
+      const members=d.enemies.filter(e=>e.encounter===i),site=d.encounters[i];
+      assert.ok(site.supplemental?members.length>=1&&members.length<=2:members.length>=3);
+      assert.ok(members.every(e=>Math.hypot(e.x-site.x,e.y-site.y)<70));
+    }
     assert.ok(d.enemies.some(e=>e.elite));
     assert.ok(d.riggingStation);
   }

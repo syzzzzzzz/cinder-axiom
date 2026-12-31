@@ -102,7 +102,10 @@ try {
   assert.equal(opening.slots.length, 2);
   assert.deepEqual(opening.slots[1], {});
   assert.equal(opening.slots[0].CHASSIS, 'jet');
-  assert.ok(opening.groups.length >= 3 && opening.groups.length <= 4, JSON.stringify(opening.groups));
+  const original=opening.groups.filter(q=>!q.supplemental);
+  assert.ok(original.length>=3&&original.length<=4,JSON.stringify(opening.groups));
+  assert.equal(opening.enemies.filter(e=>e.encounter===0).length,3);
+  assert.equal(opening.enemies.filter(e=>e.encounter===1).length,3);
   assert.ok(opening.groups.every((_, i) => {
     const n = opening.enemies.filter(e => e.encounter === i).length;
     return n >= 3 && n <= 5;
