@@ -104,13 +104,14 @@ test('M1 · drill equipped on either frame requires the same continuous 200ms in
 
 test('M1 · droplets and paid aliquot follow the launch loadout; only the exposed oil face ignites', () => {
   const { tick, w, g, count } = fixture({ PAYLOAD:'oil' });
-  w.slots[0].aliquot = 19;
+  w.slots[0].oilReserve = 5; w.slots[0].aliquot = 19;
   tick(true);
   assert.equal(count(M.OIL), 0);
   assert.equal(w.slots[0].aliquot, 0);
   assert.ok(w.setRig(0, { ...BASE_RIG, PAYLOAD:'mercury' }));
   for (let i = 0; i < 12 && !count(M.OIL); i++) tick();
-  assert.equal(count(M.OIL), 41);
+  assert.equal(count(M.OIL), 2);
+  assert.equal(w.slots[0].oilReserve, 22);
   assert.equal(count(M.MERCURY), 0);
   assert.ok(g.flags.some((f,i) => f & M.BURNING && g.mat[i] === M.OIL));
   const second = fixture({ PAYLOAD:'mercury' });

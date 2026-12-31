@@ -1,3 +1,4 @@
+import { tankLevel } from '../gameplay/RigEnergy';
 import { line } from '../i18n/Expedition';
 import { t, term } from '../i18n/messages';
 import { beginReload, canBuild, fillCartridge, isModular, nearbyStation, toolbox } from '../gameplay/DungeonRigging';
@@ -91,9 +92,10 @@ export class RiggingDock {
     const q = d.run.parts?.reload;
     const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
     const state = q ? t('换弹中') : slot?.overheated ? t('过热 · 冷却中') : id ? term(PARTS[id].name) : t('无弹仓');
-    const volume = slot?.aliquot ?? 0;
-    // Zero harvested cells is not an empty base payload: it still fires.
-    const suffix = volume > 0 ? line(' · 灌装 +', ' · dose +') + volume :
+    const volume = tankLevel(slot);
+    // Oil is finite: the fallback still shoots, but cannot leave fuel on the floor.
+    const suffix = id === 'oil' ? (volume ? ' · ' + volume + '/24' : line(' · 空仓直射',' · dry shot')) :
+      volume > 0 ? line(' · 灌装 +', ' · dose +') + volume :
       id && !q && !slot?.overheated ? line(' · 常备', ' · base') : '';
     const labelText = state + suffix;
     if (this.reload.firstChild?.textContent !== labelText) {

@@ -213,7 +213,9 @@ export class RiggingBench {
         this.info.append(chip);
       }
     } else this.info.append(node('span', t('空槽需补齐 · 选择右侧同类零件')));
-    this.feedback.textContent = tank ? t('已灌装 ') + tank + t(' 格 · 用尽后可换仓') :
+    this.feedback.textContent = rig.PAYLOAD === 'oil'
+      ? t('实存黑油 ') + tank + '/24' + t(' · 靠近油池可补给') :
+      tank ? t('已灌装 ') + tank + t(' 格 · 用尽后可换仓') :
       data.danger ? '⚠ ' + (rig.CHASSIS === 'drill' ? t('钻束须按住 0.2 秒才破岩') : t('酸液会腐蚀岩壁')) :
       t('点零件装入对应槽位 · 试射不消耗局内资源');
     this.preview.set(rig, tank);

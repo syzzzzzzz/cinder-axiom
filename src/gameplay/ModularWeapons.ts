@@ -1,3 +1,4 @@
+import { STOCK, stockCircuit } from './StarterCircuits';
 import { ABYSS_PARTS } from './meta/AbyssParts';
 import { wand, type WandSlot } from './WandCatalog';
 import { RIG_CAPACITY } from './RigEnergy';
@@ -43,9 +44,7 @@ export const PARTS = Object.freeze({
 export const ALL_PARTS = Object.freeze({ ...PARTS, ...ABYSS_PARTS });
 export type PartId = keyof typeof ALL_PARTS;
 export type Rig = Partial<Record<RigSlot, PartId>>;
-export const BASE_RIG = Object.freeze({
-  CHASSIS: 'jet', PAYLOAD: 'empty', FIELD_MOD: 'igniter', COUPLER: 'direct',
-} as const);
+export const BASE_RIG = STOCK.oil;
 
 export function isRig(value: unknown): value is Rig {
   if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
@@ -87,10 +86,11 @@ function calculate(r: Rig) {
   if (metal && (body === 'rail' || body === 'superrail')) speed *= body === 'rail' ? 1.9 : 2.1;
   if (body === 'prism' || body === 'drill') speed = 1; // ray direction length
   const color = ready ? colors[body!] ?? colors[load!] ?? colors[mod!]! : '#81939f';
-  const name = ready ? short[body!] + ' · ' + (short[load!] ?? '') + short[mod!] :
+  const stock = stockCircuit(r);
+  const name = ready ? (stock ? '初式' : '') + short[body!] + ' · ' + (short[load!] ?? '') + short[mod!] :
     body || load || mod || valve ? '待补零件' : '空备用框架';
   return Object.freeze({
-    name, color, danger, delay: body ? delays[body]! : 0, ready, count, metal,
+    name, color, danger, stock, delay: body ? delays[body]! : 0, ready, count, metal,
     energy: Math.max(1, energy * count), heat: Math.max(0, heat * count),
     recoil: recoil * count, speed: Math.max(0, speed),
     rgb: parseInt(color.slice(1), 16),

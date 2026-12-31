@@ -5,7 +5,7 @@ import { AIR, IRON } from '../core/materials';
 import { DETACHED } from '../core/Acid';
 import { FOUNDATION } from '../core/TerrainHardness';
 import { clear } from './PocketBottlePhysics';
-import { cartridgeAccepts, TANK_CAPACITY } from './RigEnergy';
+import { cartridgeAccepts, tankLevel, TANK_CAPACITY } from './RigEnergy';
 import type { DungeonLab } from './DungeonLab';
 import { enemyLineOfSight } from './EnemyTerrain';
 import { BASE_RIG, ALL_PARTS as PARTS, SLOTS, readyRig, type PartId, type RigSlot, type Rig } from './ModularWeapons';
@@ -115,7 +115,7 @@ function scanCartridge(d: DungeonLab, harvest: boolean) {
   const p = playerAt(d), w = d.sim.world, xi = Math.floor(p.x), yi = Math.floor(p.y);
   const slot = d.wizard.wands.slots[d.wizard.wands.selected], id = slot?.rig?.PAYLOAD;
   if (!id || id === 'empty' || d.run.state !== 'playing' || d.run.parts?.reload || d.wizard.player.dead) return;
-  const limit = TANK_CAPACITY - (slot.aliquot ?? 0);
+  const limit = TANK_CAPACITY - tankLevel(slot);
   let count = 0, material = slot.aliquot ? slot.aliquotMaterial : undefined;
   if (slot.aliquot && material === undefined) return; // Old snapshots retain their prepaid dose.
   for (let r = 0; r <= 22 && count < limit; r++) {

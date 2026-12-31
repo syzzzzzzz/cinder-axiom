@@ -1,7 +1,7 @@
 import { earnedProgram } from './meta/CombatWitness';
 import { rigStats } from './ModularWeapons';
-import { tunedDischarge, rigContact } from './RigPhysics';
-import { RIG_CAPACITY, rigCharge, recoverSlots } from './RigEnergy';
+import { tunedDischarge, rigContact, contactHeat } from './RigPhysics';
+import { RIG_CAPACITY, rigCharge, recoverSlots, loadRigPacket } from './RigEnergy';
 import type { FieldResult } from './WandFieldSpells';
 import { FOUNDATION } from '../core/TerrainHardness';
 import { saveRuntime,loadRuntime,type WandRuntime } from './WandRuntime';
@@ -182,6 +182,7 @@ export class Wands extends WandFrames {
       }
       return;
     }
+    if (s.p === 'SPARK_BOLT') contactHeat(sim, x, y, prevX, prevY, 760);
     affixImpact(sim, s.affix, direct, x, y, prevX, prevY);
     if (isElement(s.p)) elementImpact(sim, s.p, prevX, prevY, s.vx, s.vy, direct);
     if (s.amp === 'RECOIL') {
@@ -239,7 +240,8 @@ export class Wands extends WandFrames {
     const v = spells[s.p];
     let lastX = Math.floor(s.x),
       lastY = Math.floor(s.y);
-    let reflected = false, inCrystal = false, spent = 0;
+    let reflected = false, inCrystal = false, spent = 0, cut = 0;
+    const stockDrill = s.p === 'MINING_LASER' && s.rig && rigStats(s.rig).stock;
     for (let d = 1; d + spent <= v[4] * (s.amp === 'FOCUS' ? 1.8 : s.amp==='STABLE_FOCUS'?1.25:1); d += 0.5) {
       let x = Math.floor(s.x + s.vx * d),
         y = Math.floor(s.y + s.vy * d);
@@ -283,6 +285,7 @@ export class Wands extends WandFrames {
         } else {
           sim.brush(x, y, 0, AIR);
           if (cell === WOOD) sim.recordMaterialAudio('woodBreak',x,y);
+          if (stockDrill && ++cut >= 2) { this.contact(sim,s,x,y,lastX,lastY,t); return; }
         }
       } else if (cell !== AIR && phase[cell] !== GAS && cell !== SPARK && !(lens && cell === CRYSTAL)) {
         this.impact(sim, s, x, y, lastX, lastY, t);
@@ -357,13 +360,7 @@ export class Wands extends WandFrames {
           s.vx = Math.cos(theta) * velocity; s.vy = Math.sin(theta) * velocity;
           s.rig = w.rig;
           if (s.rig) s.rigPower = power;
-          if (s.rig && !i) {
-            s.aliquot = w.aliquot;
-            s.aliquotMaterial = w.aliquotMaterial;
-            w.aliquot = 0;
-            delete w.aliquotMaterial;
-            s.venting = venting;
-          }
+          loadRigPacket(s,w,!i,!!stats?.stock,venting);
           s.sprayHits = sprayHits; s.infusion = infusion; s.role = role;
           s.rangeScale = speed > 1 ? 1.4 : drops === 1 ? 1 : 0.66 + this.random() * 0.34;
           if (s.rig?.CHASSIS === 'pulse') s.rangeScale = 34 / v[4];

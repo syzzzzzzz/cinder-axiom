@@ -1,6 +1,6 @@
 import type { PuzzleLevel } from './PuzzleTypes';
 import { drawRect as rect, drawLine as line } from './Blueprint';
-import { STONE, METAL, WATER, OIL, LAVA, ICE, WOOD } from '../core/materials';
+import { AIR, STONE, METAL, WATER, OIL, LAVA, ICE, WOOD } from '../core/materials';
 
 export const LEVELS_56: readonly PuzzleLevel[] = [
   {
@@ -58,13 +58,23 @@ export const LEVELS_56: readonly PuzzleLevel[] = [
       rect(w, 239, 136, 40, 11, OIL);
       rect(w, 157, 111, 58, 25, WATER);
       rect(w, 229, 111, 58, 25, OIL);
-      // Only the water side has an exposed fuse. A metal tip conducts heat to the oil-side ice plug.
-      rect(w, 155, 148, 74, 2, WOOD);
-      rect(w, 229, 148, 4, 2, METAL);
+      // A chilled feeder sits above each thin ice diaphragm; a dry wooden pilot heats their metal flange.
+      rect(w, 203, 136, 12, 11, WATER);
+      rect(w, 229, 136, 12, 11, OIL);
+      rect(w, 155, 148, 48, 2, WOOD);
+      rect(w, 211, 148, 20, 1, METAL);
       rect(w, 143, 149, 14, 62, STONE);
       rect(w, 215, 149, 14, 62, STONE);
       rect(w, 287, 149, 14, 62, STONE);
       rect(w, 143, 210, 158, 14, STONE);
+      // A real lateral flue supplies the wick. Masonry shields the oil sump from the first flame.
+      rect(w, 215, 149, 12, 5, AIR);
+      rect(w, 215, 149, 12, 2, WOOD);
+      // The vault starts cold once; never thermostat the seals or script a release by time.
+      for (let y=72;y<158;y++) for (let x=142;x<302;x++) {
+        const i=y*w.width+x;
+        if (w.mat[i]!==ICE) w.temp[i]=4;
+      }
       return {
         sensors: [
           {
@@ -98,8 +108,8 @@ export const LEVELS_56: readonly PuzzleLevel[] = [
       };
     },
     solutionSteps: [
-      { tick: 0, tool: 'SPARK', x1: 226, y1: 148 },
-      { tick: 800, tool: 'SPARK', x1: 260, y1: 184 },
+      { tick: 0, tool: 'SPARK', x1: 226, y1: 149 },
+      { tick: 800, tool: 'SPARK', x1: 260, y1: 202 },
     ],
   },
 ];

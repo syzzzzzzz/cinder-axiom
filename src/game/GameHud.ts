@@ -1,3 +1,4 @@
+import { tankLevel } from '../gameplay/RigEnergy';
 import { prepareFloor } from './PrepareFloor';
 import { canBuild, changeAtBench, nearbyStation, restoreRigRecipe,
   saveMountedRig, toolbox } from '../gameplay/DungeonRigging';
@@ -79,7 +80,7 @@ export function createGameHud(
     recipes: () => readPartsArchive().recipes,
     save: (frame, name) => saveMountedRig(lab(), frame, name),
     apply: (frame, name) => restoreRigRecipe(lab(), frame, name),
-    aliquot: frame => lab().wizard.wands.slots[frame]?.aliquot ?? 0,
+    aliquot: frame => tankLevel(lab().wizard.wands.slots[frame]),
     onClose: () => {
       actions.stopInput();
       wizardHUD.sync();

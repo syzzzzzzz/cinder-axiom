@@ -1,3 +1,4 @@
+import { SurfaceFire } from './SurfaceFire';
 import { lightFuel, weatherFuel } from './Combustion';
 import { ElementReactions } from './ElementReactions';
 import type { AtmosphereField } from '../physics/AtmosphereField';
@@ -32,12 +33,14 @@ export class Chemistry {
   ticks = 0;
   changed = false;
   private readonly acid: AcidFragments;
+  private readonly fire: SurfaceFire;
   constructor(
     private w: GridWorld,
     private dirty: DirtyChunkManager,
     private readonly queueBlast: (i: number) => boolean,
   ) {
     this.elements = new ElementReactions(w, (i, m) => this.write(i, m), i => this.wake(i));
+    this.fire = new SurfaceFire(w, (i,m) => this.write(i,m), i => this.wake(i), i => this.ignite(i));
     this.acid = new AcidFragments(w, dirty);
   }
   begin(ticks: number) {
@@ -167,7 +170,7 @@ export class Chemistry {
         if (w.temp[a] > M.meltPoint[M.ICE]) this.melt(a);
         break;
       }
-      case R.Contact.Ignite: this.exchangeSensible(b,rule.enthalpyDelta); this.ignite(b); break;
+      case R.Contact.Ignite: this.fire.flameContact(a,b,rule.enthalpyDelta); break;
       default: this.elements.contact(a,a%w.width,Math.floor(a/w.width),b,rule,this.atmosphere);
     }
   }
@@ -362,14 +365,7 @@ export class Chemistry {
     }
     if (w.flags[i] & M.BURNING) {
       this.burnX=x;this.burnY=y;this.events.burningCount++;
-      w.temp[i] = Math.max(t, Math.round(450+60*M.properties[m].combustionEnthalpy));
-      if (y > 0 && w.mat[i - this.w.width] === M.AIR && this.roll() < 190)
-        this.write(i - this.w.width, this.roll() < 145 ? M.FIRE : M.properties[m].flameFume);
-      if (x > 0 && this.roll() < 100) this.ignite(i - 1);
-      if (x < this.w.width - 1 && this.roll() < 100) this.ignite(i + 1);
-      if (y > 0 && this.roll() < 82) this.ignite(i - this.w.width);
-      if (y < this.w.height - 1 && this.roll() < 70) this.ignite(i + this.w.width);
-      if (w.burn[i] > 0) w.burn[i]--;
+      this.fire.consume(i,x,y,this.ticks,this.atmosphere);
       if (!w.burn[i]) {
         const products = M.properties[m].burnProducts;
         const residue = products.includes(M.ASH) ? M.ASH : products[0] ?? M.SMOKE;

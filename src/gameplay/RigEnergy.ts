@@ -1,10 +1,33 @@
 import { signal } from './meta/Campaign';
 import * as M from '../core/materials';
 import type { GridWorld } from '../core/GridWorld';
+import type { Shot } from './ShotPool';
 import type { WandSlot } from './WandCatalog';
 
 export const RIG_CAPACITY = 90;
 export const TANK_CAPACITY = 24;
+export const tankLevel = (w?: WandSlot) =>
+  (w?.aliquot ?? 0) + (w?.rig?.PAYLOAD === 'oil' ? (w.oilReserve ?? 0) : 0);
+
+// Both the factory fill and environmental refills are finite inventory. Splits pay per packet.
+export function payOil(w: WandSlot, stock: boolean) {
+  const available = Math.min(TANK_CAPACITY, tankLevel(w));
+  const packet = Math.min(available, stock ? 2 : 8);
+  w.oilReserve = available - packet;
+  w.aliquot = 0;
+  delete w.aliquotMaterial;
+  return packet;
+}
+export function loadRigPacket(s: Shot, w: WandSlot, first: boolean, stock: boolean, venting: boolean) {
+  if (!s.rig) return;
+  if (s.rig.PAYLOAD === 'oil') s.aliquot = payOil(w, stock);
+  else if (first) {
+    s.aliquot = w.aliquot; s.aliquotMaterial = w.aliquotMaterial;
+    w.aliquot = 0; delete w.aliquotMaterial;
+  }
+  if (first) s.venting = venting;
+}
+
 const AIR_RECHARGE = 0.24;
 const SHALLOW_QUENCH = 9;
 const MIST_QUENCH = 20;

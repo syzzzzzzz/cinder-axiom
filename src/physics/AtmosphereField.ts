@@ -223,7 +223,7 @@ export class AtmosphereField {
           const id = this.rooms.label[j];
           if (id && !this.rooms.open[id]) this.sealedFuel[k] = 1;
         }
-        w.burn[i] = 0;
+        // Snuff the flame, not the remaining fuel: relighting cannot mint a fresh parcel.
         w.colorRGBA[i] = 0xff171f57;
         w.lightMetaRGBA[i] = (M.meta(m) & 0xff000000) | 0x02052e;
 

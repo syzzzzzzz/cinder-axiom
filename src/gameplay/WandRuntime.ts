@@ -52,6 +52,8 @@ export function loadRuntime(v:Lanes,snapshot:WandRuntime,targets:readonly SpellT
       check(w.modifier === 'NONE' && w.amplifier === 'BALANCED');
       check(typeof w.heat === 'number' && w.heat >= 0 && w.heat <= 100 && typeof w.overheated === 'boolean');
       check(w.aliquot !== undefined && uint(w.aliquot) && w.aliquot <= TANK_CAPACITY);
+      check(w.oilReserve === undefined || uint(w.oilReserve) && w.oilReserve <= TANK_CAPACITY);
+      check(w.rig.PAYLOAD !== 'oil' || w.aliquot + (w.oilReserve ?? 0) <= TANK_CAPACITY);
       check(w.charge === undefined || typeof w.charge === 'number' && w.charge >= 0 && w.charge <= RIG_CAPACITY);
       check(w.aliquotMaterial === undefined || w.aliquot > 0 && cartridgeAccepts(w.rig.PAYLOAD, w.aliquotMaterial));
       Object.freeze(w.rig);

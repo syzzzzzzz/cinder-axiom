@@ -41,6 +41,8 @@ export const workbench = {
   '后坐': 'Recoil',
   '弹速': 'Speed',
   '空槽需补齐 · 选择右侧同类零件': 'Select matching parts to fill empty slots.',
+  '实存黑油 ': 'Oil in tank ',
+  ' · 靠近油池可补给': ' · Refill at an oil pool',
   '已灌装 ': 'Loaded ',
   ' 格 · 用尽后可换仓': ' cells · Empty before swapping',
   '钻束须按住 0.2 秒才破岩': 'Hold for 0.2 s to drill',

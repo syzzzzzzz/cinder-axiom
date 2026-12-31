@@ -19,6 +19,7 @@ export abstract class WandFrames {
     this.reset();
     this.rogue = true;
     this.slots = [rigWand(primary), rigWand({})];
+    this.slots[0].oilReserve = 12; // Six starter droplets-pairs; charge regeneration never produces ammunition.
   }
 
   setRig(i: number, rig: Rig) {
@@ -35,6 +36,7 @@ export abstract class WandFrames {
     next.aliquotMaterial = w.aliquotMaterial;
     next.overheated = w.overheated;
     next.aliquot = w.aliquot;
+    next.oilReserve = w.oilReserve;
     this.carry.set(next, this.carry.get(w) ?? 0);
     this.carry.delete(w);
     this.slots[i] = next;

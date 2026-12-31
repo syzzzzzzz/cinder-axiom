@@ -177,7 +177,11 @@ export class PuzzleManager {
         else if (m === M.ICE) {
           if (w.temp[i] >= 750) return false;
           w.temp[i] = 750;
-        } else if (M.ignition[m] && !(w.flags[i] & M.BURNING)) sim.chemistry.ignite(i);
+        } else if (M.ignition[m] && !(w.flags[i] & M.BURNING)) {
+          // A paid spark deposits a real, local heat dose rather than flagging cold fuel.
+          sim.thermal.depositEnergy(a, b, 1180);
+          if (w.temp[i] >= M.autoIgnitionTemp[m]) sim.chemistry.ignite(i);
+        }
         else return false;
       } else if (tool === 'MINI_BOMB') {
         sim.explodeFromSpell(a, b, 16, 7);

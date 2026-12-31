@@ -48,8 +48,7 @@ function face(s: Shot, x: number, y: number, px: number, py: number): Face {
 
 // Emit from the incident side into free cells with supercover visibility. Never use a disk brush on solids.
 // Leave the two contacts or the bimetal strip a dry mounting strip, touching the deposited fluid.
-function scatter(sim: SimulationEngine, f: Face, m: number, n: number, hardware: PartId, speed: number,
-  lightOil = false) {
+function scatter(sim: SimulationEngine, f: Face, m: number, n: number, hardware: PartId, speed: number) {
   const { x, y, dx, dy } = f, w = sim.world;
   const iron = m === M.IRON;
   let volume = 0, last = -1;
@@ -64,17 +63,14 @@ function scatter(sim: SimulationEngine, f: Face, m: number, n: number, hardware:
       if (iron && !sim.particles.lift(b * w.width + a, dx * speed * .35 + dy * offset * .3,
         dy * speed * .35 + dx * offset * .3 - 1)) {
         w.set(a, b, M.AIR); // never leave a new solid in the launcher when the debris pool is full
-        return volume;
+        return last;
       }
       last = b * w.width + a;
       volume++;
     }
   }
-  // The last droplet lies on the exposed edge rather than the submerged contact point.
-  // Combustion still checks the actual air face, wet state and oxygen.
-  if (lightOil && last >= 0 && m === M.OIL) sim.chemistry.ignite(last);
   if (last >= 0 && m === M.THERMITE) sim.thermal.depositEnergy(last % w.width, Math.floor(last / w.width), 1800);
-  return volume;
+  return last; // an exposed contact point; discharge may have missed or run dry.
 }
 
 function shock(sim: SimulationEngine, f: Face, targets: readonly SpellTarget[], steam: boolean, pulse: boolean) {
@@ -96,29 +92,32 @@ function shock(sim: SimulationEngine, f: Face, targets: readonly SpellTarget[], 
   }
 }
 
-function spark(sim: SimulationEngine, x: number, y: number, px: number, py: number) {
-  const w = sim.world, i = y * w.width + x;
-  if (w.isBedrock(x, y) || w.flags[i] & FOUNDATION) return;
-  if (w.mat[i] === M.ICE) sim.thermal.depositEnergy(x, y, 500);
-  if (M.ignition[w.mat[i]]) sim.chemistry.ignite(i);
-  if (px !== x || py !== y) {
-    const j = py * w.width + px;
-    if (M.ignition[w.mat[j]]) sim.chemistry.ignite(j);
-  }
-  if (!w.isBedrock(px, py) && w.mat[py * w.width + px] === M.AIR) sim.brush(px, py, 0, M.SPARK);
-  sim.particles.spark(px+.5, py+.5, -.25, -.55, 8);
+export function contactHeat(sim: SimulationEngine, x: number, y: number, px: number, py: number,
+  budget = 1200, drop = -1) {
+  const w = sim.world, hit = y * w.width + x, face = py * w.width + px;
+  if (w.isBedrock(x, y) || w.flags[hit] & FOUNDATION) return;
+  const i = drop >= 0 ? drop : M.ignition[w.mat[hit]] || w.mat[hit] === M.ICE ? hit : face;
+  const m = w.mat[i];
+  // Muzzle flash is drawn by Wands.contact. Empty air, stone and a missed shot are not fuel.
+  if (!M.ignition[m] && m !== M.ICE) return;
+  const a = i % w.width, b = Math.floor(i / w.width);
+  if (w.isBedrock(a,b) || w.flags[i] & FOUNDATION) return;
+  sim.thermal.depositEnergy(a, b, budget);
+  if (w.temp[i] + w.tempFraction[i] >= M.autoIgnitionTemp[m]) sim.chemistry.ignite(i);
 }
 
 export function delayedFlash(sim: SimulationEngine, x: number, y: number) {
-  // A delayed discharge must find actual fuel in reach. Gas can rise between contact and discharge.
+  // Pay for one real discharge. A conductive vapour pocket can rise during the valve travel.
   const w = sim.world;
+  let best = -1, score = Infinity;
   for (let j = -7; j <= 5; j++) for (let i = -5; i <= 5; i++) {
     const a = x + i, b = y + j;
-    if (w.isBedrock(a, b)) continue;
-    const k = b * w.width + a, m = w.mat[k];
-    if (M.ignition[m] && clear(w, x+.5, y+.5, a+.5, b+.5)) sim.chemistry.ignite(k);
+    if (w.isBedrock(a,b)) continue;
+    const k = b * w.width + a, m = w.mat[k], dist = i*i + j*j + (M.phase[m] === M.GAS ? 0 : 80);
+    if (!M.ignition[m] || w.flags[k] & M.BURNING || dist >= score || !clear(w,x+.5,y+.5,a+.5,b+.5)) continue;
+    best = k; score = dist;
   }
-  spark(sim, x, y, x, y);
+  if (best >= 0) contactHeat(sim,best % w.width,Math.floor(best / w.width),x,y,1200,best);
 }
 
 export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number, px: number, py: number,
@@ -126,13 +125,14 @@ export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number,
   if (!rig.PAYLOAD || !rig.FIELD_MOD) return;
   const f = face(s, x, y, px, py), mod = rig.FIELD_MOD;
   const polarity = rig.COUPLER === 'reverse' ? -1 : 1, axial = Math.atan2(f.dy, f.dx);
-  const material = payloads[rig.PAYLOAD];
+  const material = payloads[rig.PAYLOAD], stock = rigStats(rig).stock;
+  let drop = -1;
   if (material) {
-    const count = material === M.IRON ? 4 : material === M.ACID ? 10 : 22;
+    const count = material === M.OIL ? 0 : material === M.IRON ? 4 : material === M.ACID ? 10 : 22;
     const extra = s.aliquot ?? 0, loaded = s.aliquotMaterial ?? material;
     const velocity = Math.hypot(s.vx, s.vy);
-    const lightOil = mod === 'igniter' && rig.COUPLER !== 'delay';
-    scatter(sim, f, material, count + (loaded === material ? extra : 0), mod, velocity, lightOil);
+    const last = scatter(sim, f, material, count + (loaded === material ? extra : 0), mod, velocity);
+    if (material === M.OIL) drop = last;
     if (extra && loaded !== material) scatter(sim, f, loaded, extra, mod, velocity);
   }
   if (s.venting || rig.CHASSIS === 'pulse' || rig.CHASSIS === 'mortar')
@@ -149,7 +149,7 @@ export function rigContact(sim: SimulationEngine, s: Shot, x: number, y: number,
     const i = y * sim.world.width + x;
     if (sim.world.mat[i] === M.WATER || sim.world.mat[i] === M.BRINE) sim.dirty.touch(x, y);
     scatter(sim, f, M.CRYO_GEL, 4, mod, 0);
-  } else if (mod === 'igniter' && rig.COUPLER !== 'delay') spark(sim, x, y, px, py);
+  } else if (mod === 'igniter' && rig.COUPLER !== 'delay') contactHeat(sim, x, y, px, py, stock ? 760 : 1200, drop);
   if (rig.CHASSIS === 'rail' || rig.CHASSIS === 'superrail') {
     const rail = castFieldSpell(sim, 'RAIL_IMPULSE', px, py, Math.atan2(s.vy, s.vx), polarity, targets);
     if (result) result.impulse += rail.impulse;

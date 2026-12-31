@@ -59,6 +59,11 @@ export class SteamPressure {
       cy = (y - g.originY) >> 2;
     return cx >= 0 && cx < g.width && cy >= 0 && cy < g.height ? cx + cy * g.width : -1;
   }
+  // Small normal flames in open air do not need to start a full pressure pass.
+  combustion(x: number, y: number, amount: number) {
+    const i = this.index(x,y), component = i < 0 ? 0 : this.rooms.label[i];
+    if (component && !this.rooms.open[component]) this.phase(x,y,amount);
+  }
   phase(x: number, y: number, amount: number) {
     const i = this.index(x, y);
     if (i < 0) return;

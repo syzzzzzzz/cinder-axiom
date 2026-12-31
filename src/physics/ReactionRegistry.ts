@@ -40,7 +40,7 @@ add(M.MUD,M.WATER,Contact.Absorb,{productB:M.AIR});
 for (const hot of [M.FIRE,M.LAVA]) add(M.ICE,hot,Contact.Melt,{enthalpyDelta:45*M.heatCapacity[M.ICE]});
 for (const fuel of M.properties) {
   if (!Number.isFinite(fuel.ignitionTemp)) continue;
-  add(M.FIRE,fuel.id,Contact.Ignite,{chance:195,enthalpyDelta:12*fuel.heatCapacity});
+  add(M.FIRE,fuel.id,Contact.Ignite,{enthalpyDelta:760});
 }
 for (let m = 0; m < M.MATERIAL_COUNT; m++) {
   const p = M.properties[m];

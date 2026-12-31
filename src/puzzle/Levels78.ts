@@ -11,7 +11,6 @@ import {
   SAND,
   STONE,
   WATER,
-  WOOD,
 } from '../core/materials';
 import { drawRect as r } from './Blueprint';
 import type { PuzzleLevel, SolutionStep } from './PuzzleTypes';
@@ -23,7 +22,7 @@ const finale: SolutionStep[] = [
     (_, j): SolutionStep => ({ tick: 60, tool: 'WATER', x1: 119, y1: 52 + j, x2: 158, y2: 52 + j }),
   ),
   { tick: 145, tool: 'ARC', x1: 108, y1: 130 },
-  { tick: 650, tool: 'SPARK', x1: 291, y1: 136 },
+  { tick: 650, tool: 'SPARK', x1: 291, y1: 137 },
 ];
 export const LEVELS_78: readonly PuzzleLevel[] = [
   {
@@ -119,9 +118,16 @@ export const LEVELS_78: readonly PuzzleLevel[] = [
       // The sealed feeder contains chilled coolant; this keeps its ice throat intact
       // until the player actually heats it, even with continuous heat diffusion.
       for (let y = 75; y < 132; y++) w.temp.fill(2, y * w.width + 277, y * w.width + 315);
-      r(w, 277, 132, 38, 4, ICE);
-      r(w, 277, 136, 38, 3, OIL);
-      r(w, 276, 139, 40, 2, WOOD);
+      // A ceramic floor leaves a five-cell coolant throat. The vented oil cup is beside
+      // the throat, not sandwiched between the ice cap and an unbroken wooden drain floor.
+      r(w, 277, 132, 38, 4, CRYSTAL);
+      r(w, 294, 132, 5, 2, WATER);
+      for (let y = 132; y < 134; y++) w.temp.fill(2, y * w.width + 294, y * w.width + 299);
+      r(w, 294, 134, 5, 2, ICE);
+      r(w, 277, 139, 17, 2, METAL);
+      r(w, 293, 136, 1, 3, METAL);
+      r(w, 277, 137, 16, 2, OIL);
+      r(w, 291, 135, 3, 1, METAL);
       // The relay sends real embers upward. A passive drip shield separates the
       // oil workshop; released cooling water runs over its right edge instead.
       r(w, 252, 144, 64, 3, PRISM_CRYSTAL);

@@ -28,7 +28,8 @@ export function repair(d: DungeonLab, q: EventSite) {
     refreshWeapon(slot, Infinity);
     const material = slot.rig?.PAYLOAD;
     if (!material || material === 'empty') continue;
-    slot.aliquot = TANK_CAPACITY;
+    slot.aliquot = TANK_CAPACITY - (material === 'oil' ? slot.oilReserve ?? 0 : 0);
+    if (!slot.aliquot) { delete slot.aliquotMaterial; continue; }
     slot.aliquotMaterial ??= { brine: M.BRINE, mercury: M.MERCURY, oil: M.OIL, iron: M.IRON, acid: M.ACID }[
       material as 'oil' | 'iron' | 'brine' | 'acid' | 'mercury'
     ];

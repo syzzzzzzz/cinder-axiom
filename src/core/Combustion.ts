@@ -16,7 +16,7 @@ export function dampFuel(w: GridWorld, i: number) {
 export function weatherFuel(w: GridWorld, i: number) {
   const p=M.properties[w.mat[i]];
   if (p.needsAirFace && (w.flags[i]&M.BURNING) && !hasFreshFace(w,i)) {
-    w.flags[i]&=~M.BURNING; w.burn[i]=0; w.lightMetaRGBA[i]=M.meta(w.mat[i]);
+    w.flags[i]&=~M.BURNING; w.lightMetaRGBA[i]=M.meta(w.mat[i]);
     return true;
   }
   if (!M.ignition[w.mat[i]] || !p.wettable) return false;
@@ -26,7 +26,6 @@ export function weatherFuel(w: GridWorld, i: number) {
   if (dampFuel(w,i) && (w.flags[i] & M.BURNING)) {
     w.flags[i] &= ~M.BURNING;
     w.lightMetaRGBA[i] = M.meta(w.mat[i]);
-    w.burn[i] = 0;
     return true;
   }
   return before !== w.moisture[i];
@@ -56,7 +55,7 @@ export function lightFuel(w: GridWorld, i: number, air?: AtmosphereField) {
   const m = w.mat[i];
   if (m === M.OIL) w.observations.event('oilIgnited', i, m);
   w.flags[i] |= M.BURNING;
-  w.burn[i] = m === M.GUNPOWDER ? 1 + i % 3 : M.fuel[m];
+  w.burn[i] ||= m === M.GUNPOWDER ? 1 + i % 3 : M.fuel[m];
   if (m === M.THERMITE) {
     w.life[i] = 180 + i % 61;
     w.temp[i] = 2200;

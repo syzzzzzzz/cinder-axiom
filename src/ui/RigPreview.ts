@@ -130,6 +130,7 @@ export class RigPreview {
     this.muzzle = aim(rig);
     this.wands.startRigKit();
     this.wands.setRig(0, this.rig);
+    this.wands.slots[0].oilReserve = 0;
     this.wands.slots[0].aliquot = this.aliquot;
     this.sim = makeTrough();
     this.button.disabled = !readyRig(rig) || !this.canBuild();

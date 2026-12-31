@@ -27,7 +27,13 @@ export const LEVELS_34: readonly PuzzleLevel[] = [
       rect(w, 103, 105, 1, 9, M.WOOD);
       rect(w, 207, 49, 3, 41, M.GLASS);
       rect(w, 252, 49, 3, 41, M.GLASS);
-      rect(w, 210, 87, 42, 1, M.WOOD);
+      rect(w, 210, 87, 42, 2, M.WOOD);
+      // A split refractory weir distributes the real released water toward both banks.
+      // No initial obsidian, cold source, or hand-created bridge cells.
+      for (let k=0;k<6;k++) {
+        rect(w,230-k*2,135+k,2,2,M.GLASS);
+        rect(w,232+k*2,135+k,2,2,M.GLASS);
+      }
       rect(w, 210, 81, 42, 6, M.WATER);
       return {
         balls: [{ id: 'seed', x: 82, y: 92 }],

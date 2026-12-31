@@ -74,6 +74,7 @@ export interface WandSlot {
   heat?: number;
   overheated?: boolean;
   aliquot?: number;
+  oilReserve?: number;
   aliquotMaterial?: number;
   program?: readonly import('./WandProgram').ProgramCard[];
   rarity?: 'common' | 'uncommon' | 'rare';
