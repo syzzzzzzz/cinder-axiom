@@ -245,11 +245,38 @@ async function playOpening(page, controls) {
     const landing = await snap();
     console.log('SHAFT-CROSSING', JSON.stringify({ x: landing.x, y: landing.y }));
   }
-  await playCamp(page, controls, 1, async () => page.evaluate(() =>
-    window.firstBuildActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0)));
-  if ((await snap()).state === 'ascend') await choose();
+  const emberPlaced = () => page.evaluate(() =>
+    window.firstBuildActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0));
+  const secondAttempts = [];
+  // Essences can arrive while crossing the shaft. A genuine ascension interrupts held input
+  // and cancels this driver's loop; close the real modal, respect the cast guard and resume the
+  // same second encounter instead of treating completion of the modal as completion of the fight.
+  for (let attempt = 0; attempt < 4 && !await emberPlaced(); attempt++) {
+    const before = await snap();
+    const fight = await playCamp(page, controls, 1, emberPlaced);
+    const after = await snap();
+    const row = { fight, tick: after.activeTicks, state: after.state, position: [after.x, after.y],
+      kills: after.kills, secondAlive: after.enemies.filter(e => e.encounter === 1).length,
+      casts: after.casts - before.casts, selected: after.selected };
+    secondAttempts.push(row);
+    console.log('SECOND-CAMP-ATTEMPT', JSON.stringify(row));
+    if (after.state === 'ascend') {
+      await choose();
+      await selectWand(2);
+      continue;
+    }
+    if (after.state !== 'playing' || await emberPlaced()) break;
+    if (!row.secondAlive) {
+      // A timer-triggered field spell may still be in flight when its target dies.
+      await step(40);
+      if ((await snap()).state === 'ascend') await choose();
+      break;
+    }
+  }
   const fieldActions = await page.evaluate(() => window.firstBuildActions);
-  assert.ok(fieldActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0), JSON.stringify(fieldActions));
+  const actionTrace = await page.evaluate(() => window.firstBuildTrace);
+  assert.ok(fieldActions.some(v => v.card === 'EMBER_SEED' && v.placed > 0),
+    JSON.stringify({ fieldActions, actionTrace, secondAttempts }));
   if (!ascended.length) {
     await selectWand(0);
     await playCamp(page, controls, 1);
@@ -281,7 +308,7 @@ async function playOpening(page, controls) {
     hud, initialDistance, fight, reachedWayfinder: wayIn, nextWayfinder: nextWay,
     firstClear: { tick: firstClear.activeTicks, kills: firstClear.kills, envKills: firstClear.envKills, loot: firstClear.loot },
     equipped: equipped.slots, lootCastCount: double.casts - beforeDouble.casts, lootShots: double.shots - beforeDouble.shots,
-    programTrial, fieldActions, ascended, shotsPerCast: double.shots - beforeDouble.shots,
+    programTrial, fieldActions, secondAttempts, ascended, shotsPerCast: double.shots - beforeDouble.shots,
   };
 }
 
@@ -374,8 +401,10 @@ async function fitAtWorkshop(page, { snap, step, setMove }, choose) {
   await page.evaluate(() => {
     const queue = window.__MININOITA__.wizard.wands.programs, original = queue.onAction;
     window.firstBuildActions = [];
+    window.firstBuildTrace = [];
     queue.onAction = (event, result) => {
       original?.(event, result);
+      if (window.firstBuildTrace.length < 48) window.firstBuildTrace.push(result);
       const d = window.__MININOITA__.dungeon;
       const next = d.tower.encounters[1];
       if (Math.hypot(next.x - event.x, next.y - event.y) < 75 && window.firstBuildActions.length < 32) {
