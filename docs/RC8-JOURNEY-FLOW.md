@@ -85,3 +85,40 @@ with complete input state walks down the ledge; the scripted traveller had misse
 kept pressing into a metal boundary. Neither blocked wall time nor assisted positioning counts as
 played content. The fallback's reachable stances and interaction checks are geometry/functional
 proofs, not a full traversal or a physical Android benchmark.
+
+## 2026-12-31 combat and encounter follow-up
+
+The later braking-bay gate supersedes the early BH9 key placement above. Its thin, slippery step
+was physically reachable but had zero safe braking pixels on either side. The final combined
+candidate reserves keys for real, continuously supported, clear stopping areas (at least 36 pixels
+each side in the sampled accepted bays). BH9 has no extra lock because its pre-branch safe platform
+is occupied; it retains eight actual optional activities, including the far-side wind instrument.
+Five of six fixed ecology maps retained a key rack, and the ordinary exit is never key-gated.
+The two directed natural-clock BH9 traces must not be combined as a successful open: one carried
+its key and stalled after a menu consumed input; another reached the lock, traversed the landmark
+core, and reached the final route point but did not carry the key or activate the portal.
+That longer run had 92.818 seconds of conservative advancing activity (141.138 seconds wall time),
+75 casts, 8 kills and 57 gold, not a certified 15 minutes per floor.
+
+Additional encounter placement fills actual route-distance gaps with bounded watch-gated groups
+and safe optional scouts. It preserves the original opening/second camp and material arrays,
+keeps optional side encounters outside the mandatory wayfinder and never fabricates footing.
+On the fixed D1 samples, mines 15→23 enemies and maximum camp gap 893→548 pixels;
+flooded 13→20 and 1589→587; D3 frozen 11→21 and 1248→312. Unforced RIVET-7F3 mines 15→21
+and 892→437. Some shorter or geometrically constrained maps retain their largest gap: no fake
+mob or mandatory combat is inserted on a fragile landing. Six D2/D3 samples and three unforced
+seeds had zero deaths in 90 input-free ticks, not a full-duration performance certification.
+A real four-layer timber bridge permits a non-explosive scout: mines sentinel contact and its
+attack animation left 228/228 sampled bridge material cells intact, no combustion.
+
+Combat feedback uses actual swept projectile contacts, damage loss and bounded target impulses.
+On the same generated apron with the same isolated target and actual mouse/touch input, the first
+ordinary hit preserved HP 32→26.88 but moved the enemy approximately 2.28 pixels versus zero before.
+Ordinary contact recovery is limited to six ticks, with an 18-tick re-admission interval;
+heavy/native/special beam behavior is respected. Armor rejection and a real miss never grant damage
+or stun; the blocked hit has independent visual/audio confirmation. The paired browser fixture
+position-assists a single existing enemy type in a clear real map: no damage/kill callback injection.
+Two viewports (1280×720 and 844×390, the latter reduced-motion touch emulation) each verified a
+real kill, exactly six currency and one essence, with no duplicate payout and zero page errors.
+The 12 pointer/keyboard guard checks preserve the first 200ms protected casting interval.
+This is software Chromium evidence, not Windows D3D11 or physical Android certification.
