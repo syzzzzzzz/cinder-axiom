@@ -130,6 +130,8 @@ jobs:
             ${{ runner.temp }}/world-lettering.log
             ${{ runner.temp }}/u3-audio.json
           if-no-files-found: warn
+      - name: Check real desktop and touch combat feedback and guarded hits
+        run: node scripts/verify-combat-feedback.mjs
       - name: Protect casting and masonry on desktop and touch
         run: |
           node scripts/verify-cast-guard.mjs
