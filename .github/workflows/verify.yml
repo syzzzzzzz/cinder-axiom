@@ -65,6 +65,8 @@ jobs:
         run: npm run verify:first-hour -- "$RUNNER_TEMP/first-hour-e2e.json"
       - name: Check six natural entry journeys without jump or jet
         run: node scripts/verify-journey-flow.mjs "$RUNNER_TEMP/journey-flow.json"
+      - name: Check discovered alternate descent touch interactions
+        run: node scripts/verify-alternate-exit.mjs "$RUNNER_TEMP/alternate-exit.json"
       - name: Check first-hour desktop and mobile UI
         run: FIRST_HOUR_DIST=dist node scripts/verify-first-hour-ui.mjs
       - name: Verify tutorial economy and damage in the incident seed
@@ -91,6 +93,8 @@ jobs:
         run: node scripts/verify-living-resources.mjs "$RUNNER_TEMP/living-resources.json"
       - name: Play all four tutorial steps using desktop and touch input
         run: node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding.json"
+      - name: Check default starter and leftward tutorial entry
+        run: U5_DEFAULT=1 U5_SEED=JOURNEY-6 U5_VIEW=915 node scripts/verify-onboarding.mjs "$RUNNER_TEMP/onboarding-left.json"
       - name: Check Faraday touch supplies, physical return and combat in both landscape sizes
         run: FARADAY_EVIDENCE="$RUNNER_TEMP/faraday" node scripts/verify-faraday-touch.mjs
       - name: Check exact loot, visible death cause and restart on mobile
@@ -119,6 +123,7 @@ jobs:
           path: |
             ${{ runner.temp }}/mobile-alchemy-ui.json
             ${{ runner.temp }}/onboarding.json
+            ${{ runner.temp }}/onboarding-left.json
             ${{ runner.temp }}/u6-entry.json
             ${{ runner.temp }}/sprint1-hud
             ${{ runner.temp }}/living-resources.json
@@ -139,6 +144,7 @@ jobs:
             ${{ runner.temp }}/first-hour-e2e.json
             ${{ runner.temp }}/input-chords.json
             ${{ runner.temp }}/journey-flow.json
+            ${{ runner.temp }}/alternate-exit.json
           if-no-files-found: warn
       - run: node scripts/phase13-browser-smoke.mjs
       - name: Confirm software cold-wall readbacks

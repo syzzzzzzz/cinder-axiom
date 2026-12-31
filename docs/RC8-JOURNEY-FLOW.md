@@ -45,3 +45,26 @@ Runtime furnishing is part of route validation: solid challenge cages prefer rea
 all planned traversals. A narrow gallery retains its locked environmental-kill reward without adding a
 metal plug. First-camp sentries wake upon a closer actual approach (or immediately upon a real hit), so
 ordinary training on the starting promenade does not draw an acid attack into the workbench.
+
+## Optional fieldwork and physical starter budgets
+
+`RegionalFieldwork` fits actual optional events to returnable galleries. A latched brass rack and its
+separate reward cache share the saved expedition state: missing key rejects opening, taking a real key
+allows exactly one claim, and both cold restore and the ordinary mainline retain their behavior. Existing
+physics events and sample instruments add interaction to real side areas, rather than adding travel time.
+The 15-minute full-exploration target is a playtest goal, **not** a proven duration.
+
+The 2026-12-31 same-seed production-factory sample (explicit biome selection, no claim of physical phone
+performance) had 6 real core rewards, 9 rejoining loops, 32 returnable regional paths, 3 alternative
+physical exit portals and 43 actual event points before the last instrument pass. All six equipped maps
+passed the physical navigation check; all key racks and caches had reachable actor stances. The old
+mines cage was isolated as a 94-cell metallic obstruction, dropping 305 reachable stances to 257 before
+regional event installation. Moving it to a safe alcove restored the actual gallery path.
+
+The surface-fire solver measures normalized discrete parcel heat and available oxygen/fuel, not SI units.
+Same-fixture 180-tick default shot comparison: wood columns affected 143/160 → 17/160, peak flame
+pixels 223 → 11; a fully held 3600-tick firing test on dry stone had 238 shots and zero material loss,
+flame or blast. A long continuous oil film can still burn, and a real nonflammable separation stops
+surface propagation. Starter oil is finite stock, two cells per baseline shot, with real intake/rebuild
+trade-offs. The formal puzzle verification preserves the 8/8 solution path and intentional positive/
+negative thermal controls rather than granting artificial combustion.

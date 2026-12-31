@@ -81,3 +81,13 @@ export function landmarkJourney(positions:readonly WalkPoint[],start:number,end:
   }
   return [];
 }
+
+/** The generation draft may ask for the same certified route several times before a real raster edit.
+ * Cache only within that navigator's lifetime; every committed geometry change constructs a new one. */
+export function once<T>(compute:()=>T){
+  let value:T|undefined;return ()=>value??=compute();
+}
+export function memoArgument<A,T>(compute:(argument:A)=>T){
+  let old:A|undefined,value:T|undefined;
+  return (argument:A)=>{if(old!==argument||value===undefined){old=argument;value=compute(argument);}return value;};
+}

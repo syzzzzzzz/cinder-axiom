@@ -2,7 +2,7 @@ import { sectorEscape,type EscapeTrail } from './SectorEscape';
 import { districtBounds } from './ExplorationDistricts';
 import { regionalJourneys,type RegionalJourney } from './RegionalJourneys';
 import { findRouteBranches,type JourneyBranch } from './RouteBranches';
-import { journeyEffort, leastEffortPath, landmarkJourney } from './RouteSearch';
+import { journeyEffort,leastEffortPath,landmarkJourney,once,memoArgument } from './RouteSearch';
 import { measurePacing,passesPacing,type Pacing } from './MapPacing';
 import { enemyStats } from './EnemyBody';
 import { exitLanding, spawnRunway } from './DungeonLandings';
@@ -49,7 +49,6 @@ export interface MapValidationReport {
 }
 const T = 16, W = 6, H = 12;
 const hard = (m: number) => m !== AIR && m !== SPARK && (phase[m] === SOLID || phase[m] === POWDER);
-
 const obstacle = Uint8Array.from({ length: 256 }, (_, m) => Number(hard(m)));
 
 // A node is a standing 6x12 player, not an air tile. Airborne samples may NOT reset a jump or jet budget.
@@ -408,11 +407,12 @@ export function validateDungeonMap(w:GridWorld,d:MapValidationInput,afterNav?:Na
       for(let y=p.y-12;y<p.y;y+=2)for(let x=p.x-6;x<=p.x+6;x+=2)if(cell(w,x,y)!==AIR)return false;
       return true;
     };
-    afterNav(openNav.positions,path,()=>findRouteBranches(nav.positions,path,nav.routeEdges()),
-      loops=>regionalJourneys(openNav.positions,path,openNav.routeEdges(),loops,eligible,
+    afterNav(openNav.positions,path,once(()=>findRouteBranches(nav.positions,path,nav.routeEdges())),
+      memoArgument((loops:readonly JourneyBranch[])=>regionalJourneys(openNav.positions,path,
+        openNav.routeEdges(),loops,eligible,
         districtBounds(d.biomeId,w.width,w.height)).map(r=>({ ...r,
         ...(openNav!==nav&&!nav.positions.some(p=>p.x===r.cache.x&&p.y===r.cache.y)&&{requiresOpticalGate:true})
-      })),()=>openNav.unvisited(),areas=>sectorEscape(nav.positions,path,nav.routeEdges(),
+      }))),()=>openNav.unvisited(),areas=>sectorEscape(nav.positions,path,nav.routeEdges(),
         districtBounds(d.biomeId,w.width,w.height),areas,p=>{
           if([d.spawn,d.exit,d.secret,...d.entities,...(d.enemies??[])].some(q=>Math.hypot(q.x-p.x,q.y-p.y)<52))
             return;
