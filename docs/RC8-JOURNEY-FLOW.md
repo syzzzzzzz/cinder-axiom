@@ -68,3 +68,20 @@ flame or blast. A long continuous oil film can still burn, and a real nonflammab
 surface propagation. Starter oil is finite stock, two cells per baseline shot, with real intake/rebuild
 trade-offs. The formal puzzle verification preserves the 8/8 solution path and intentional positive/
 negative thermal controls rather than granting artificial combustion.
+
+Ungroomed-seed regression: `BH9-00M` (foundry) initially had zero remote returnable districts
+and two ordinary events. The sparse-route fallback adds six real fieldwork points, including a key
+reachable before a rejoining detour, a separate ordinary locked cache and a field instrument on the
+far-side alternative descent. It preserves all 1,536,000 material cells and the actual route count.
+All eight events can be approached; the real interaction denies the cache before the key and grants
+it once afterward. Two more unforced seeds (`LAYOVER-678`, `RIVET-7F3`) retain their existing fieldwork.
+No special boss, cathedral or native abyss layout receives these ordinary-floor fallback placements.
+Without a rejoining loop the stations may still use the real reachable route, but no key is invented.
+
+Natural-clock Chromium sampling remains exploratory, not a 15-minute certification: the frozen run
+had 65.833 seconds of conservative progressing input; the earlier foundry run had 46.353 seconds.
+A separate canonical player movement check from its stalled position confirmed that holding left
+with complete input state walks down the ledge; the scripted traveller had missed its waypoint and
+kept pressing into a metal boundary. Neither blocked wall time nor assisted positioning counts as
+played content. The fallback's reachable stances and interaction checks are geometry/functional
+proofs, not a full traversal or a physical Android benchmark.
