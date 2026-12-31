@@ -55,7 +55,8 @@ export class OptionalRoom {
     // The hanging wooden seal sits above interaction height, not across the required exit route.
     this.key = { x: anchor.x - 5, y: anchor.y - 21 };
     if (this.variant === 'breach' && forced === 'breach' && !this.gate) {
-      this.cage();
+      // Narrow optional rooms keep the challenge lock on the reward, never a metal plug in a trail.
+      if(tower?.grammar?.challengeCage!==false)this.cage();
       return;
     }
     if (this.variant !== 'legacy') return;

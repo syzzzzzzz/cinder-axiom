@@ -50,7 +50,7 @@ export class Enemy {
   /** Stop distant patrols wandering out of their pack, not gravity, stains, or blast impulses. */
   engage(inSight: boolean, distance: number) {
     if (this.onWatch && (this.flash || this.stains.burning || this.lastPlayerHitTick >= 0 ||
-        (inSight && distance < (this.encounter === 0 ? 74 : 124)))) this.onWatch = false;
+        (inSight && distance < (this.encounter === 0 ? 56 : 124)))) this.onWatch = false;
     return inSight && !this.onWatch;
   }
   readonly width: number;

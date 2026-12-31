@@ -207,6 +207,16 @@ export function attachGrammarRewards(w:SimulationEngine['world'],layout:TowerLay
   const grammar=layout.grammar;if(!grammar)return;
   const blocked=[layout.spawn,layout.exit,...layout.enemies,...layout.chests,...(layout.entities??[])];
   const anchors:Point[]=[],remote=(layout.regionalJourneys??[]).map(r=>r.cache);
+  const walks=[layout.journey??[],...(layout.journeyBranches??[]).map(b=>b.path),
+    ...(layout.regionalJourneys??[]).flatMap(b=>[b.path,b.returnPath]),
+    ...(layout.escapeTrail?[layout.escapeTrail.path]:[])];
+  // The actual 19x16 challenge cage is stamped by OptionalRoom *after* raster generation.
+  // A reward may sit by a trail, but its solid cage must occupy a genuine adjacent alcove.
+  const sweeps=walks.flatMap(path=>path.map((b,i)=>{
+    const a=path[i-1]??b;return {l:Math.min(a.x,b.x)-5,r:Math.max(a.x,b.x)+5,
+      t:Math.min(a.y,b.y)-35,b:Math.max(a.y,b.y)+2};
+  }));
+  const cageSafe=(q:Point)=>!sweeps.some(s=>q.x+9>s.l&&q.x-9<s.r&&q.y+5>s.t&&q.y-10<s.b);
   for(const [index,fraction] of [0.39,0.76].entries()){
     const branch=layout.journeyBranches?.[index];
     let winner:Point|undefined,best=-Infinity;
@@ -225,13 +235,15 @@ export function attachGrammarRewards(w:SimulationEngine['world'],layout:TowerLay
       const branchDistance=branch?journeyPosition(branch.path,q).offset:Infinity;
       const onSide=branch&&branchDistance<42&&journeyPosition(layout.journey??[],q).offset>48;
       const s=min-Math.abs(q.y/w.height-fraction)*130-Math.abs(q.x/w.width-(1-fraction))*15+
-        (onSide?900-Math.hypot(q.x-branch.cache.x,q.y-branch.cache.y):0);
+        (onSide?900-Math.hypot(q.x-branch.cache.x,q.y-branch.cache.y):0)+
+        (index===1&&cageSafe(q)?10000:0);
       if(s>best){winner=q;best=s;}
     }
     if(!winner)throw Error('No reachable side-contract anchor');
     if(branch&&journeyPosition(branch.path,winner).offset<42&&
         journeyPosition(layout.journey??[],winner).offset>48)branch.reward=winner;
     anchors.push(winner);
+    if(index===1)grammar.challengeCage=cageSafe(winner);
   }
   const box=(p:Point)=>({x:p.x-9,y:p.y-8,width:18,height:16});
   grammar.branchRoom=box(anchors[0]);grammar.challengeRoom=box(anchors[1]);

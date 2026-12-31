@@ -42,7 +42,7 @@ export interface TowerLayout extends FloorLayout {
   blueprintPlacement?: import('./GrammarBlueprints').InstalledRoom;
   biomeDevices?: import('./BiomeContraptions').BiomeDevice[];
   grammar?: {secretRoom:TowerRect;branchRoom:TowerRect;landmarkName:string;route?:Point[];
-    challengeRoom?:TowerRect;challengeGate?:TowerRect};
+    challengeRoom?:TowerRect;challengeGate?:TowerRect;challengeCage?:boolean};
   plaque?: import('../lore/LandmarkPlaque').LandmarkPlaque;
   cathedral?: import('./BossCathedral').CathedralLayout;
   macro?: import('./MacroLayout').MacroPlan;

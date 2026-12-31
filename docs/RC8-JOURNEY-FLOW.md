@@ -41,3 +41,7 @@ far corners. If a district has a verified descent but no viable return path, its
 a physical portal, safe landing and distinct visible rim. It never counts as a rejoining loop, never locks
 the ordinary exit, and still uses the normal Depth 3 boss transition. It is revealed in the minimap only
 once explored. The remote cache and scene can be enjoyed before taking a distinct descent route.
+Runtime furnishing is part of route validation: solid challenge cages prefer real adjacent alcoves, outside
+all planned traversals. A narrow gallery retains its locked environmental-kill reward without adding a
+metal plug. First-camp sentries wake upon a closer actual approach (or immediately upon a real hit), so
+ordinary training on the starting promenade does not draw an acid attack into the workbench.

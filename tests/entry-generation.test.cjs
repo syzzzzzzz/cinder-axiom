@@ -43,6 +43,6 @@ test('staged rc.8 entry is deterministic across route-aware retries and retains 
       hash.update(sim.world[key]);
     }
   }
-  assert.equal(terrain.digest('hex'), '31d2283dc7bc8d619b1f3eb24555d2a2d2bfe78ee2be7b166172e359a84c9902');
-  assert.equal(hash.digest('hex'), '5e0c65d958cb2ef1a542d7ecc235ff60219c59d2eae9f0a491312c4cefa41af5');
+  assert.equal(terrain.digest('hex'), '9df16f12de70d7cd79b3e9e64f76bce1fa183b71fc1057a35e9f25b8cdaeede0');
+  assert.equal(hash.digest('hex'), '4d06f1bc7d980f1bc6a4675bc315d4aee7b38d761de7e9795dd8d09a79fda827');
 });
