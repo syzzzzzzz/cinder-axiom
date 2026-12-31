@@ -4,11 +4,11 @@ export type ExplorationDistrict=CoreRect & {id:string};
 // These districts follow the ecology's authored landmark and peripheral architecture; they are
 // not tied to an incident seed or pixel-colour heuristic. Actual navigation still certifies each spot.
 const sectors:Record<string,readonly [string,number,number,number,number][]>= {
-  MINES:[['upper-hoist',.57,.09,.96,.46]],
+  MINES:[['upper-hoist',.62,.09,.96,.46]],
   FLOODED:[['east-reservoir',.63,.24,.96,.94]],
   CORROSIVE:[['lower-vent',.46,.63,.77,.94]],
-  FOUNDRY:[['slag-disposal',.64,.43,.96,.94]],
-  FROZEN_VAULT:[['upper-cold-store',.40,.07,.78,.43],['deep-oil-store',.73,.54,.96,.94]],
+  FOUNDRY:[['deep-slag-vault',.64,.58,.96,.94],['slag-disposal',.64,.43,.96,.58]],
+  FROZEN_VAULT:[['upper-cold-store',.40,.07,.78,.49],['deep-oil-store',.73,.54,.96,.94]],
   CRYSTAL_HALL:[['undercrypt',.38,.69,.73,.96]],
 };
 export function districtBounds(biome:string|undefined,width:number,height:number):ExplorationDistrict[]{

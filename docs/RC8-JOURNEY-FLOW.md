@@ -35,3 +35,9 @@ are not bypassed; region routes behind a validated optical lock are conditional 
 The final furnished raster is revalidated so pressure tanks cannot silently block a route.
 Previously returnable exploratory areas remain connected after a new service drift. The optional region
 finder and main route are both recomputed on the candidate geometry before any live edits are committed.
+
+The named peripheral districts guide the search toward the actual unused galleries rather than arbitrary
+far corners. If a district has a verified descent but no viable return path, its optional second exit has
+a physical portal, safe landing and distinct visible rim. It never counts as a rejoining loop, never locks
+the ordinary exit, and still uses the normal Depth 3 boss transition. It is revealed in the minimap only
+once explored. The remote cache and scene can be enjoyed before taking a distinct descent route.

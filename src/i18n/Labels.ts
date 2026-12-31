@@ -362,6 +362,7 @@ export const labels = {
   '[E / ↓] 拾取炼金核心': '[E / ↓] Take Core',
   '[E / ↓] 进入法拉第牢笼': '[E / ↓] Faraday Cage',
   '[E / ↓] 进入圣山': '[E / ↓] Enter shrine',
+  '[E / ↓] 备用下降': '[E / ↓] Side descent',
   '[E / ↓] 打开宝箱': '[E / ↓] Open chest',
   '开掘危险 · 按住 0.2 秒切削，轻点仅预热': 'Mining hazard · Hold for 0.2 s to drill',
   '爆燃危险 · 注意身边的可燃物': 'Fire hazard · Watch for fuel',

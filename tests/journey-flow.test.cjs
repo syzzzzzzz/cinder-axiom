@@ -47,6 +47,12 @@ test('real generated six-ecology D1 routes descend in encounter order and reduce
     assert.ok(d.coreCache&&d.chests.some(q=>q.x===d.coreCache.x&&q.y===d.coreCache.y),biome+' real core reward');
     if(biome==='FOUNDRY'||biome==='CRYSTAL_HALL')
       assert.ok(d.regionalJourneys.some(r=>r.reward&&r.cache.x>900),biome+' east gallery remains unused');
+    if(biome==='FLOODED')assert.ok(d.escapeTrail?.district==='east-reservoir'||
+      d.regionalJourneys.some(r=>r.district==='east-reservoir'&&r.reward),'east reservoir remains unused');
+    if(d.escapeTrail){
+      assert.ok(d.validation.alternateExitValid);
+      assert.deepEqual(d.escapeTrail.path[0],d.journey[d.escapeTrail.entry]);
+    }
     for(const region of d.regionalJourneys??[]){
       assert.deepEqual(region.path[0],d.journey[region.entry]);
       assert.deepEqual(region.path.at(-1),region.cache);
@@ -182,4 +188,18 @@ test('an optional alternative descent is a real portal with the same living-play
   assert.equal(overFloorExit(p,main),false);assert.equal(overFloorExit(p,main,alt),true);
   assert.equal(overFloorExit({...p,dead:true},main,alt),false);
   assert.equal(overFloorExit({...p,x:212},main,alt),false);
+});
+
+test('a stranded district is offered a physical alternate descent, not a fictional loop',()=>{
+  const {sectorEscape}=require('../.test-build/gameplay/SectorEscape');
+  const main=[{x:0,y:0},{x:40,y:20},{x:80,y:40}];
+  const points=[...main,{x:120,y:80},{x:180,y:260},{x:200,y:300}];
+  const graph=[[{to:1,cost:40}],[{to:2,cost:40},{to:3,cost:50}],[],
+    [{to:4,cost:190}],[{to:5,cost:50}],[]];
+  const district={id:'east',x:160,y:220,width:100,height:120};
+  const portal=p=>p.x===200?{x:p.x-8,y:p.y-16,width:16,height:16}:undefined;
+  const side=sectorEscape(points,main,i=>graph[i],[district],[],portal);
+  assert.equal(side.entry,1);assert.deepEqual(side.path,[points[1],points[3],points[4],points[5]]);
+  assert.equal(side.district,'east');assert.equal(side.portal.x,192);
+  assert.equal(sectorEscape(points,main,i=>graph[i],[district],[],()=>undefined),undefined);
 });

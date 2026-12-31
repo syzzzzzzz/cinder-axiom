@@ -43,10 +43,15 @@ async function run(ctx, mobile, url) {
     await page.goto(url + '?skipBench=1' + (mobile ? '&native=android&touch=1' : ''));
     await page.waitForFunction(() => !!window.__GAME_API__);
     await page.evaluate(() => window.__GAME_API__.setLightingBackend('legacy'));
-    await tap('#hubUtility');
-    await page.locator('#hubSeed').fill(seed);
-    await tap('#hubRun button[type=submit]');
-    await tap('#runKitPicker [data-starter-kit=oil]');
+    if(process.env.U5_DEFAULT==='1'){
+      // Fixed seed, default production starter; no debug kit grant and no picker.
+      await page.evaluate(seed=>window.__GAME_API__.startRoguelike(seed,{chooseKit:false,large:true}),seed);
+    }else{
+      await tap('#hubUtility');
+      await page.locator('#hubSeed').fill(seed);
+      await tap('#hubRun button[type=submit]');
+      await tap('#runKitPicker [data-starter-kit=oil]');
+    }
     await step(3);
     if (mobile && page.viewportSize().width > page.viewportSize().height) {
       // Playwright's virtual JS clock does not advance native CSS animations.

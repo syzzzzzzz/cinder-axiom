@@ -88,7 +88,8 @@ export function mountEvent(d: DungeonLab, q: EventSite) {
 
 export function seedEvents(d: DungeonLab, t: TowerLayout, anchors: Point[]) {
   const r = d.run, out = r.expedition.events;
-  const taken=[...t.chests,t.exit,...t.enemies,...(t.entities??[]),...anchors,...(t.escapeTrail?[t.escapeTrail.portal]:[])];
+  const taken=[...t.chests,t.exit,...t.enemies,...(t.entities??[]),...anchors,
+    ...(t.escapeTrail?[t.escapeTrail.portal]:[])];
   for (let i = -4; i <= 5; i++) taken.push({x: t.spawn.x + 32 * i, y: t.spawn.y});
   const road=t.journey??t.grammar?.route?.map(q=>({x:q.x*16+8,y:q.y*16+8}))??[];
   const rooms = t.rooms.map(q => ({x: q.x + q.width / 2, y: q.y + q.height - 16}));
